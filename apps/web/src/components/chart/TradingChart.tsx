@@ -218,10 +218,28 @@ export function TradingChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokens]);
 
+  // time of the newest bar on the series: the library refuses an update older than it
+  const newest = useRef(0);
+  const applyLive = () => {
+    const s = seriesRef.current;
+    if (!s || !liveCandle || liveCandle.time < newest.current) return false;
+    s.update({
+      time: liveCandle.time as UTCTimestamp,
+      open: liveCandle.open,
+      high: liveCandle.high,
+      low: liveCandle.low,
+      close: liveCandle.close,
+    });
+    newest.current = liveCandle.time;
+    return true;
+  };
   const setData = () => {
     const s = seriesRef.current;
     if (!s) return;
     s.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
+    newest.current = candles[candles.length - 1]?.time ?? 0;
+    // a finished bar was corrected under the forming one: the forming bar goes back on top
+    applyLive();
     draw();
   };
   // setData/applyAnalysis/draw read the latest props through closures; each effect re-runs on the inputs that change the picture
@@ -231,16 +249,7 @@ export function TradingChart({
   }, [candles, ready]);
 
   useEffect(() => {
-    if (liveCandle && seriesRef.current) {
-      seriesRef.current.update({
-        time: liveCandle.time as UTCTimestamp,
-        open: liveCandle.open,
-        high: liveCandle.high,
-        low: liveCandle.low,
-        close: liveCandle.close,
-      });
-      draw();
-    }
+    if (applyLive()) draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveCandle, ready]);
 

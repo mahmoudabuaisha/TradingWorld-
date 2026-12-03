@@ -1,5 +1,5 @@
 import { analyze, type AnalysisResult, type Candle } from "@tradingworld/analysis-engine";
-import { MTF_CONTEXT, findInstrument, type Timeframe } from "@tradingworld/shared";
+import { MTF_CONTEXT, findInstrument, type ProviderId, type Timeframe } from "@tradingworld/shared";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { Repositories } from "../repositories/memory.js";
 import type { OutcomeService } from "./outcomes.js";
@@ -41,11 +41,20 @@ export class AnalysisService {
   async run(
     symbol: string,
     timeframe: Timeframe,
-    opts: { limit?: number; includeLowQuality?: boolean; includeInvalidated?: boolean; force?: boolean } = {},
+    opts: {
+      limit?: number;
+      includeLowQuality?: boolean;
+      includeInvalidated?: boolean;
+      force?: boolean;
+      /** DATA-03: analyse the bars of this source instead of the instrument's default one */
+      source?: ProviderId;
+    } = {},
   ): Promise<AnalysisResult> {
     const instrument = findInstrument(symbol);
     if (!instrument) throw new Error(`Unknown instrument ${symbol}`);
-    const key = `${instrument.symbol}:${timeframe}:${opts.includeLowQuality ? 1 : 0}:${opts.includeInvalidated ? 1 : 0}`;
+    // a pinned source that is the default anyway is the default: one cache entry, one research record
+    const pinned = opts.source && this.providers.for(instrument, opts.source) !== this.providers.for(instrument) ? opts.source : undefined;
+    const key = `${instrument.symbol}:${timeframe}:${opts.includeLowQuality ? 1 : 0}:${opts.includeInvalidated ? 1 : 0}:${pinned ?? ""}`;
     const cached = this.cache.get(key);
     if (!opts.force && cached && Date.now() - cached.at < this.ttlMs) return cached.result;
     const existing = this.inflight.get(key);
@@ -53,7 +62,7 @@ export class AnalysisService {
 
     const t0 = performance.now();
     const p = (async () => {
-      const provider = this.providers.for(instrument);
+      const provider = this.providers.for(instrument, pinned);
       const base = await provider.getCandles(instrument, timeframe, opts.limit ?? 600);
       const htfCandles: Partial<Record<Timeframe, Candle[]>> = {};
       await Promise.all(
@@ -74,9 +83,12 @@ export class AnalysisService {
         options: { includeLowQuality: opts.includeLowQuality ?? false, keepInvalidatedBars: opts.includeInvalidated ? 120 : 0 },
       });
       this.cache.set(key, { at: Date.now(), result });
-      await this.logZones(result);
-      // tracking must never break an analysis response
-      if (this.outcomes) await this.outcomes.observe(result, provider.id).catch(() => undefined);
+      // the research record (zone log, outcomes) follows the default source only: outcomes are resolved on its bars
+      if (!pinned) {
+        await this.logZones(result);
+        // tracking must never break an analysis response
+        if (this.outcomes) await this.outcomes.observe(result, provider.id).catch(() => undefined);
+      }
       this.onRun?.(timeframe, (performance.now() - t0) / 1000);
       return result;
     })().finally(() => this.inflight.delete(key));

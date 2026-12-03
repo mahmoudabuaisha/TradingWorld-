@@ -3,6 +3,8 @@ import { z } from "zod";
 /** Env boolean: "true"/"1" → true, anything else → false (z.coerce.boolean() would turn "false" into true). */
 const envBool = z.preprocess((v) => v === true || v === "true" || v === "1", z.boolean());
 
+const priceSide = z.enum(["mid", "bid", "ask"]).default("mid");
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_PORT: z.coerce.number().default(4000),
@@ -111,7 +113,7 @@ const schema = z.object({
   BACKFILL_INCLUDE_DEMO: envBool.default(false),
   BACKFILL_SYMBOLS: z.string().optional(),
   /** legacy single-provider switch; MARKET_DATA_ROUTES wins when set */
-  MARKET_DATA_PROVIDER: z.enum(["demo", "binance", "twelvedata", "polygon"]).default("demo"),
+  MARKET_DATA_PROVIDER: z.enum(["demo", "binance", "twelvedata", "polygon", "oanda", "forexcom", "capitalcom"]).default("demo"),
   /** per-asset-class routing, e.g. "forex=twelvedata,metal=twelvedata,index=twelvedata,commodity=twelvedata,crypto=binance,stock=polygon" */
   MARKET_DATA_ROUTES: z.string().optional(),
   BINANCE_BASE_URL: z.string().default("https://api.binance.com"),
@@ -125,6 +127,37 @@ const schema = z.object({
   POLYGON_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(5),
   POLYGON_WS: envBool.default(false),
   POLYGON_POLL_SECONDS: z.coerce.number().int().min(5).default(15),
+  /**
+   * DATA-03 broker sources: each one is switched on by its credentials and then offered on the chart next to the
+   * default route (or made the default with MARKET_DATA_ROUTES, e.g. metal=oanda). *_PRICE: the side candles are built
+   * from. *_LICENSED: the account's data agreement covers public display (docs/03).
+   */
+  OANDA_API_TOKEN: z.string().optional(),
+  OANDA_ENV: z.enum(["practice", "live"]).default("practice"),
+  OANDA_ACCOUNT_ID: z.string().optional(),
+  OANDA_API_URL: z.string().url().optional(),
+  OANDA_STREAM_URL: z.string().url().optional(),
+  OANDA_STREAM: envBool.default(true),
+  OANDA_PRICE: priceSide,
+  OANDA_LICENSED: envBool.default(false),
+  CAPITALCOM_API_KEY: z.string().optional(),
+  CAPITALCOM_IDENTIFIER: z.string().optional(),
+  CAPITALCOM_PASSWORD: z.string().optional(),
+  CAPITALCOM_ENV: z.enum(["demo", "live"]).default("demo"),
+  CAPITALCOM_API_URL: z.string().url().optional(),
+  CAPITALCOM_WS_URL: z.string().url().optional(),
+  CAPITALCOM_STREAM: envBool.default(true),
+  CAPITALCOM_PRICE: priceSide,
+  CAPITALCOM_LICENSED: envBool.default(false),
+  FOREXCOM_USERNAME: z.string().optional(),
+  FOREXCOM_PASSWORD: z.string().optional(),
+  FOREXCOM_APP_KEY: z.string().optional(),
+  FOREXCOM_API_URL: z.string().url().optional(),
+  FOREXCOM_POLL_SECONDS: z.coerce.number().min(1).default(3),
+  /** market ids when the name search is not wanted, "XAUUSD=401484392,EURUSD=401484347" */
+  FOREXCOM_MARKETS: z.string().optional(),
+  FOREXCOM_PRICE: priceSide,
+  FOREXCOM_LICENSED: envBool.default(false),
   AI_PROVIDER: z.enum(["anthropic", "none"]).default("none"),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),

@@ -53,7 +53,7 @@ export function SidePanel({
   precision: number;
   selected?: string;
   onSelect: (z: Zone) => void;
-  provider?: { id: string; live: boolean; message?: string };
+  provider?: { id: string; live: boolean; message?: string; state?: string };
 }) {
   const { locale, showLowQuality, toggleLowQuality, showInvalidated, toggleInvalidated } = useApp();
   if (!analysis) return <div className="sheet p-4 text-sm text-ink-3">{t(locale, "common", "loading")}</div>;
@@ -81,7 +81,7 @@ export function SidePanel({
         <div className="flex items-center justify-between">
           <span className="eyebrow">CONTEXT</span>
           <span className={`chip ${provider?.live ? "text-up-ink" : "text-down-ink"}`} title={provider?.message}>
-            {provider?.id ?? "?"} · {provider?.live ? "LIVE" : "STALE"}
+            {provider?.id ?? "?"} · {provider?.state ?? (provider?.live ? "LIVE" : "STALE")}
           </span>
         </div>
         <dl className="mt-2 space-y-1 text-xs">

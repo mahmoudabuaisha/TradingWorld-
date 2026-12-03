@@ -1,18 +1,27 @@
 import type { FastifyInstance } from "fastify";
 import websocket from "@fastify/websocket";
-import { findInstrument, isTimeframe, type Instrument, type Timeframe } from "@tradingworld/shared";
+import { PROVIDER_IDS, findInstrument, isTimeframe, type Instrument, type ProviderId, type Timeframe } from "@tradingworld/shared";
 import type { AppContext } from "../context.js";
 import type { CandleUpdate } from "../providers/types.js";
 import { instruments } from "../ops/metrics.js";
 
 type ClientMsg =
-  | { type: "subscribe"; symbol: string; timeframe: string; includeLowQuality?: boolean; includeInvalidated?: boolean; token?: string }
+  | {
+      type: "subscribe";
+      symbol: string;
+      timeframe: string;
+      includeLowQuality?: boolean;
+      includeInvalidated?: boolean;
+      token?: string;
+      /** DATA-03: the source this chart is pinned to (omitted: the instrument's default) */
+      source?: string;
+    }
   | { type: "auth"; token?: string }
   | { type: "unsubscribe" }
   | { type: "ping" };
 
 /**
- * /ws — one subscription per socket: {type:"subscribe", symbol, timeframe, includeLowQuality?, includeInvalidated?}.
+ * /ws — one subscription per socket: {type:"subscribe", symbol, timeframe, source?, includeLowQuality?, includeInvalidated?}.
  * Server pushes: candle (every tick), analysis (on candle close or every ~15s), alert (when triggered),
  * status (provider health + this instrument's feed state, on subscribe and with every analysis push).
  */
@@ -26,7 +35,15 @@ export default async function realtime(app: FastifyInstance, ctx: AppContext) {
     let unsub: (() => void) | undefined;
     let analysisTimer: NodeJS.Timeout | undefined;
     let current:
-      { symbol: string; instrument: Instrument; timeframe: Timeframe; includeLowQuality: boolean; includeInvalidated: boolean } | undefined;
+      | {
+          symbol: string;
+          instrument: Instrument;
+          timeframe: Timeframe;
+          includeLowQuality: boolean;
+          includeInvalidated: boolean;
+          source?: ProviderId;
+        }
+      | undefined;
     const send = (o: unknown) => {
       if (socket.readyState === 1) socket.send(JSON.stringify(o));
     };
@@ -54,8 +71,8 @@ export default async function realtime(app: FastifyInstance, ctx: AppContext) {
 
     const pushStatus = () => {
       if (!current) return;
-      const provider = ctx.providers.for(current.instrument);
-      send({ type: "status", provider: provider.status(), feed: ctx.providers.feed(current.instrument) });
+      const provider = ctx.providers.for(current.instrument, current.source);
+      send({ type: "status", provider: provider.status(), feed: ctx.providers.feed(current.instrument, undefined, current.source) });
     };
 
     const pushAnalysis = async () => {
@@ -66,9 +83,11 @@ export default async function realtime(app: FastifyInstance, ctx: AppContext) {
           force: true,
           includeLowQuality: current.includeLowQuality,
           includeInvalidated: current.includeInvalidated,
+          source: current.source,
         });
         send({ type: "analysis", result: r });
-        await ctx.alerts.evaluate(current.symbol, r.lastPrice, r);
+        // alerts are judged on the instrument's default source, so one alert does not fire differently per chart
+        if (!current.source) await ctx.alerts.evaluate(current.symbol, r.lastPrice, r);
       } catch (e) {
         send({ type: "error", message: (e as Error).message });
       }
@@ -97,19 +116,29 @@ export default async function realtime(app: FastifyInstance, ctx: AppContext) {
         if (!instrument || !isTimeframe(msg.timeframe)) return send({ type: "error", message: "BAD_SUBSCRIPTION" });
         cleanup();
         if (msg.token) authenticate(msg.token);
+        // a pinned source that is the default anyway is the default
+        let source = (PROVIDER_IDS as readonly string[]).includes(msg.source ?? "") ? (msg.source as ProviderId) : undefined;
+        let provider;
+        try {
+          provider = ctx.providers.for(instrument, source);
+          if (provider === ctx.providers.for(instrument)) source = undefined;
+        } catch (e) {
+          return send({ type: "error", message: "SOURCE_UNAVAILABLE", detail: (e as Error).message });
+        }
         current = {
           symbol: instrument.symbol,
           instrument,
           timeframe: msg.timeframe,
           includeLowQuality: msg.includeLowQuality === true,
           includeInvalidated: msg.includeInvalidated === true,
+          source,
         };
-        const provider = ctx.providers.for(instrument);
+        const pinned = source !== undefined;
         pushStatus();
         unsub = provider.subscribe(instrument, msg.timeframe, (u: CandleUpdate) => {
           send({ type: "candle", update: u });
           if (u.closed) void pushAnalysis();
-          else void ctx.alerts.evaluate(u.symbol, u.candle.close);
+          else if (!pinned) void ctx.alerts.evaluate(u.symbol, u.candle.close);
         });
         analysisTimer = setInterval(() => void pushAnalysis(), 15_000);
         void pushAnalysis();

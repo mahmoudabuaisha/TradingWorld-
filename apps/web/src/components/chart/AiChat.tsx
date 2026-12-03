@@ -24,6 +24,7 @@ const SUGGEST = {
 /** Grounded assistant: answers only from the engine's structured output. */
 export function AiChat({ zoneId }: { zoneId?: string }) {
   const { locale, symbol, timeframe } = useApp();
+  const source = useApp((s) => s.sources[symbol]);
   const [msgs, setMsgs] = useState<{ role: "user" | "ai"; text: string; provider?: string }[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,7 @@ export function AiChat({ zoneId }: { zoneId?: string }) {
     setQ("");
     setBusy(true);
     try {
-      const r = await api.chat({ symbol, timeframe, question, locale, zoneId });
+      const r = await api.chat({ symbol, timeframe, question, locale, zoneId, source });
       setMsgs((m) => [...m, { role: "ai", text: r.answer, provider: r.provider }]);
     } catch (e) {
       setMsgs((m) => [...m, { role: "ai", text: (e as Error).message }]);

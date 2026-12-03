@@ -1,5 +1,13 @@
 import { aggregate, bucketStart, canAggregate } from "@tradingworld/analysis-engine";
-import { DEFAULT_INSTRUMENTS, TIMEFRAMES, TIMEFRAME_SECONDS, findInstrument, type Instrument, type Timeframe } from "@tradingworld/shared";
+import {
+  DEFAULT_INSTRUMENTS,
+  TIMEFRAMES,
+  TIMEFRAME_SECONDS,
+  findInstrument,
+  isBrokerSource,
+  type Instrument,
+  type Timeframe,
+} from "@tradingworld/shared";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { CandleStore } from "../store/candleStore.js";
 import { findGaps } from "../store/gaps.js";
@@ -103,11 +111,18 @@ export class BackfillService {
     this.log = opts.log ?? (() => {});
   }
 
-  /** Instruments the job maintains: routed to a real source (demo too when asked), optionally filtered. */
+  /**
+   * Instruments the job maintains: routed to a real source (demo too when asked), optionally filtered. Not the ones
+   * routed to a broker: its higher timeframes are its own bars (a day from 17:00 New York), which this job's UTC
+   * aggregation would only contradict; the cache in front of the broker keeps those series (DATA-03).
+   */
   instruments(): Instrument[] {
-    return DEFAULT_INSTRUMENTS.filter(
-      (i) => (!this.opts.symbols || this.opts.symbols.includes(i.symbol)) && (this.opts.includeDemo || this.registry.for(i).id !== "demo"),
-    );
+    return DEFAULT_INSTRUMENTS.filter((i) => {
+      const id = this.registry.for(i).id;
+      return (
+        (!this.opts.symbols || this.opts.symbols.includes(i.symbol)) && (this.opts.includeDemo || id !== "demo") && !isBrokerSource(id)
+      );
+    });
   }
 
   status(): BackfillStatus {

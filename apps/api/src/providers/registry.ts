@@ -1,5 +1,7 @@
 import {
   DEFAULT_INSTRUMENTS,
+  PROVIDER_IDS,
+  isBrokerSource,
   marketState,
   type AssetClass,
   type Instrument,
@@ -13,6 +15,9 @@ import { DemoProvider } from "./demo.js";
 import { BinanceProvider } from "./binance.js";
 import { TwelveDataProvider } from "./twelvedata.js";
 import { PolygonProvider } from "./polygon.js";
+import { OandaProvider } from "./oanda.js";
+import { CapitalComProvider } from "./capitalcom.js";
+import { ForexComProvider } from "./forexcom.js";
 import { CachedProvider } from "./support/cached.js";
 import { staleAfterMs } from "./support/status.js";
 import type { CandleStore } from "../store/candleStore.js";
@@ -20,7 +25,28 @@ import type { CandleStore } from "../store/candleStore.js";
 export type Routes = Partial<Record<AssetClass, ProviderId>>;
 
 export const ASSET_CLASSES: AssetClass[] = ["forex", "metal", "crypto", "index", "stock", "commodity"];
-const PROVIDER_IDS: ProviderId[] = ["demo", "binance", "twelvedata", "polygon"];
+
+/** "XAUUSD=401484392,EURUSD=401484347" → { XAUUSD: "401484392", … } */
+export function parsePairs(spec: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of (spec ?? "").split(",")) {
+    const [k, v] = raw.split("=").map((x) => x.trim());
+    if (k && v) out[k.toUpperCase()] = v;
+  }
+  return out;
+}
+
+/** A chart asked for a source that is not set up on this server, or that does not carry the instrument. */
+export class SourceUnavailableError extends Error {
+  constructor(
+    public readonly source: ProviderId,
+    public readonly symbol: string,
+    public readonly reason: "NOT_CONFIGURED" | "NO_SYMBOL",
+  ) {
+    super(reason === "NOT_CONFIGURED" ? `${source} is not configured on this server` : `${source} has no symbol for ${symbol}`);
+    this.name = "SourceUnavailableError";
+  }
+}
 
 /** "forex=twelvedata,crypto=binance" → routes. Bad entries are reported, not thrown: a typo in a dev .env must not stop the API. */
 export function parseRoutes(spec: string | undefined): { routes: Routes; errors: string[] } {
@@ -30,7 +56,7 @@ export function parseRoutes(spec: string | undefined): { routes: Routes; errors:
     const entry = raw.trim();
     if (!entry) continue;
     const [cls, id] = entry.split("=").map((s) => s.trim().toLowerCase());
-    if (!cls || !id || !(ASSET_CLASSES as string[]).includes(cls) || !(PROVIDER_IDS as string[]).includes(id)) {
+    if (!cls || !id || !(ASSET_CLASSES as string[]).includes(cls) || !(PROVIDER_IDS as readonly string[]).includes(id)) {
       errors.push(`MARKET_DATA_ROUTES: cannot parse "${entry}" (expected <asset class>=<provider>)`);
       continue;
     }
@@ -64,7 +90,13 @@ export class ProviderRegistry {
     const pre = deps.providers ?? {};
     this.demo = pre.demo ?? new DemoProvider();
     this.byId.set("demo", this.demo);
-    const cached = (p: MarketDataProvider) => new CachedProvider(p, { store: deps.store, now: this.now });
+    const cached = (p: MarketDataProvider) =>
+      new CachedProvider(p, {
+        store: deps.store,
+        now: this.now,
+        // a broker's bars are its own (its day does not start at 00:00 UTC): they never share a series with another source
+        seriesKey: isBrokerSource(p.id) ? (symbol) => `${symbol}@${p.id}` : undefined,
+      });
     this.byId.set("binance", pre.binance ?? cached(new BinanceProvider({ baseUrl: cfg.BINANCE_BASE_URL })));
     if (pre.twelvedata) this.byId.set("twelvedata", pre.twelvedata);
     else if (cfg.TWELVEDATA_API_KEY)
@@ -94,6 +126,65 @@ export class ProviderRegistry {
           }),
         ),
       );
+    if (pre.oanda) this.byId.set("oanda", pre.oanda);
+    else if (cfg.OANDA_API_TOKEN)
+      this.byId.set(
+        "oanda",
+        cached(
+          new OandaProvider({
+            token: cfg.OANDA_API_TOKEN,
+            environment: cfg.OANDA_ENV,
+            accountId: cfg.OANDA_ACCOUNT_ID,
+            apiUrl: cfg.OANDA_API_URL,
+            streamUrl: cfg.OANDA_STREAM_URL,
+            stream: cfg.OANDA_STREAM,
+            price: cfg.OANDA_PRICE,
+            licensed: cfg.OANDA_LICENSED,
+            plan: cfg.OANDA_ENV,
+          }),
+        ),
+      );
+    if (pre.capitalcom) this.byId.set("capitalcom", pre.capitalcom);
+    else if (cfg.CAPITALCOM_API_KEY && cfg.CAPITALCOM_IDENTIFIER && cfg.CAPITALCOM_PASSWORD)
+      this.byId.set(
+        "capitalcom",
+        cached(
+          new CapitalComProvider({
+            apiKey: cfg.CAPITALCOM_API_KEY,
+            identifier: cfg.CAPITALCOM_IDENTIFIER,
+            password: cfg.CAPITALCOM_PASSWORD,
+            environment: cfg.CAPITALCOM_ENV,
+            apiUrl: cfg.CAPITALCOM_API_URL,
+            wsUrl: cfg.CAPITALCOM_WS_URL,
+            stream: cfg.CAPITALCOM_STREAM,
+            price: cfg.CAPITALCOM_PRICE,
+            licensed: cfg.CAPITALCOM_LICENSED,
+            plan: cfg.CAPITALCOM_ENV,
+          }),
+        ),
+      );
+    if (pre.forexcom) this.byId.set("forexcom", pre.forexcom);
+    else if (cfg.FOREXCOM_USERNAME && cfg.FOREXCOM_PASSWORD && cfg.FOREXCOM_APP_KEY)
+      this.byId.set(
+        "forexcom",
+        cached(
+          new ForexComProvider({
+            username: cfg.FOREXCOM_USERNAME,
+            password: cfg.FOREXCOM_PASSWORD,
+            appKey: cfg.FOREXCOM_APP_KEY,
+            apiUrl: cfg.FOREXCOM_API_URL,
+            pollSeconds: cfg.FOREXCOM_POLL_SECONDS,
+            marketIds: parsePairs(cfg.FOREXCOM_MARKETS),
+            price: cfg.FOREXCOM_PRICE,
+            licensed: cfg.FOREXCOM_LICENSED,
+          }),
+        ),
+      );
+    for (const [id, set] of [
+      ["capitalcom", [cfg.CAPITALCOM_API_KEY, cfg.CAPITALCOM_IDENTIFIER, cfg.CAPITALCOM_PASSWORD]],
+      ["forexcom", [cfg.FOREXCOM_USERNAME, cfg.FOREXCOM_PASSWORD, cfg.FOREXCOM_APP_KEY]],
+    ] as const)
+      if (set.some(Boolean) && !set.every(Boolean)) this.warnings.push(`${id} needs all three of its settings: it is switched off`);
 
     const parsed = parseRoutes(cfg.MARKET_DATA_ROUTES);
     this.warnings.push(...parsed.errors);
@@ -116,24 +207,41 @@ export class ProviderRegistry {
       this.warnings.push("production is running on synthetic demo data — set MARKET_DATA_ROUTES");
   }
 
-  /** The source for an instrument: its routed provider when configured and able, else demo. */
-  for(instrument: Instrument): MarketDataProvider {
+  /**
+   * The source for an instrument: its routed provider when configured and able, else demo. With `source` (a chart
+   * pinned to one, DATA-03) it is that source or an error: a pinned chart is never served from somewhere else.
+   */
+  for(instrument: Instrument, source?: ProviderId): MarketDataProvider {
+    if (source) {
+      const pinned = this.byId.get(source);
+      if (!pinned) throw new SourceUnavailableError(source, instrument.symbol, "NOT_CONFIGURED");
+      if (!pinned.supports(instrument)) throw new SourceUnavailableError(source, instrument.symbol, "NO_SYMBOL");
+      return pinned;
+    }
     const id = this.routes[instrument.assetClass];
     const p = id ? this.byId.get(id) : undefined;
     return p && p.supports(instrument) ? p : this.demo;
+  }
+
+  /** Sources a chart of this instrument can be pinned to: its default first, then every configured broker that carries it. */
+  selectable(instrument: Instrument): MarketDataProvider[] {
+    const out = [this.for(instrument)];
+    for (const [id, p] of this.byId) if (isBrokerSource(id) && p.supports(instrument) && !out.includes(p)) out.push(p);
+    return out;
   }
 
   get(id: ProviderId): MarketDataProvider | undefined {
     return this.byId.get(id);
   }
 
-  /** Providers in use: the routed ones in route order, then demo. */
+  /** Providers in use: the routed ones in route order, the configured brokers, then demo. */
   all(): MarketDataProvider[] {
     const out: MarketDataProvider[] = [];
     for (const id of Object.values(this.routes)) {
       const p = id ? this.byId.get(id) : undefined;
       if (p && !out.includes(p)) out.push(p);
     }
+    for (const [id, p] of this.byId) if (isBrokerSource(id) && !out.includes(p)) out.push(p);
     if (!out.includes(this.demo)) out.push(this.demo);
     return out;
   }
@@ -143,15 +251,17 @@ export class ProviderRegistry {
   }
 
   /** Feed state of one instrument: provider health × that instrument's market calendar. */
-  feed(instrument: Instrument, nowMs = this.now()): FeedStatus {
-    const provider = this.for(instrument);
+  feed(instrument: Instrument, nowMs = this.now(), source?: ProviderId): FeedStatus {
+    const provider = this.for(instrument, source);
     const st = provider.status();
     const market = marketState(instrument, nowMs);
     const seen = provider.lastSeen?.(instrument.symbol);
     const receivedAt = seen?.receivedAt ?? st.lastUpdate;
     const routed = this.routes[instrument.assetClass];
     const fallbackNote =
-      provider.id === "demo" && routed && routed !== "demo" ? `${routed} unavailable for ${instrument.symbol} — demo fallback` : undefined;
+      !source && provider.id === "demo" && routed && routed !== "demo"
+        ? `${routed} unavailable for ${instrument.symbol} — demo fallback`
+        : undefined;
     const base: FeedStatus = {
       symbol: instrument.symbol,
       provider: provider.id,

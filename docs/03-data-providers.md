@@ -1,4 +1,4 @@
-# 03 — Data Providers (DATA-01)
+# 03 — Data Providers (DATA-01 · DATA-03)
 
 ## المبدأ
 بيانات مرخصة للاستخدام التجاري، مع إظهار **المصدر، وقت الحدث، وقت الاستلام، وحالة التدفق** دائمًا. لا scraping مخالف. لا نفترض أن مصدرًا واحدًا يغطي كل الأسواق: التوجيه **حسب فئة الأصل**، وكل ما لم يُوجَّه أو لم يُهيَّأ مفتاحه يُخدَم من `demo` ويُبلَّغ عنه كتحذير في `/health` ولوحة الإدارة — لا يُعرض سعر اصطناعي بصمت على أنه حقيقي.
@@ -6,11 +6,12 @@
 ## الواجهة الموحدة
 ```ts
 interface MarketDataProvider {
-  id: "demo" | "binance" | "twelvedata" | "polygon";
+  id: "demo" | "binance" | "twelvedata" | "polygon" | "oanda" | "forexcom" | "capitalcom";
   supports(instrument): boolean;
   getCandles(instrument, timeframe, limit, to?): Promise<Candle[]>;
   subscribe(instrument, timeframe, onUpdate): () => void;   // candle + closed + receivedAt + eventTime
   status(): ProviderStatus;                                 // state · transport · licensed · plan · budget · lastEventTime
+  price?: "mid" | "bid" | "ask";                            // الوسطاء فقط: جانب السعر الذي تُرسم به الشموع
   lastSeen?(symbol): { receivedAt, eventTime } | undefined; // لحالة التدفق لكل أداة
 }
 ```
@@ -20,7 +21,7 @@ interface MarketDataProvider {
 ```
 MARKET_DATA_ROUTES=forex=twelvedata,metal=twelvedata,index=twelvedata,commodity=twelvedata,crypto=twelvedata
 ```
-- الفئات: `forex metal crypto index stock commodity`. المزودون: `demo binance twelvedata polygon`.
+- الفئات: `forex metal crypto index stock commodity`. المزودون: `demo binance twelvedata polygon oanda forexcom capitalcom`.
 - `ProviderRegistry.for(instrument)` يرجع المزود الموجَّه إن كان مهيأً ويحمل رمز الأداة، وإلا `demo`.
 - `MARKET_DATA_PROVIDER` (المفتاح القديم) يعمل فقط عندما يكون `MARKET_DATA_ROUTES` فارغًا، ويوجّه كل الفئات إلى مزود واحد.
 - أخطاء الصياغة والمفاتيح الناقصة لا توقف الـAPI؛ تظهر في `ProviderRegistry.warnings` → `/health.warnings` → لوحة الإدارة.
@@ -67,6 +68,44 @@ REST `/api/v3/klines` + WS `@kline_<tf>` بلا مفتاح. `licensed: false` ف
 - REST `/v2/aggs/ticker/{t}/range/{mult}/{span}/{from}/{to}` بنطاق تقويمي يراعي الإغلاقات (×4.5 للمؤشرات/الأسهم داخل اليوم).
 - البث: قناة لكل عنقود (`forex`/`crypto`/`indices`/`stocks`) مع توثيق ثم اشتراك `CA.C:EUR-USD` / `XA.X:BTC-USD` / `AM.I:NDX`؛ تجميعات الدقيقة تُطوى في الفريم.
 - الميزانية: `POLYGON_REQUESTS_PER_MINUTE` (المجاني 5؛ المدفوع غير محدود — ضع 300).
+
+## الوسطاء كمصادر للشارت (DATA-03)
+الهدف: أن يطابق الشارت عندنا شارت الوسيط نفسه، وأن يُرى الفارق بين الوسطاء رقمًا لا انطباعًا. المتداول يقارن منصتنا بما يراه عند وسيطه (أو على TradingView برمز `OANDA:XAUUSD`)؛ أي اختلاف في الشموع يغيّر القمم والقيعان والفجوات، فيغيّر التحليل.
+
+**القاعدة: شموع الوسيط هي شموعه.** لا نبني شمعة وسيط من تكّاتنا:
+- التاريخ والشمعة الجارية يُقرآن من نقطة الشموع عند الوسيط، **بمحاذاته هو**: يوم OANDA يبدأ 17:00 نيويورك (`dailyAlignment=17`, `alignmentTimezone=America/New_York`) والأسبوع من الأحد، لا 00:00 UTC.
+- بث الأسعار يحرّك الشمعة الجارية فقط بين قراءتين؛ كل 30 ثانية تُعاد قراءتها من الوسيط، وعند انتهاء الشمعة تؤخذ النسخة النهائية منه (تصل للواجهة كتصحيح للشمعة المغلقة).
+- بعد توقف (عطلة نهاية الأسبوع، الاستراحة اليومية) وعلى الفريمات التقويمية لا نفتح شمعة من عندنا: نسأل الوسيط متى بدأت.
+- جانب السعر `mid` افتراضيًا (`*_PRICE=mid|bid|ask`): شموع TradingView للوسطاء Bid عادة، ومنصات الوسطاء Bid؛ الفرق نصف السبريد. اضبطه على ما تقارن به.
+- كل وسيط يحتفظ بسلسلته في المخزن (`XAUUSD@oanda`) فلا تختلط شموع مصدرين، ووظيفة التعبئة لا تشتق فريمات عليا لأصل يخدمه وسيط (محاذاته غير محاذاتنا): تُجلب أصلية منه.
+
+| الوسيط | الشموع | البث | الفريمات المشتقة | الإعدادات |
+|---|---|---|---|---|
+| **OANDA** (v20) | `GET /v3/instruments/{i}/candles` حتى 5000 | HTTP stream للأسعار (`/pricing/stream`)، نبضة كل 5s، مراقب 20s | `3m` من `1m` | `OANDA_API_TOKEN` · `OANDA_ENV=practice\|live` · `OANDA_ACCOUNT_ID` (يُكتشف إن تُرك) |
+| **Capital.com** | `GET /api/v1/prices/{epic}` حتى 1000 بنوافذ تاريخ | WebSocket (`marketData.subscribe`)، ping كل 5 دقائق، جلسة تُجدَّد قبل 10 دقائق | `3m` `2h` `12h` `1M` | `CAPITALCOM_API_KEY` · `CAPITALCOM_IDENTIFIER` · `CAPITALCOM_PASSWORD` (كلمة سر المفتاح) · `CAPITALCOM_ENV=demo\|live` |
+| **FOREX.com** (StoneX) | `GET /market/{id}/barhistory` و`barhistorybefore` حتى 3900 | استطلاع كل `FOREXCOM_POLL_SECONDS` (3s): بثه Lightstreamer وغير منفَّذ | `12h` `1M` | `FOREXCOM_USERNAME` · `FOREXCOM_PASSWORD` · `FOREXCOM_APP_KEY` (يُطلب من دعمهم) |
+| **FXCM** | غير متاح | — | — | FXCM أوقفت REST API (2023). الباقي ForexConnect/Java/FIX: يحتاج خدمة جسر مستقلة، مرحلة لاحقة. يظهر في الواجهة «لاحقًا» مع السبب |
+
+رموز الأصول عند كل وسيط في `Instrument Master` (`XAU_USD` · `XAU/USD` · `GOLD`). المؤشرات والنفط عند OANDA وCapital.com عقود CFD للوسيط، لا المؤشر النقدي.
+
+**اختيار المصدر لكل شارت.** `MARKET_DATA_ROUTES=metal=oanda,forex=oanda` يحدد المصدر الافتراضي؛ وكل وسيط مهيأ يبقى متاحًا بنقرة:
+- `GET /sources?symbol=XAUUSD&timeframe=15m[&reference=capitalcom]`: المصادر، حالة كل واحد، آخر سعر، وفارق الإغلاق عن المرجع على الشموع المكتملة المشتركة (آخر فارق، المتوسط المطلق، الأقصى، النسبة، عدد الشموع). المقارنة على فريم ≤ 1h حيث يقطع الجميع الشموع بنفس الحدود.
+- `source=` على `/candles` و`/analysis` و`/ai/chat` واشتراك الـWS. المصدر المثبّت يُخدَم منه أو يُرفَض (`409 SOURCE_UNAVAILABLE`)؛ **لا بديل صامت**.
+- التحليل على مصدر مثبّت غير الافتراضي للعرض فقط: سجل المناطق والنتائج والتنبيهات تتبع المصدر الافتراضي، حتى لا تُحسب المنطقة مرتين.
+- الواجهة: شريط «مصدر السعر» فوق الشارت (`SourceBar`)؛ الاختيار يُحفظ لكل رمز في المتصفح.
+
+**التفعيل على الخادم** (الأسرار تُكتب على الخادم فقط):
+```bash
+deploy/sources.sh            # يسأل عن الوسيط وبياناته (مخفية)، يتحقق منها عند الوسيط، يحفظ، ويعيد تشغيل الـAPI
+deploy/sources.sh --status   # أي الوسطاء مهيأ وهل يجيب الآن
+deploy/sources.sh --remove oanda
+deploy/tw exec api node apps/api/dist/tools/feed-check.js XAUUSD 15m 30 oanda   # REST + 30 ثانية بث
+```
+لا يُحفظ شيء إن رفض الوسيط البيانات. من أين تؤخذ: OANDA من صفحة الحساب «Manage API Access» (حساب practice يكفي)؛ Capital.com من Settings → API integrations (يلزم تفعيل 2FA، وكلمة السر هي التي تختارها للمفتاح)؛ FOREX.com بطلب AppKey من الدعم.
+
+**الترخيص.** بيانات حساب شخصي أو تجريبي عند وسيط مرخصة لاستعمال صاحبه. عرضها لعموم المستخدمين يحتاج موافقة الوسيط (أو خطة بيانات تجارية)؛ إلى أن توجد يبقى `*_LICENSED=false` وتظهر الحالة «غير مرخص» في لوحة الإدارة. هذه مهمة صاحب المشروع قبل الفتح للعموم.
+
+**ما لم يُتحقق منه بعد.** مواقع الوسطاء غير قابلة للوصول من بيئة التطوير: الموائمات مبنية على مكتبات العملاء المنشورة ومختبرة على خوادم محاكية بنفس شكل الحمولات (17 اختبارًا + تشغيل كامل على HTTP وWS). أول تشغيل بمفاتيح حقيقية على الخادم هو التحقق الأخير: `deploy/sources.sh` يفشل بوضوح إن اختلف شيء.
 
 ### Databento / dxFeed / CQG / Rithmic (مرحلة متقدمة)
 Futures وTick وOrder Flow/Footprint. مؤسسي، مئات إلى آلاف الدولارات شهريًا.
@@ -135,7 +174,7 @@ pnpm --filter @tradingworld/api feed:check XAUUSD 5m 30
 - Timestamp بالثواني UTC؛ التوقيت الصيفي يُعالج عند طبقة العرض وتقويم السوق فقط.
 
 ## اختلاف الأسعار بين المصادر
-لا سعر مركزي للفوركس الفوري. الفرق مع البروكر ينتج عن السيولة/السبريد/نوع السعر (Bid/Ask/Mid/Last)/التوقيت. لوحة مقارنة المصادر مخططة (المواصفة §12 للشارت).
+لا سعر مركزي للذهب والفوركس الفوري: كل وسيط يسعّر من مزودي سيولته. الفرق ينتج عن السيولة، السبريد، جانب السعر (Bid/Ask/Mid)، ومحاذاة الشموع اليومية. لذلك لا «نصحح» سعر وسيط بآخر: نعرض شموع الوسيط المختار كما هي، ونعرض الفارق بين المصادر في شريط المصدر (`/sources`). فارق طبيعي للذهب بين وسيطين: سنتات إلى عشرات السنتات؛ ما فوق ذلك باستمرار يعني اختلاف جانب السعر أو مصدرًا متأخرًا.
 
 ## الملفات
-`apps/api/src/providers/{registry,twelvedata,polygon,binance,demo}.ts` · `providers/support/*` · `apps/api/src/store/{candleStore,timescale,gaps}.ts` · `apps/api/src/services/backfill.ts` · `apps/api/src/tools/{feed-check,backfill}.ts` · `packages/shared/src/{feeds,marketHours,instruments}.ts` · اختبارات `apps/api/src/__tests__/{providers,store}.test.ts` (20 + 16) — بدون شبكة: fetch وWebSocket مزيفان بحمولات حقيقية الشكل.
+`apps/api/src/providers/{registry,twelvedata,polygon,binance,demo,oanda,capitalcom,forexcom}.ts` · `providers/support/*` (`broker.ts`: ما يشترك فيه الوسطاء) · `apps/api/src/services/sources.ts` · `apps/web/src/components/chart/SourceBar.tsx` · `deploy/sources.sh` · `apps/api/src/store/{candleStore,timescale,gaps}.ts` · `apps/api/src/services/backfill.ts` · `apps/api/src/tools/{feed-check,backfill}.ts` · `packages/shared/src/{feeds,marketHours,instruments}.ts` · اختبارات `apps/api/src/__tests__/{providers,store,brokers}.test.ts` (20 + 16 + 17) — بدون شبكة: fetch وWebSocket مزيفان بحمولات حقيقية الشكل.

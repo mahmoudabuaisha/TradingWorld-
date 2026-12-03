@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TIMEFRAMES } from "../timeframes.js";
 import { FACTOR_KEYS, FEEDBACK_COMMENT_MAX } from "../research.js";
 import { DRAWING_KINDS, DRAWING_POINTS } from "../drawings.js";
+import { PROVIDER_IDS } from "../feeds.js";
 
 export const timeframeSchema = z.enum(TIMEFRAMES);
 
@@ -19,11 +20,22 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+/** DATA-03: the price source a chart is pinned to; omitted = the instrument's default route */
+export const sourceSchema = z.enum(PROVIDER_IDS);
+
 export const candlesQuerySchema = z.object({
   symbol: z.string().min(3).max(20),
   timeframe: timeframeSchema,
   limit: z.coerce.number().int().min(10).max(5000).default(500),
   to: z.coerce.number().int().optional(), // unix seconds, exclusive end
+  source: sourceSchema.optional(),
+});
+
+export const sourcesQuerySchema = z.object({
+  symbol: z.string().min(3).max(20),
+  timeframe: timeframeSchema.default("15m"),
+  /** the source differences are measured against (default: the instrument's default source) */
+  reference: sourceSchema.optional(),
 });
 
 export const analysisQuerySchema = z.object({
@@ -33,6 +45,7 @@ export const analysisQuerySchema = z.object({
   includeLowQuality: queryBool.default(false),
   includeInvalidated: queryBool.default(false),
   locale: z.enum(["ar", "en"]).default("ar"),
+  source: sourceSchema.optional(),
 });
 
 /** AI-02: one user's opinion of one zone. Kept apart from market outcomes; never changes the score. */
@@ -126,6 +139,7 @@ export const aiChatSchema = z.object({
   question: z.string().min(2).max(1000),
   locale: z.enum(["ar", "en"]).default("ar"),
   zoneId: z.string().optional(),
+  source: sourceSchema.optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

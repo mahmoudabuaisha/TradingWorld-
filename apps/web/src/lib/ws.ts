@@ -1,6 +1,6 @@
 import { wsUrl } from "./api";
 import type { AnalysisResult, Candle } from "@tradingworld/analysis-engine";
-import type { Timeframe, ProviderStatus, FeedStatus, AppNotification } from "@tradingworld/shared";
+import type { Timeframe, ProviderId, ProviderStatus, FeedStatus, AppNotification } from "@tradingworld/shared";
 
 export type ServerMessage =
   | { type: "candle"; update: { symbol: string; timeframe: Timeframe; candle: Candle; closed: boolean; receivedAt: number } }
@@ -17,7 +17,7 @@ export function subscribeMarket(
   symbol: string,
   timeframe: Timeframe,
   onMessage: (m: ServerMessage) => void,
-  flags: { includeLowQuality?: boolean; includeInvalidated?: boolean; token?: string } = {},
+  flags: { includeLowQuality?: boolean; includeInvalidated?: boolean; token?: string; source?: ProviderId } = {},
 ): () => void {
   let ws: WebSocket | undefined;
   let closed = false;
