@@ -33,7 +33,14 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.1,
     contractSize: 100,
     sessionTimezone: "UTC",
-    providerSymbols: { demo: "XAUUSD", twelvedata: "XAU/USD", polygon: "C:XAUUSD" },
+    providerSymbols: {
+      demo: "XAUUSD",
+      twelvedata: "XAU/USD",
+      polygon: "C:XAUUSD",
+      oanda: "XAU_USD",
+      forexcom: "XAU/USD",
+      capitalcom: "GOLD",
+    },
   },
   {
     symbol: "XAGUSD",
@@ -46,7 +53,14 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.01,
     contractSize: 5000,
     sessionTimezone: "UTC",
-    providerSymbols: { demo: "XAGUSD", twelvedata: "XAG/USD", polygon: "C:XAGUSD" },
+    providerSymbols: {
+      demo: "XAGUSD",
+      twelvedata: "XAG/USD",
+      polygon: "C:XAGUSD",
+      oanda: "XAG_USD",
+      forexcom: "XAG/USD",
+      capitalcom: "SILVER",
+    },
   },
   {
     symbol: "EURUSD",
@@ -59,7 +73,14 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.0001,
     contractSize: 100000,
     sessionTimezone: "UTC",
-    providerSymbols: { demo: "EURUSD", twelvedata: "EUR/USD", polygon: "C:EURUSD" },
+    providerSymbols: {
+      demo: "EURUSD",
+      twelvedata: "EUR/USD",
+      polygon: "C:EURUSD",
+      oanda: "EUR_USD",
+      forexcom: "EUR/USD",
+      capitalcom: "EURUSD",
+    },
   },
   {
     symbol: "GBPUSD",
@@ -72,7 +93,14 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.0001,
     contractSize: 100000,
     sessionTimezone: "UTC",
-    providerSymbols: { demo: "GBPUSD", twelvedata: "GBP/USD", polygon: "C:GBPUSD" },
+    providerSymbols: {
+      demo: "GBPUSD",
+      twelvedata: "GBP/USD",
+      polygon: "C:GBPUSD",
+      oanda: "GBP_USD",
+      forexcom: "GBP/USD",
+      capitalcom: "GBPUSD",
+    },
   },
   {
     symbol: "USDJPY",
@@ -85,7 +113,14 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.01,
     contractSize: 100000,
     sessionTimezone: "UTC",
-    providerSymbols: { demo: "USDJPY", twelvedata: "USD/JPY", polygon: "C:USDJPY" },
+    providerSymbols: {
+      demo: "USDJPY",
+      twelvedata: "USD/JPY",
+      polygon: "C:USDJPY",
+      oanda: "USD_JPY",
+      forexcom: "USD/JPY",
+      capitalcom: "USDJPY",
+    },
   },
   {
     symbol: "BTCUSD",
@@ -124,7 +159,7 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 1,
     contractSize: 1,
     sessionTimezone: "America/New_York",
-    providerSymbols: { demo: "US100", twelvedata: "NDX", polygon: "I:NDX" },
+    providerSymbols: { demo: "US100", twelvedata: "NDX", polygon: "I:NDX", oanda: "NAS100_USD", capitalcom: "US100" },
   },
   {
     symbol: "US500",
@@ -137,7 +172,7 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.25,
     contractSize: 1,
     sessionTimezone: "America/New_York",
-    providerSymbols: { demo: "US500", twelvedata: "SPX", polygon: "I:SPX" },
+    providerSymbols: { demo: "US500", twelvedata: "SPX", polygon: "I:SPX", oanda: "SPX500_USD", capitalcom: "US500" },
   },
   {
     symbol: "USOIL",
@@ -150,7 +185,7 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
     pipSize: 0.01,
     contractSize: 1000,
     sessionTimezone: "America/New_York",
-    providerSymbols: { demo: "USOIL", twelvedata: "WTI/USD" },
+    providerSymbols: { demo: "USOIL", twelvedata: "WTI/USD", oanda: "WTICO_USD", capitalcom: "OIL_CRUDE" },
   },
 ];
 

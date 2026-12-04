@@ -195,6 +195,74 @@ jobs:
           deploy/tw exec -T backup sh -c 'pg_dump --version && age --version && rclone version | head -1'
           deploy/tw exec -T backup node apps/api/dist/tools/backup.js run
           deploy/tw exec -T backup node apps/api/dist/tools/backup.js drill --local
+      - name: A broker as the chart source, set up as on the server (DATA-03)
+        # a small HTTP server stands in for OANDA: the v20 paths and payload shape, and it refuses any other token.
+        # The token has characters a shell or an env file would mangle, to prove it reaches the API unchanged.
+        env:
+          SOURCE: oanda
+          OANDA_ENV: practice
+          OANDA_API_TOKEN: "to$ken#1&x y"
+          SOURCES_YES: "1"
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/fakeoanda.js" <<'EOF'
+          const http = require("node:http");
+          const STEP = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H2: 7200, H4: 14400, H12: 43200, D: 86400, W: 604800, M: 2592000 };
+          const px = (t) => 4300 + 20 * Math.sin(t / 5400) + 6 * Math.sin(t / 700);
+          http
+            .createServer((req, res) => {
+              const url = new URL(req.url, "http://fakeoanda");
+              const send = (code, body) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
+              if (req.headers.authorization !== "Bearer to$ken#1&x y") return send(401, { errorMessage: "Insufficient authorization to perform request." });
+              if (url.pathname === "/v3/accounts") return send(200, { accounts: [{ id: "101-001-0000001-001", tags: [] }] });
+              const m = /^\/v3\/instruments\/([A-Z0-9_]+)\/candles$/.exec(url.pathname);
+              const step = STEP[url.searchParams.get("granularity")];
+              if (!m || !step) return send(404, { errorMessage: "not found" });
+              const now = Math.floor(Date.now() / 1000);
+              const end = Math.floor(Number(url.searchParams.get("to") ?? now + step) / step) * step;
+              const count = Number(url.searchParams.get("count") ?? 500);
+              const candles = [];
+              for (let t = end - count * step; t < end; t += step) {
+                const o = px(t), c = px(Math.min(t + step, now));
+                candles.push({ complete: t + step <= now, volume: 100, time: `${t}.000000000`, mid: { o: o.toFixed(3), h: (Math.max(o, c) + 0.4).toFixed(3), l: (Math.min(o, c) - 0.4).toFixed(3), c: c.toFixed(3) } });
+              }
+              send(200, { instrument: m[1], granularity: url.searchParams.get("granularity"), candles });
+            })
+            .listen(8080);
+          EOF
+          cat > "$RUNNER_TEMP/fakeoanda.yml" <<EOF
+          services:
+            fakeoanda:
+              image: node:22-alpine
+              command: ["node", "/fake/fakeoanda.js"]
+              volumes: ["$RUNNER_TEMP/fakeoanda.js:/fake/fakeoanda.js:ro"]
+          EOF
+          export TW_EXTRA_COMPOSE="$RUNNER_TEMP/fakeoanda.yml"
+          B=https://localhost/api/v1
+          printf 'OANDA_API_URL=http://fakeoanda:8080\nOANDA_STREAM_URL=http://fakeoanda:8080\n' >> deploy/.env
+          deploy/tw up -d fakeoanda
+
+          echo "── a refused token saves nothing"
+          cp deploy/.env "$RUNNER_TEMP/env.before"
+          if OANDA_API_TOKEN=wrong-token deploy/sources.sh; then echo "a wrong token was accepted"; exit 1; fi
+          cmp deploy/.env "$RUNNER_TEMP/env.before"
+
+          echo "── the right token: checked at the broker, saved, made the default for gold and forex"
+          deploy/sources.sh
+          grep -q '^MARKET_DATA_ROUTES=metal=oanda,forex=oanda$' deploy/.env
+          status="$(deploy/sources.sh --status)" && echo "$status" && grep -q 'OANDA .*answers' <<<"$status"
+          curl -skf "$B/sources?symbol=XAUUSD&timeframe=15m" | jq -e '.default == "oanda" and ([.sources[] | select(.available) | .id] == ["oanda"]) and ([.sources[] | select(.id == "fxcm")][0].available == false)'
+          curl -skf "$B/candles?symbol=XAUUSD&timeframe=15m&limit=120" | jq -e '.feed.provider == "oanda" and (.candles | length) == 120 and (.candles[-1].close > 4200)'
+          curl -skf "$B/analysis?symbol=XAUUSD&timeframe=15m" | jq -e '.symbol == "XAUUSD" and .lastPrice > 4200'
+          # a source this server does not have is refused, never replaced in silence
+          [ "$(curl -sk -o /dev/null -w '%{http_code}' "$B/candles?symbol=XAUUSD&timeframe=15m&source=capitalcom")" = 409 ]
+          # crypto is not a broker instrument here: it keeps its own source
+          curl -skf "$B/candles?symbol=BTCUSD&timeframe=15m&limit=60" | jq -e '.feed.provider != "oanda"'
+
+          echo "── taken off again: the platform is back on its default source"
+          deploy/sources.sh --remove oanda
+          curl -skf "$B/sources?symbol=XAUUSD&timeframe=15m" | jq -e '.default == "demo"'
+          deploy/tw rm -sf fakeoanda
       - name: Offsite copy, then losing the server and recovering on a new one (OPS-02b)
         # an rclone S3 server stands in for Cloudflare R2; it lives outside the "server" (its data is a runner folder)
         env:

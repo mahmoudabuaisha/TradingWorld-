@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Locale, Timeframe } from "@tradingworld/shared";
+import type { Locale, ProviderId, Timeframe } from "@tradingworld/shared";
 
 interface User {
   id: string;
@@ -27,6 +27,8 @@ interface AppState {
   showLowQuality: boolean;
   showInvalidated: boolean;
   watchlist: string[];
+  /** DATA-03: the price source each symbol's chart is pinned to (none: the platform's default for it) */
+  sources: Record<string, ProviderId>;
   /** routine checklist completion per day: dateKey → task ids */
   routineDone: Record<string, string[]>;
   setLocale: (l: Locale) => void;
@@ -40,6 +42,7 @@ interface AppState {
   toggleLowQuality: () => void;
   toggleInvalidated: () => void;
   setWatchlist: (w: string[]) => void;
+  setSource: (symbol: string, source?: ProviderId) => void;
   toggleRoutine: (dateKey: string, taskId: string) => void;
 }
 
@@ -83,6 +86,7 @@ export const useApp = create<AppState>()(
       showLowQuality: false,
       showInvalidated: false,
       watchlist: ["XAUUSD", "EURUSD", "BTCUSD", "US100"],
+      sources: {},
       routineDone: {},
       setLocale: (locale) => set({ locale }),
       setTheme: (theme) => {
@@ -103,6 +107,13 @@ export const useApp = create<AppState>()(
       toggleLowQuality: () => set((s) => ({ showLowQuality: !s.showLowQuality })),
       toggleInvalidated: () => set((s) => ({ showInvalidated: !s.showInvalidated })),
       setWatchlist: (watchlist) => set({ watchlist }),
+      setSource: (symbol, source) =>
+        set((s) => {
+          const sources = { ...s.sources };
+          if (source) sources[symbol] = source;
+          else delete sources[symbol];
+          return { sources };
+        }),
       toggleRoutine: (dateKey, taskId) =>
         set((s) => {
           const cur = s.routineDone[dateKey] ?? [];

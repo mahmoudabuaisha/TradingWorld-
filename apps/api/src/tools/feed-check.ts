@@ -1,15 +1,16 @@
 /**
  * Feed check — verifies a configured market-data route end to end with the real .env:
- *   node apps/api/dist/tools/feed-check.js [SYMBOL=EURUSD] [TIMEFRAME=5m] [STREAM_SECONDS=0]
+ *   node apps/api/dist/tools/feed-check.js [SYMBOL=EURUSD] [TIMEFRAME=5m] [STREAM_SECONDS=0] [SOURCE]
+ * SOURCE (oanda | forexcom | capitalcom | …) checks that source even when the instrument is routed elsewhere (DATA-03).
  * Prints the routing table, warnings, the provider's status before/after a REST fetch (budget use),
  * the last candles, and — with STREAM_SECONDS > 0 — how many live updates arrived. Exit code 1 on failure.
  * Run it once after signing a plan, and again whenever a key or plan changes (docs/03 go-live checklist).
  */
-import { findInstrument, isTimeframe, DEFAULT_INSTRUMENTS } from "@tradingworld/shared";
+import { findInstrument, isTimeframe, DEFAULT_INSTRUMENTS, PROVIDER_IDS, type ProviderId } from "@tradingworld/shared";
 import { loadConfig } from "../config.js";
 import { ProviderRegistry } from "../providers/registry.js";
 
-const [symbolArg = "EURUSD", tfArg = "5m", streamArg = "0"] = process.argv.slice(2);
+const [symbolArg = "EURUSD", tfArg = "5m", streamArg = "0", sourceArg] = process.argv.slice(2);
 const instrument = findInstrument(symbolArg);
 if (!instrument) {
   console.error(`unknown symbol ${symbolArg}; known: ${DEFAULT_INSTRUMENTS.map((i) => i.symbol).join(", ")}`);
@@ -19,6 +20,11 @@ if (!isTimeframe(tfArg)) {
   console.error(`unknown timeframe ${tfArg}`);
   process.exit(1);
 }
+if (sourceArg && !(PROVIDER_IDS as readonly string[]).includes(sourceArg)) {
+  console.error(`unknown source ${sourceArg}; known: ${PROVIDER_IDS.join(", ")}`);
+  process.exit(1);
+}
+const source = sourceArg as ProviderId | undefined;
 const streamSeconds = Math.max(0, Number(streamArg) || 0);
 
 const cfg = loadConfig();
@@ -27,7 +33,14 @@ const stamp = (s?: number) => (s ? new Date(s * 1000).toISOString().replace("T",
 
 console.log("routes   :", Object.keys(registry.routes).length ? registry.routes : "(all demo)");
 for (const w of registry.warnings) console.log("warning  :", w);
-const provider = registry.for(instrument);
+let provider;
+try {
+  provider = registry.for(instrument, source);
+} catch (e) {
+  // the source has no credentials on this server, or does not carry the instrument
+  console.error("FAIL     :", (e as Error).message);
+  process.exit(1);
+}
 console.log(
   `provider : ${provider.id} for ${instrument.symbol} (${instrument.assetClass}) — symbol at source: ${instrument.providerSymbols[provider.id] ?? "n/a"}`,
 );
@@ -54,7 +67,7 @@ try {
   process.exit(1);
 }
 console.log("after    :", provider.status());
-console.log("feed     :", registry.feed(instrument));
+console.log("feed     :", registry.feed(instrument, Date.now(), source));
 
 if (streamSeconds > 0) {
   let updates = 0,
@@ -69,7 +82,7 @@ if (streamSeconds > 0) {
   await new Promise((r) => setTimeout(r, streamSeconds * 1000));
   off();
   console.log(`stream   : ${updates} updates (${closed} closed candles), last close ${last ?? "—"}`);
-  console.log("feed     :", registry.feed(instrument));
+  console.log("feed     :", registry.feed(instrument, Date.now(), source));
   if (!updates) {
     console.error("FAIL     : no live updates — check the plan's WebSocket entitlement or the poll interval");
     registry.close();

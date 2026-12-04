@@ -97,6 +97,7 @@
 | **Binance** (public) | Crypto | WS kline | REST klines | شروط الاستخدام تقيّد إعادة التوزيع التجاري — للتطوير فقط (`licensed: false`) | 0 | ✅ مُنفَّذ |
 | **Twelve Data** | Forex, Metals, Indices, Commodities, Stocks, Crypto | WS (خطط مدفوعة) / polling | نعم | نعم (خطط مدفوعة) | $29–$229+/شهر (تحقق) | ✅ REST + ميزانية + مخزن + WS/polling (**الأساسي المقترح**) |
 | **Polygon.io** | US Stocks, Indices, Forex, Crypto | WS | عميق | نعم | $29–$199+/شهر (تحقق) | ✅ REST + ميزانية + مخزن + WS/polling |
+| **OANDA · Capital.com · FOREX.com** (وسطاء، DATA-03) | Forex, Metals, CFD مؤشرات ونفط | بث (OANDA, Capital.com) / استطلاع 3s (FOREX.com) | شموع الوسيط نفسها | حساب شخصي/تجريبي = استعمال صاحبه؛ العرض العام يحتاج موافقة الوسيط (`*_LICENSED`) | 0 (حساب عند الوسيط) | ✅ مصدر لكل شارت + فارق بين المصادر (`/sources`، `deploy/sources.sh`). FXCM: 🔲 يحتاج جسر ForexConnect |
 | **Databento / dxFeed / CQG** | Futures, Tick, Order flow | نعم | نعم | نعم (مؤسسي) | $100s–$1000s/شهر | 🔲 لاحقًا (Order Flow/Footprint) |
 | **Economic Calendar / News** (Trading Economics, FMP, Finnhub) | أحداث اقتصادية، أخبار | polling/WS | نعم | نعم | $0–$100+/شهر | 🔲 P2 |
 

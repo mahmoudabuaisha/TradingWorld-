@@ -90,6 +90,10 @@ MARKET_DATA_PROVIDER=demo
 MARKET_DATA_ROUTES=
 TWELVEDATA_API_KEY=
 POLYGON_API_KEY=
+# brokers as chart sources (OANDA, Capital.com, FOREX.com): filled in by deploy/sources.sh, never by hand in chat
+OANDA_API_TOKEN=
+CAPITALCOM_API_KEY=
+FOREXCOM_APP_KEY=
 
 # email (off until set): smtps://user:pass@smtp.example.com:465
 SMTP_URL=

@@ -19,6 +19,7 @@ import { SidePanel } from "./SidePanel";
 import { ZoneDetails } from "./ZoneDetails";
 import { AiChat } from "./AiChat";
 import { TitleBlock } from "./TitleBlock";
+import { SourceBar } from "./SourceBar";
 import { DrawingToolbar, type Tool } from "./DrawingToolbar";
 import { useDrawings } from "@/hooks/useDrawings";
 import { SessionDial } from "../marks/SessionDial";
@@ -41,6 +42,9 @@ function pipPrice(p: number | undefined, precision: number) {
 /** SHEET 02 — the analysis workspace: ribbon, field, legend, assistant, title block. */
 export function ChartWorkspace() {
   const { locale, symbol, timeframe, setSymbol, setTimeframe, mode, setMode, showLowQuality, showInvalidated, token } = useApp();
+  // DATA-03: the price source this symbol's chart is pinned to (none: the platform's default for it)
+  const pinned = useApp((s) => s.sources[symbol]);
+  const setSource = useApp((s) => s.setSource);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [live, setLive] = useState<Candle>();
   const [analysis, setAnalysis] = useState<AnalysisResult>();
@@ -60,13 +64,17 @@ export function ChartWorkspace() {
   const instrument = useMemo(() => findInstrument(symbol) ?? DEFAULT_INSTRUMENTS[0]!, [symbol]);
   const price = live?.close ?? candles[candles.length - 1]?.close;
 
+  // only the answer to the latest request is shown: a slow reply for the previous symbol, timeframe or source is dropped
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++request.current;
     setError(undefined);
     try {
       const [c, a] = await Promise.all([
-        api.candles(symbol, timeframe, 600),
-        api.analysis(symbol, timeframe, showLowQuality, showInvalidated),
+        api.candles(symbol, timeframe, 600, pinned),
+        api.analysis(symbol, timeframe, showLowQuality, showInvalidated, pinned),
       ]);
+      if (mine !== request.current) return;
       setCandles(c.candles);
       setLive(undefined);
       setProvider(c.status);
@@ -74,9 +82,22 @@ export function ChartWorkspace() {
       setAnalysis(a);
       setSelected(undefined);
     } catch (e) {
+      if (mine !== request.current) return;
+      // the pinned source was switched off on the server: back to the default, and say so
+      if (pinned && (e as Error).message === "SOURCE_UNAVAILABLE") {
+        setSource(symbol, undefined);
+        setToast(
+          locale === "ar"
+            ? "المصدر المختار غير متاح الآن: عُدنا للمصدر الافتراضي"
+            : "That source is not available now: back to the default",
+        );
+        setTimeout(() => setToast(undefined), 8000);
+        return;
+      }
       setError((e as Error).message);
     }
-  }, [symbol, timeframe, showLowQuality, showInvalidated]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, timeframe, showLowQuality, showInvalidated, pinned]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -87,9 +108,18 @@ export function ChartWorkspace() {
       timeframe,
       (m) => {
         if (m.type === "candle") {
-          setLive(m.update.candle);
+          const c = m.update.candle;
+          // a finished bar is appended, or replaces the copy we hold: a broker's final values can arrive after the next bar opened
           if (m.update.closed)
-            setCandles((prev) => (prev.length && prev[prev.length - 1]!.time < m.update.candle.time ? [...prev, m.update.candle] : prev));
+            setCandles((prev) => {
+              const last = prev[prev.length - 1];
+              if (!last) return prev;
+              if (last.time < c.time) return [...prev, c];
+              const at = prev.findIndex((x) => x.time === c.time);
+              return at < 0 ? prev : [...prev.slice(0, at), c, ...prev.slice(at + 1)];
+            });
+          // the forming bar never steps back in time
+          setLive((prev) => (!prev || c.time >= prev.time ? c : prev));
         } else if (m.type === "analysis") {
           if (mode === "ai") setAnalysis(m.result);
         } else if (m.type === "status") {
@@ -100,10 +130,10 @@ export function ChartWorkspace() {
           setTimeout(() => setToast(undefined), 8000);
         } else if (m.type === "notification") window.dispatchEvent(new Event(INBOX_EVENT));
       },
-      { includeLowQuality: showLowQuality, includeInvalidated: showInvalidated, token: token ?? undefined },
+      { includeLowQuality: showLowQuality, includeInvalidated: showInvalidated, token: token ?? undefined, source: pinned },
     );
     return off;
-  }, [symbol, timeframe, mode, locale, showLowQuality, showInvalidated, token]);
+  }, [symbol, timeframe, mode, locale, showLowQuality, showInvalidated, token, pinned]);
 
   // deep links from notifications: /chart?symbol=XAUUSD
   useEffect(() => {
@@ -242,6 +272,14 @@ export function ChartWorkspace() {
           <Icon name="refresh" size={15} />
         </button>
       </div>
+      <SourceBar
+        symbol={symbol}
+        timeframe={timeframe}
+        precision={instrument.pricePrecision}
+        locale={locale}
+        pinned={pinned}
+        onPick={(source) => setSource(symbol, source)}
+      />
       {error && (
         <div className="border-b border-stamp/40 bg-sheet px-4 py-2 text-xs text-stamp md:px-6">
           {error} · {locale === "ar" ? "تأكد من تشغيل الـ API على" : "make sure the API is running at"} {apiOrigin()}
@@ -355,7 +393,7 @@ export function ChartWorkspace() {
             precision={instrument.pricePrecision}
             selected={selected?.id}
             onSelect={setSelected}
-            provider={provider}
+            provider={provider && { ...provider, state: feed?.state ?? provider.state }}
           />
           <AiChat zoneId={selected?.id} />
         </div>

@@ -11,6 +11,7 @@ import type {
   DrawingPoint,
   AppNotification,
   NotificationPrefs,
+  SourcesResponse,
 } from "@tradingworld/shared";
 
 /**
@@ -55,15 +56,19 @@ export const api = {
   health: () =>
     request<{ ok: boolean; engineVersion: string; providers: ProviderStatus[]; routes: Routes; warnings: string[]; ai: string }>("/health"),
   feeds: () => request<FeedsResponse>("/feeds"),
-  candles: (symbol: string, timeframe: Timeframe, limit = 500) =>
+  /** `source` pins the request to one price source (DATA-03); without it the instrument's default answers */
+  candles: (symbol: string, timeframe: Timeframe, limit = 500, source?: ProviderId) =>
     request<{ candles: Candle[]; provider: string; status: ProviderStatus; feed: FeedStatus }>(
-      `/candles?symbol=${symbol}&timeframe=${timeframe}&limit=${limit}`,
+      `/candles?symbol=${symbol}&timeframe=${timeframe}&limit=${limit}${source ? `&source=${source}` : ""}`,
     ),
-  analysis: (symbol: string, timeframe: Timeframe, includeLowQuality = false, includeInvalidated = false) =>
+  analysis: (symbol: string, timeframe: Timeframe, includeLowQuality = false, includeInvalidated = false, source?: ProviderId) =>
     request<AnalysisResult>(
-      `/analysis?symbol=${symbol}&timeframe=${timeframe}&includeLowQuality=${includeLowQuality}&includeInvalidated=${includeInvalidated}`,
+      `/analysis?symbol=${symbol}&timeframe=${timeframe}&includeLowQuality=${includeLowQuality}&includeInvalidated=${includeInvalidated}${source ? `&source=${source}` : ""}`,
     ),
-  chat: (body: { symbol: string; timeframe: Timeframe; question: string; locale: "ar" | "en"; zoneId?: string }) =>
+  /** the sources this instrument's chart can be pinned to, and each one's distance from `reference` */
+  sources: (symbol: string, timeframe: Timeframe, reference?: ProviderId) =>
+    request<SourcesResponse>(`/sources?symbol=${symbol}&timeframe=${timeframe}${reference ? `&reference=${reference}` : ""}`),
+  chat: (body: { symbol: string; timeframe: Timeframe; question: string; locale: "ar" | "en"; zoneId?: string; source?: ProviderId }) =>
     request<{ answer: string; provider: string }>("/ai/chat", { method: "POST", body: JSON.stringify(body) }),
   overview: (symbols: string[]) => request<{ rows: OverviewRow[]; generatedAt: number }>(`/overview?symbols=${symbols.join(",")}`),
   register: (b: { email: string; password: string; displayName: string }) =>

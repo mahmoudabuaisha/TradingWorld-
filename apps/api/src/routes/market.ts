@@ -5,11 +5,19 @@ import {
   candlesQuerySchema,
   analysisQuerySchema,
   aiChatSchema,
+  sourcesQuerySchema,
   TIMEFRAMES,
   PLATFORM_MODULES,
 } from "@tradingworld/shared";
 import type { AppContext } from "../context.js";
 import { describeError } from "../providers/support/status.js";
+import { SourceUnavailableError } from "../providers/registry.js";
+import { compareSources } from "../services/sources.js";
+
+const sourceUnavailable = (e: unknown) => {
+  const err = e as SourceUnavailableError;
+  return { error: "SOURCE_UNAVAILABLE", reason: err.reason, source: err.source, message: err.message };
+};
 
 export default async function marketRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get("/instruments", async () => ({ instruments: DEFAULT_INSTRUMENTS, timeframes: TIMEFRAMES }));
@@ -21,7 +29,13 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
     if (!q.success) return reply.code(400).send({ error: "VALIDATION", issues: q.error.issues });
     const instrument = findInstrument(q.data.symbol);
     if (!instrument) return reply.code(404).send({ error: "UNKNOWN_INSTRUMENT" });
-    const provider = ctx.providers.for(instrument);
+    const source = q.data.source;
+    let provider;
+    try {
+      provider = ctx.providers.for(instrument, source);
+    } catch (e) {
+      return reply.code(409).send(sourceUnavailable(e));
+    }
     try {
       const candles = await provider.getCandles(instrument, q.data.timeframe, q.data.limit, q.data.to);
       return {
@@ -29,15 +43,31 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
         timeframe: q.data.timeframe,
         provider: provider.id,
         status: provider.status(),
-        feed: ctx.providers.feed(instrument),
+        feed: ctx.providers.feed(instrument, undefined, source),
         candles,
       };
     } catch (e) {
       // the source failed: say so with its state instead of a bare 500 (and never swap in demo data silently)
-      return reply
-        .code(503)
-        .send({ error: "FEED_UNAVAILABLE", message: describeError(e), provider: provider.id, feed: ctx.providers.feed(instrument) });
+      return reply.code(503).send({
+        error: "FEED_UNAVAILABLE",
+        message: describeError(e),
+        provider: provider.id,
+        feed: ctx.providers.feed(instrument, undefined, source),
+      });
     }
+  });
+
+  /**
+   * DATA-03 — the sources a chart of this instrument can be pinned to, and how far each is from the reference:
+   * the difference of their closes over the bars they share. The legend that says "OANDA and Capital.com agree
+   * to within 0.01%" instead of asking to be believed.
+   */
+  app.get("/sources", async (req, reply) => {
+    const q = sourcesQuerySchema.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: "VALIDATION", issues: q.error.issues });
+    const instrument = findInstrument(q.data.symbol);
+    if (!instrument) return reply.code(404).send({ error: "UNKNOWN_INSTRUMENT" });
+    return compareSources(ctx.providers, instrument, q.data.timeframe, q.data.reference);
   });
 
   /** Where every instrument's data comes from and how fresh it is — the survey's legend of sources. */
@@ -57,9 +87,11 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
         limit: q.data.limit,
         includeLowQuality: q.data.includeLowQuality,
         includeInvalidated: q.data.includeInvalidated,
+        source: q.data.source,
       });
       return result;
     } catch (e) {
+      if (e instanceof SourceUnavailableError) return reply.code(409).send(sourceUnavailable(e));
       return reply.code(400).send({ error: "ANALYSIS_FAILED", message: (e as Error).message });
     }
   });
@@ -67,7 +99,13 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
   app.post("/ai/chat", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const body = aiChatSchema.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "VALIDATION", issues: body.error.issues });
-    const result = await ctx.analysis.run(body.data.symbol, body.data.timeframe, { includeLowQuality: true });
+    let result;
+    try {
+      result = await ctx.analysis.run(body.data.symbol, body.data.timeframe, { includeLowQuality: true, source: body.data.source });
+    } catch (e) {
+      if (e instanceof SourceUnavailableError) return reply.code(409).send(sourceUnavailable(e));
+      throw e;
+    }
     const answer = await ctx.ai.ask(result, body.data.question, body.data.locale, body.data.zoneId);
     return { ...answer, engineVersion: result.engineVersion, generatedAt: result.generatedAt };
   });
