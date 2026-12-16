@@ -140,7 +140,14 @@ jobs:
         if: (github.head_ref || github.ref_name) != 'main'
         env:
           DEPLOY_BRANCH: main
-        run: deploy/deploy.sh --force && deploy/tw ps
+        # main can stop building on a fresh machine with no commit of ours (a base image tag that moved). The fix must
+        # be able to pass CI, so this commit is then tested as a first install instead of an upgrade, with a warning.
+        run: |
+          if deploy/deploy.sh --force; then
+            deploy/tw ps
+          else
+            echo "::warning title=main does not deploy on a fresh machine::this commit is tested as a first install, not as an upgrade from main"
+          fi
       - name: Upgrade to this commit with the deploy.sh now on disk (main's), as the timer does
         env:
           DEPLOY_BRANCH: ${{ github.head_ref || github.ref_name }}
