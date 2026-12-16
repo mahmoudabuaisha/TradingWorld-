@@ -105,7 +105,11 @@ export class ProviderRegistry {
         cached(
           new TwelveDataProvider({
             apiKey: cfg.TWELVEDATA_API_KEY,
+            baseUrl: cfg.TWELVEDATA_API_URL,
+            wsUrl: cfg.TWELVEDATA_WS_URL,
             creditsPerMinute: cfg.TWELVEDATA_CREDITS_PER_MINUTE,
+            creditsPerDay: cfg.TWELVEDATA_CREDITS_PER_DAY,
+            licensed: cfg.TWELVEDATA_LICENSED,
             useWebSocket: cfg.TWELVEDATA_WS,
             pollSeconds: cfg.TWELVEDATA_POLL_SECONDS,
             plan: cfg.TWELVEDATA_PLAN,

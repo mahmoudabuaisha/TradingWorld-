@@ -195,9 +195,10 @@ jobs:
           deploy/tw exec -T backup sh -c 'pg_dump --version && age --version && rclone version | head -1'
           deploy/tw exec -T backup node apps/api/dist/tools/backup.js run
           deploy/tw exec -T backup node apps/api/dist/tools/backup.js drill --local
-      - name: A broker as the chart source, set up as on the server (DATA-03)
-        # a small HTTP server stands in for OANDA: the v20 paths and payload shape, and it refuses any other token.
-        # The token has characters a shell or an env file would mangle, to prove it reaches the API unchanged.
+      - name: A live price source, set up as on the server (DATA-03)
+        # a small HTTP server stands in for OANDA (the v20 paths and payload shape; it refuses any other token) and for
+        # Twelve Data (a key on the free plan, which does not serve indices).
+        # The OANDA token has characters a shell or an env file would mangle, to prove it reaches the API unchanged.
         env:
           SOURCE: oanda
           OANDA_ENV: practice
@@ -213,6 +214,24 @@ jobs:
             .createServer((req, res) => {
               const url = new URL(req.url, "http://fakeoanda");
               const send = (code, body) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
+              const q = url.searchParams;
+              // ── Twelve Data: errors come as 200 with status "error"; values are newest first
+              if (url.pathname === "/api_usage" || url.pathname === "/time_series") {
+                if (q.get("apikey") !== "td-key-1") return send(200, { code: 401, message: "**apikey** parameter is incorrect or not specified.", status: "error" });
+                if (url.pathname === "/api_usage") return send(200, { timestamp: "2026-12-16 12:00:00", current_usage: 1, plan_limit: 8, daily_usage: 12, plan_daily_limit: 800, plan_category: "basic" });
+                const tdStep = { "1min": 60, "5min": 300, "15min": 900, "30min": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "1day": 86400, "1week": 604800, "1month": 2592000 }[q.get("interval")];
+                if (!tdStep) return send(200, { code: 400, message: "bad interval", status: "error" });
+                if (q.get("symbol") === "NDX") return send(200, { code: 403, message: "This symbol is available starting with the Grow plan.", status: "error" });
+                const nowS = Math.floor(Date.now() / 1000);
+                const values = [];
+                for (let t = Math.floor(nowS / tdStep) * tdStep, n = Number(q.get("outputsize") ?? 30); n > 0; t -= tdStep, n--) {
+                  const o = px(t), c = px(Math.min(t + tdStep, nowS));
+                  const iso = new Date(t * 1000).toISOString();
+                  values.push({ datetime: tdStep >= 86400 ? iso.slice(0, 10) : iso.slice(0, 19).replace("T", " "), open: o.toFixed(3), high: (Math.max(o, c) + 0.4).toFixed(3), low: (Math.min(o, c) - 0.4).toFixed(3), close: c.toFixed(3) });
+                }
+                return send(200, { meta: { symbol: q.get("symbol"), interval: q.get("interval") }, values, status: "ok" });
+              }
+              // ── OANDA
               if (req.headers.authorization !== "Bearer to$ken#1&x y") return send(401, { errorMessage: "Insufficient authorization to perform request." });
               if (url.pathname === "/v3/accounts") return send(200, { accounts: [{ id: "101-001-0000001-001", tags: [] }] });
               const m = /^\/v3\/instruments\/([A-Z0-9_]+)\/candles$/.exec(url.pathname);
@@ -261,6 +280,31 @@ jobs:
 
           echo "── taken off again: the platform is back on its default source"
           deploy/sources.sh --remove oanda
+          curl -skf "$B/sources?symbol=XAUUSD&timeframe=15m" | jq -e '.default == "demo"'
+
+          echo "── Twelve Data: a wrong key saves nothing"
+          printf 'TWELVEDATA_API_URL=http://fakeoanda:8080\n' >> deploy/.env
+          cp deploy/.env "$RUNNER_TEMP/env.before"
+          if SOURCE=twelvedata TWELVEDATA_API_KEY=wrong-key deploy/sources.sh; then echo "a wrong key was accepted"; exit 1; fi
+          cmp deploy/.env "$RUNNER_TEMP/env.before"
+
+          echo "── the right key: the plan sets the limits, and only the markets it serves are drawn from it"
+          SOURCE=twelvedata TWELVEDATA_API_KEY=td-key-1 deploy/sources.sh
+          grep -q '^TWELVEDATA_PLAN=basic$' deploy/.env
+          grep -q '^TWELVEDATA_CREDITS_PER_MINUTE=6$' deploy/.env
+          grep -q '^TWELVEDATA_CREDITS_PER_DAY=800$' deploy/.env
+          grep -q '^TWELVEDATA_POLL_SECONDS=60$' deploy/.env
+          grep -q '^TWELVEDATA_WS=false$' deploy/.env
+          grep -q '^TWELVEDATA_LICENSED=false$' deploy/.env
+          grep -q '^MARKET_DATA_ROUTES=metal=twelvedata,forex=twelvedata,crypto=twelvedata,commodity=twelvedata$' deploy/.env
+          status="$(deploy/sources.sh --status)" && echo "$status" && grep -q 'Twelve Data .*answers .*plan basic, 8 requests a minute, 12 of 800 used today' <<<"$status"
+          curl -skf "$B/candles?symbol=XAUUSD&timeframe=15m&limit=120" | jq -e '.feed.provider == "twelvedata" and (.candles | length) == 120 and (.candles[-1].close > 4200)'
+          # the index the plan does not serve stays on its own source
+          curl -skf "$B/candles?symbol=US100&timeframe=15m&limit=60" | jq -e '.feed.provider == "demo"'
+          curl -skf "$B/feeds" | jq -e '[.providers[] | select(.id == "twelvedata")][0] | (.plan | test("^basic · [0-9]+/800 today$")) and .licensed == false'
+
+          echo "── taken off again"
+          deploy/sources.sh --remove twelvedata
           curl -skf "$B/sources?symbol=XAUUSD&timeframe=15m" | jq -e '.default == "demo"'
           deploy/tw rm -sf fakeoanda
       - name: Offsite copy, then losing the server and recovering on a new one (OPS-02b)

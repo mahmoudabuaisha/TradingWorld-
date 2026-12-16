@@ -95,7 +95,7 @@
 |---|---|---|---|---|---|---|
 | **demo** (داخلي) | كل الرموز | محاكاة | 60k شمعة 1m اصطناعية | — | 0 | ✅ مُنفَّذ |
 | **Binance** (public) | Crypto | WS kline | REST klines | شروط الاستخدام تقيّد إعادة التوزيع التجاري — للتطوير فقط (`licensed: false`) | 0 | ✅ مُنفَّذ |
-| **Twelve Data** | Forex, Metals, Indices, Commodities, Stocks, Crypto | WS (خطط مدفوعة) / polling | نعم | نعم (خطط مدفوعة) | $29–$229+/شهر (تحقق) | ✅ REST + ميزانية + مخزن + WS/polling (**الأساسي المقترح**) |
+| **Twelve Data** | Forex, Metals, Indices, Commodities, Stocks, Crypto | WS (Pro وVenture فأعلى) / polling | نعم | خطط الأعمال فقط (Venture فأعلى)؛ الفردية والمجانية لا تسمح بالعرض للعموم | مجاني للتجربة · Venture $149/شهر للعرض العام (قُرئت 2026-12-16) | ✅ REST + ميزانية دقيقة ويوم + مخزن + WS/polling، مُتحقَّق منه على الـAPI الحقيقي، تفعيل بـ`deploy/sources.sh` (**الأساسي المقترح**) |
 | **Polygon.io** | US Stocks, Indices, Forex, Crypto | WS | عميق | نعم | $29–$199+/شهر (تحقق) | ✅ REST + ميزانية + مخزن + WS/polling |
 | **OANDA · Capital.com · FOREX.com** (وسطاء، DATA-03) | Forex, Metals, CFD مؤشرات ونفط | بث (OANDA, Capital.com) / استطلاع 3s (FOREX.com) | شموع الوسيط نفسها | حساب شخصي/تجريبي = استعمال صاحبه؛ العرض العام يحتاج موافقة الوسيط (`*_LICENSED`) | 0 (حساب عند الوسيط) | ✅ مصدر لكل شارت + فارق بين المصادر (`/sources`، `deploy/sources.sh`). FXCM: 🔲 يحتاج جسر ForexConnect |
 | **Databento / dxFeed / CQG** | Futures, Tick, Order flow | نعم | نعم | نعم (مؤسسي) | $100s–$1000s/شهر | 🔲 لاحقًا (Order Flow/Footprint) |

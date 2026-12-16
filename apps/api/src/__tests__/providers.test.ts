@@ -6,7 +6,7 @@ import { RateBudget } from "../providers/support/rateBudget.js";
 import { TickAggregator } from "../providers/support/tickAggregator.js";
 import { CachedProvider, mergeCandles, defaultRefreshSeconds } from "../providers/support/cached.js";
 import { providerState } from "../providers/support/status.js";
-import { TwelveDataProvider, parseTimeSeries, parseTwelveDateTime, TwelveDataError } from "../providers/twelvedata.js";
+import { TwelveDataProvider, parseTimeSeries, parseTwelveDateTime, parseUsage, TwelveDataError } from "../providers/twelvedata.js";
 import { PolygonProvider, parseAggregates, polygonChannel, rangeSeconds } from "../providers/polygon.js";
 import { ProviderRegistry, parseRoutes } from "../providers/registry.js";
 import type { MarketDataProvider, CandleUpdate, ProviderStatus } from "../providers/types.js";
@@ -286,6 +286,137 @@ describe("Twelve Data", () => {
     await expect(p.getCandles(EURUSD, "5m", 10)).rejects.toThrow(/credits/);
     expect(p.status().state).toBe("OFFLINE");
     expect(p.status().message).toMatch(/credits/);
+  });
+
+  it("polls a series once however many charts watch it", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const p = new TwelveDataProvider({
+      apiKey: "k",
+      creditsPerMinute: 100,
+      pollSeconds: 15,
+      fetchImpl: fetchMock(() => {
+        calls++;
+        return TD_SERIES;
+      }),
+    });
+    const a: CandleUpdate[] = [];
+    const b: CandleUpdate[] = [];
+    const offA = p.subscribe(EURUSD, "5m", (u) => a.push(u));
+    const offB = p.subscribe(EURUSD, "5m", (u) => b.push(u));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(calls).toBe(2);
+    expect(a.length).toBe(2);
+    expect(b.length).toBe(2);
+    offA();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(calls).toBe(3);
+    expect(a.length).toBe(2);
+    expect(b.length).toBe(3);
+    offB();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toBe(3);
+    vi.useRealTimers();
+  });
+
+  it("reads the plan behind a key from /api_usage, and refuses a wrong key with the API's reason", async () => {
+    expect(
+      parseUsage({
+        timestamp: "2026-12-16 12:34:37",
+        current_usage: 3,
+        plan_limit: 8,
+        daily_usage: 120,
+        plan_daily_limit: 800,
+        plan_category: "basic",
+      }),
+    ).toEqual({ plan: "basic", perMinute: 8, usedThisMinute: 3, perDay: 800, usedToday: 120 });
+    // a paid plan has no daily cap: the fields are absent
+    expect(parseUsage({ current_usage: 0, plan_limit: 610, plan_category: "Venture" })).toEqual({
+      plan: "venture",
+      perMinute: 610,
+      usedThisMinute: 0,
+      perDay: undefined,
+      usedToday: undefined,
+    });
+    const urls: URL[] = [];
+    const ok = new TwelveDataProvider({
+      apiKey: "k",
+      baseUrl: "http://td.test",
+      fetchImpl: fetchMock((u) => {
+        urls.push(u);
+        return { current_usage: 0, plan_limit: 55, plan_category: "grow" };
+      }),
+    });
+    expect((await ok.usage()).perMinute).toBe(55);
+    expect(urls[0]!.href).toBe("http://td.test/api_usage?apikey=k");
+    const bad = new TwelveDataProvider({
+      apiKey: "nope",
+      fetchImpl: fetchMock(() => ({ code: 401, message: "**apikey** parameter is incorrect or not specified.", status: "error" })),
+    });
+    await expect(bad.usage()).rejects.toThrow(/apikey/);
+    expect(bad.status().state).toBe("OFFLINE");
+  });
+
+  it("stops at the free plan's daily cap without calling the API, and starts again on the next UTC day", async () => {
+    let now = Date.UTC(2026, 11, 16, 23, 50);
+    let calls = 0;
+    const p = new TwelveDataProvider({
+      apiKey: "k",
+      creditsPerMinute: 100,
+      creditsPerDay: 3,
+      plan: "basic",
+      licensed: false,
+      now: () => now,
+      fetchImpl: fetchMock(() => {
+        calls++;
+        return TD_SERIES;
+      }),
+    });
+    for (let i = 0; i < 3; i++) await p.getCandles(EURUSD, "5m", 10);
+    expect(p.status()).toMatchObject({ plan: "basic · 3/3 today", licensed: false });
+    now += 60_000;
+    await expect(p.getCandles(EURUSD, "5m", 10)).rejects.toThrow(/reset at 00:00 UTC/);
+    expect(calls).toBe(3);
+    expect(p.status().state).toBe("OFFLINE");
+    expect(p.status().message).toMatch(/used up \(3\)/);
+    now = Date.UTC(2026, 11, 17, 0, 1);
+    await p.getCandles(EURUSD, "5m", 10);
+    expect(calls).toBe(4);
+    expect(p.status().plan).toBe("basic · 1/3 today");
+  });
+
+  it("takes the API's word when it says the day's credits are gone (our own count restarts with the process)", async () => {
+    let calls = 0;
+    const p = new TwelveDataProvider({
+      apiKey: "k",
+      creditsPerMinute: 100,
+      creditsPerDay: 800,
+      fetchImpl: fetchMock(() => {
+        calls++;
+        return {
+          code: 429,
+          message: "You have run out of API credits for the day. 800 API credits were used, with the current limit being 800.",
+          status: "error",
+        };
+      }),
+    });
+    await expect(p.getCandles(EURUSD, "5m", 10)).rejects.toThrow(/for the day/);
+    await expect(p.getCandles(EURUSD, "5m", 10)).rejects.toThrow(/reset at 00:00 UTC/);
+    expect(calls).toBe(1);
+    // the per-minute refusal is not the daily one: the next request is sent
+    let minute = 0;
+    const q = new TwelveDataProvider({
+      apiKey: "k",
+      creditsPerMinute: 100,
+      creditsPerDay: 800,
+      fetchImpl: fetchMock(() => {
+        minute++;
+        return TD_ERROR;
+      }),
+    });
+    await expect(q.getCandles(EURUSD, "5m", 10)).rejects.toThrow(/current minute/);
+    await expect(q.getCandles(EURUSD, "5m", 10)).rejects.toThrow(/current minute/);
+    expect(minute).toBe(2);
   });
 
   it("polls when WebSocket is off and emits the previous bar closed on a new bucket", async () => {
