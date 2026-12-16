@@ -85,12 +85,12 @@ VAPID_SUBJECT=mailto:$ADMIN_EMAIL
 BACKUP_AGE_RECIPIENTS=$AGE_RECIPIENT
 BACKUP_RCLONE_REMOTE=
 
-# market data: demo until a licensed provider is set (docs/03), e.g. MARKET_DATA_ROUTES=forex=twelvedata,metal=twelvedata
+# market data: demo until a live source is set with deploy/sources.sh (Twelve Data or a broker, docs/03)
 MARKET_DATA_PROVIDER=demo
 MARKET_DATA_ROUTES=
 TWELVEDATA_API_KEY=
 POLYGON_API_KEY=
-# brokers as chart sources (OANDA, Capital.com, FOREX.com): filled in by deploy/sources.sh, never by hand in chat
+# brokers as chart sources (OANDA, Capital.com, FOREX.com) and the Twelve Data key: filled in by deploy/sources.sh
 OANDA_API_TOKEN=
 CAPITALCOM_API_KEY=
 FOREXCOM_APP_KEY=

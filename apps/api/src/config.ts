@@ -122,6 +122,12 @@ const schema = z.object({
   TWELVEDATA_CREDITS_PER_MINUTE: z.coerce.number().int().positive().default(8),
   TWELVEDATA_WS: envBool.default(false),
   TWELVEDATA_POLL_SECONDS: z.coerce.number().int().min(5).default(15),
+  /** credits per UTC day: 800 on the free Basic plan, 0 = no daily cap (paid plans) */
+  TWELVEDATA_CREDITS_PER_DAY: z.coerce.number().int().min(0).default(0),
+  /** true on a business plan (Venture, Enterprise): the data may be shown to the public */
+  TWELVEDATA_LICENSED: envBool.default(false),
+  TWELVEDATA_API_URL: z.string().url().optional(),
+  TWELVEDATA_WS_URL: z.string().url().optional(),
   POLYGON_API_KEY: z.string().optional(),
   POLYGON_PLAN: z.string().optional(),
   POLYGON_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(5),

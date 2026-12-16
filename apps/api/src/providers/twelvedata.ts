@@ -25,8 +25,12 @@ export interface TwelveDataOptions {
   apiKey: string;
   baseUrl?: string;
   wsUrl?: string;
-  /** API credits per minute of the plan (Basic 8, Grow 55, Pro 610, Ultra 1500 — see docs/03) */
+  /** API credits per minute of the plan (Basic 8, Grow 55+, Pro and Venture 610+, Ultra 2584+: see docs/03) */
   creditsPerMinute?: number;
+  /** credits per UTC day (the free Basic plan: 800); 0 or unset = no daily cap (every paid plan) */
+  creditsPerDay?: number;
+  /** the plan allows showing the data to the public (business plans); individual plans are personal or internal use */
+  licensed?: boolean;
   /** stream prices over WebSocket (paid plans); otherwise poll the last bars */
   useWebSocket?: boolean;
   pollSeconds?: number;
@@ -44,6 +48,35 @@ export class TwelveDataError extends Error {
     super(message);
     this.name = "TwelveDataError";
   }
+}
+
+/** What `/api_usage` says about the key: its plan and how much of it is used. */
+export interface TwelveDataUsage {
+  plan: string;
+  perMinute: number;
+  usedThisMinute: number;
+  /** only the free Basic plan has a daily cap */
+  perDay?: number;
+  usedToday?: number;
+}
+
+/** Parses `/api_usage`; throws TwelveDataError on an API error (a wrong key answers 401 in the body). */
+export function parseUsage(json: unknown): TwelveDataUsage {
+  const j = json as { status?: string; code?: number; message?: string; plan_category?: string; plan_limit?: number } & Record<
+    string,
+    unknown
+  >;
+  if (!j || typeof j !== "object") throw new TwelveDataError("TwelveData: empty response");
+  if (j.status === "error" || typeof j.plan_limit !== "number")
+    throw new TwelveDataError(`TwelveData: ${j.message ?? "no plan in the answer"}`, j.code);
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  return {
+    plan: String(j.plan_category ?? "unknown").toLowerCase(),
+    perMinute: j.plan_limit,
+    usedThisMinute: num(j.current_usage) ?? 0,
+    perDay: num(j.plan_daily_limit),
+    usedToday: num(j.daily_usage),
+  };
 }
 
 /** "2024-01-05" (daily+) or "2024-01-05 14:30:00" (intraday, in the requested timezone = UTC) → unix seconds. */
@@ -159,6 +192,9 @@ export class TwelveDataProvider implements MarketDataProvider {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
   private socket?: TwelveDataSocket;
+  private readonly polls = new Map<string, { handlers: Set<(u: CandleUpdate) => void>; timer: NodeJS.Timeout }>();
+  /** credits spent in the current UTC day, when the plan has a daily cap */
+  private day = { date: "", used: 0, spent: false };
 
   constructor(private readonly opts: TwelveDataOptions) {
     this.baseUrl = opts.baseUrl ?? "https://api.twelvedata.com";
@@ -171,6 +207,57 @@ export class TwelveDataProvider implements MarketDataProvider {
 
   supports(i: Instrument): boolean {
     return !!i.providerSymbols.twelvedata;
+  }
+
+  private today(): string {
+    return new Date(this.now()).toISOString().slice(0, 10);
+  }
+
+  /**
+   * The free plan's daily cap. Once it is reached nothing is sent until 00:00 UTC: a refused request would
+   * only repeat the refusal, and the status then says why the feed stopped instead of a bare error.
+   */
+  private takeDaily(): void {
+    const cap = this.opts.creditsPerDay;
+    if (this.day.date !== this.today()) this.day = { date: this.today(), used: 0, spent: false };
+    if (this.day.spent || (cap && this.day.used >= cap))
+      throw new TwelveDataError(`TwelveData: today's credits are used up${cap ? ` (${cap})` : ""}; they reset at 00:00 UTC`, 429);
+    this.day.used++;
+  }
+
+  /** One request to the API: daily cap, minute budget, and the API's own refusals turned into TwelveDataError. */
+  private async request(url: URL): Promise<unknown> {
+    try {
+      this.takeDaily();
+    } catch (e) {
+      this.fail(describeError(e));
+      throw e;
+    }
+    await this.budget.take(1);
+    let json: unknown;
+    try {
+      const res = await this.fetchImpl(url);
+      json = await res.json().catch(() => ({ status: "error", code: res.status, message: `HTTP ${res.status}` }));
+    } catch (e) {
+      this.fail(describeError(e));
+      throw e;
+    }
+    // "You have run out of API credits for the day": the API's count wins over ours (ours restarts with the process)
+    const j = json as { status?: string; code?: number; message?: string } | null;
+    if (j?.status === "error" && j.code === 429 && /for the day/i.test(j.message ?? "")) this.day.spent = true;
+    return json;
+  }
+
+  /** The plan behind the key and its use, from `/api_usage`. Used when a key is set up (deploy/sources.sh). */
+  async usage(): Promise<TwelveDataUsage> {
+    const url = new URL("/api_usage", this.baseUrl);
+    url.searchParams.set("apikey", this.opts.apiKey);
+    try {
+      return parseUsage(await this.request(url));
+    } catch (e) {
+      this.fail(describeError(e));
+      throw e;
+    }
   }
 
   async getCandles(i: Instrument, tf: Timeframe, limit: number, to?: number): Promise<Candle[]> {
@@ -192,15 +279,7 @@ export class TwelveDataProvider implements MarketDataProvider {
     url.searchParams.set("apikey", this.opts.apiKey);
     if (to) url.searchParams.set("end_date", new Date(to * 1000).toISOString().slice(0, 19).replace("T", " "));
 
-    await this.budget.take(1);
-    let json: unknown;
-    try {
-      const res = await this.fetchImpl(url);
-      json = await res.json().catch(() => ({ status: "error", code: res.status, message: `HTTP ${res.status}` }));
-    } catch (e) {
-      this.fail(describeError(e));
-      throw e;
-    }
+    const json = await this.request(url);
     try {
       const candles = parseTimeSeries(json);
       this.clock.lastUpdate = this.now();
@@ -217,26 +296,44 @@ export class TwelveDataProvider implements MarketDataProvider {
     return this.opts.useWebSocket ? this.streamSubscribe(i, tf, onUpdate) : this.pollSubscribe(i, tf, onUpdate);
   }
 
-  /** Polling: refresh the last two bars; when a new bucket appears the previous bar is emitted closed. */
+  /**
+   * Polling: refresh the last two bars; when a new bucket appears the previous bar is emitted closed.
+   * One poller per (symbol, timeframe) however many charts watch it: credits follow the series, not the viewers.
+   */
   private pollSubscribe(i: Instrument, tf: Timeframe, onUpdate: (u: CandleUpdate) => void): () => void {
-    let lastTime: number | undefined;
-    const tick = async () => {
-      try {
-        const tail = await this.getCandles(i, tf, 2);
-        const last = tail[tail.length - 1];
-        if (!last) return;
-        const receivedAt = this.now();
-        const prev = tail[tail.length - 2];
-        if (lastTime !== undefined && last.time > lastTime && prev)
-          onUpdate({ symbol: i.symbol, timeframe: tf, candle: prev, closed: true, receivedAt, eventTime: prev.time });
-        onUpdate({ symbol: i.symbol, timeframe: tf, candle: last, closed: false, receivedAt, eventTime: last.time });
-        lastTime = last.time;
-      } catch {
-        /* status() carries the error; keep polling */
-      }
+    const key = `${i.symbol}:${tf}`;
+    let poll = this.polls.get(key);
+    if (!poll) {
+      const handlers = new Set<(u: CandleUpdate) => void>();
+      let lastTime: number | undefined;
+      const tick = async () => {
+        try {
+          const tail = await this.getCandles(i, tf, 2);
+          const last = tail[tail.length - 1];
+          if (!last) return;
+          const receivedAt = this.now();
+          const prev = tail[tail.length - 2];
+          const out: CandleUpdate[] = [];
+          if (lastTime !== undefined && last.time > lastTime && prev)
+            out.push({ symbol: i.symbol, timeframe: tf, candle: prev, closed: true, receivedAt, eventTime: prev.time });
+          out.push({ symbol: i.symbol, timeframe: tf, candle: last, closed: false, receivedAt, eventTime: last.time });
+          lastTime = last.time;
+          for (const u of out) for (const h of handlers) h(u);
+        } catch {
+          /* status() carries the error; keep polling */
+        }
+      };
+      poll = { handlers, timer: setInterval(() => void tick(), (this.opts.pollSeconds ?? 15) * 1000) };
+      this.polls.set(key, poll);
+    }
+    poll.handlers.add(onUpdate);
+    const mine = poll;
+    return () => {
+      mine.handlers.delete(onUpdate);
+      if (mine.handlers.size) return;
+      clearInterval(mine.timer);
+      if (this.polls.get(key) === mine) this.polls.delete(key);
     };
-    const timer = setInterval(() => void tick(), (this.opts.pollSeconds ?? 15) * 1000);
-    return () => clearInterval(timer);
   }
 
   /** Streaming: price events are folded into the subscribed timeframe; the first REST bar seeds the open candle. */
@@ -282,10 +379,15 @@ export class TwelveDataProvider implements MarketDataProvider {
   }
 
   status(): ProviderStatus {
-    return buildStatus(this.id, this.clock, { licensed: true, plan: this.opts.plan, budget: this.budget.snapshot() }, this.now());
+    const cap = this.opts.creditsPerDay;
+    const today = cap ? `${this.day.date === this.today() ? this.day.used : 0}/${cap} today` : undefined;
+    const plan = [this.opts.plan, today].filter(Boolean).join(" · ") || undefined;
+    return buildStatus(this.id, this.clock, { licensed: this.opts.licensed ?? true, plan, budget: this.budget.snapshot() }, this.now());
   }
 
   close() {
     this.socket?.close();
+    for (const p of this.polls.values()) clearInterval(p.timer);
+    this.polls.clear();
   }
 }
