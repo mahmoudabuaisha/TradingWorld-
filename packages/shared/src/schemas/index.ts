@@ -27,7 +27,7 @@ export const sourceSchema = z.enum(PROVIDER_IDS);
 export const candlesQuerySchema = z.object({
   symbol: z.string().min(3).max(20),
   timeframe: timeframeSchema,
-  limit: z.coerce.number().int().min(10).max(5000).default(500),
+  limit: z.coerce.number().int().min(1).max(5000).default(500),
   to: z.coerce.number().int().optional(), // unix seconds, exclusive end
   source: sourceSchema.optional(),
 });

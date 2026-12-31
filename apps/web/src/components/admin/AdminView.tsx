@@ -48,6 +48,7 @@ export function StaffOnly({ need, children }: { need: Permission; children: Reac
     <>{children}</>
   ) : (
     <Card>
+      <h1 className="sr-only">{L("الإدارة", "Administration")}</h1>
       <Empty
         icon="lock"
         title={L("ليست ضمن صلاحياتك", "Not within your permissions")}

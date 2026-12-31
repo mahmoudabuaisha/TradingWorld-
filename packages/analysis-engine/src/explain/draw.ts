@@ -1,3 +1,4 @@
+import { levelName } from "./levels.js";
 import type { AnalysisResult } from "../types.js";
 
 /**
@@ -41,7 +42,7 @@ export function drawingPlan(r: AnalysisResult, precision: number): DrawStep[] {
     steps.push({
       id: k.id,
       kind: "level",
-      title: { ar: `مستوى ${k.label}`, en: k.label },
+      title: { ar: levelName(k.label, true), en: k.label },
       explain: {
         ar: `مستوى من فريم ${k.timeframe} عند ${f(k.price)}، من أقرب المستويات للسعر. عنده تتجمع أوامر، وليس توقعًا لاتجاه.`,
         en: `A ${k.timeframe} level at ${f(k.price)}, among the nearest to price. Orders rest there; it is not a forecast.`,
@@ -92,12 +93,14 @@ export function reviewDrawings(r: AnalysisResult, drawings: UserDrawing[], preci
       if (k && Math.abs(k.price - a.price) <= near)
         return note(
           "ok",
-          `خطك عند ${f(a.price)} يطابق ${k.label} (${f(k.price)}).`,
+          `خطك عند ${f(a.price)} يطابق ${levelName(k.label, true)} (${f(k.price)}).`,
           `Your line at ${f(a.price)} agrees with ${k.label} (${f(k.price)}).`,
         );
       return note(
         "check",
-        k ? `لا مستوى مقاس قرب ${f(a.price)}. أقرب مستوى ${k.label} عند ${f(k.price)}.` : `لا مستوى مقاس قرب ${f(a.price)}.`,
+        k
+          ? `لا مستوى مقاس قرب ${f(a.price)}. أقرب مستوى ${levelName(k.label, true)} عند ${f(k.price)}.`
+          : `لا مستوى مقاس قرب ${f(a.price)}.`,
         k ? `No measured level near ${f(a.price)}. The nearest is ${k.label} at ${f(k.price)}.` : `No measured level near ${f(a.price)}.`,
       );
     }

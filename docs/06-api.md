@@ -98,5 +98,5 @@ Server →
 - `{"type":"notification","notification":AppNotification}` (للمالك فقط)
 - `{"type":"error","message"}`
 
-## مخطط (P2+)
-`/strategies` · `/setups` · `/scenarios` · `/snapshots` · `/notes` · `/goals` · `/routine` · `/calendar` · `/news` · `/scanner` · `/zones/:id/feedback` · `/backtests` · `/community/*` · `/plans`
+## مسارات المنصة
+الأقسام الستون والملف الشخصي والإدارة: القائمة في [docs/17 §6](./17-platform.md).

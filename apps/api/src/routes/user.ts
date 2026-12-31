@@ -158,13 +158,25 @@ export default async function userRoutes(app: FastifyInstance, ctx: AppContext) 
     out.playbookVersion ??= await v("rec:playbook", out.playbookId);
     return out;
   };
+  /** the breakdown by strategy goes by name: a linked trade takes the name of the strategy it is linked to */
+  const strategyName = async (t: { strategy?: string; meta?: JournalTrade["meta"] }) => {
+    if (t.strategy?.trim() || !t.meta?.strategyId) return t.strategy;
+    const s = await docs.get("rec:strategy", t.meta.strategyId);
+    return s ? String((s.data as { name?: string }).name ?? "").slice(0, 120) || undefined : undefined;
+  };
   app.post("/journal", auth, async (req, reply) => {
     const body = journalTradeSchema.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "VALIDATION", issues: body.error.issues });
     const d = body.data;
     if (!findInstrument(d.symbol)) return reply.code(404).send({ error: "UNKNOWN_INSTRUMENT" });
     if (!(await linksOk(d.meta, req.user.id))) return reply.code(400).send({ error: "LINK_NOT_FOUND" });
-    const base = { ...d, symbol: d.symbol.toUpperCase(), userId: req.user.id, meta: await stamp(d.meta, req.user.id) };
+    const base = {
+      ...d,
+      symbol: d.symbol.toUpperCase(),
+      userId: req.user.id,
+      strategy: await strategyName(d),
+      meta: await stamp(d.meta, req.user.id),
+    };
     const trade = await journal.create({ ...base, ...computeTrade(base) });
     return { trade };
   });
@@ -182,6 +194,8 @@ export default async function userRoutes(app: FastifyInstance, ctx: AppContext) 
       if (Object.keys(sent).some((k) => !story.includes(k))) return reply.code(409).send({ error: "DEMO_TRADE" });
     }
     if (sent.meta && !(await linksOk(sent.meta, req.user.id))) return reply.code(400).send({ error: "LINK_NOT_FOUND" });
+    if (sent.meta?.strategyId && sent.meta.strategyId !== cur.meta.strategyId && !("strategy" in sent))
+      sent.strategy = await strategyName({ meta: sent.meta });
     const meta = { ...cur.meta, ...sent.meta, exits: cur.meta.exits, demoOrderId: cur.meta.demoOrderId };
     const changed = Object.keys(sent).filter(
       (k) => k !== "meta" && JSON.stringify(sent[k as keyof JournalTrade]) !== JSON.stringify(cur[k as keyof JournalTrade]),

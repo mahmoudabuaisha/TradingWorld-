@@ -501,12 +501,15 @@ export function Switch({
   label,
   hint,
   disabled,
+  inline,
 }: {
   on: boolean;
   onChange: (v: boolean) => void;
   label: string;
   hint?: string;
   disabled?: boolean;
+  /** as wide as its label, for a toolbar */
+  inline?: boolean;
 }) {
   return (
     <button
@@ -515,7 +518,7 @@ export function Switch({
       aria-checked={on}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className="flex w-full items-center justify-between gap-3 py-1.5 text-start disabled:opacity-60"
+      className={`flex items-center justify-between gap-3 py-1.5 text-start disabled:opacity-60 ${inline ? "" : "w-full"}`}
     >
       <span className="min-w-0">
         <span className="block text-sm">{label}</span>

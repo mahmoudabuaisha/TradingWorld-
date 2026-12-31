@@ -2,30 +2,54 @@
 import type { AdminBackups } from "@/lib/api";
 
 const hoursAgo = (iso: string) => (Date.now() - Date.parse(iso)) / 36e5;
-const age = (iso: string) => {
+type Say = (ar: string, en: string) => string;
+const age = (iso: string, L: Say) => {
   const h = hoursAgo(iso);
-  return h < 1 ? `${Math.max(0, Math.round(h * 60))} MIN AGO` : h < 48 ? `${h.toFixed(1)} H AGO` : `${(h / 24).toFixed(1)} D AGO`;
+  const m = Math.max(0, Math.round(h * 60));
+  if (h < 1) return L(`قبل ${m} دقيقة`, `${m} min ago`);
+  if (h < 48) return L(`قبل ${h.toFixed(1)} ساعة`, `${h.toFixed(1)} h ago`);
+  return L(`قبل ${(h / 24).toFixed(1)} يوم`, `${(h / 24).toFixed(1)} days ago`);
 };
+const DAYS: Record<string, string> = {
+  sunday: "الأحد",
+  monday: "الاثنين",
+  tuesday: "الثلاثاء",
+  wednesday: "الأربعاء",
+  thursday: "الخميس",
+  friday: "الجمعة",
+  saturday: "السبت",
+  sun: "الأحد",
+  mon: "الاثنين",
+  tue: "الثلاثاء",
+  wed: "الأربعاء",
+  thu: "الخميس",
+  fri: "الجمعة",
+  sat: "السبت",
+  weekly: "أسبوعيًا",
+  daily: "يوميًا",
+  off: "متوقف",
+};
+const wordsAr = (s: string) => s.replace(/[a-z]+/gi, (w) => DAYS[w.toLowerCase()] ?? w);
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 /** OPS-02 — the backup job as the admin sees it: last backup, last restore drill, and anything to act on. */
-export function BackupPanel({ data, L }: { data: AdminBackups; L: (ar: string, en: string) => string }) {
+export function BackupPanel({ data, L }: { data: AdminBackups; L: Say }) {
   const { status: s, problems, policy: p } = data;
   const ok = problems.length === 0;
   return (
     <section className="sheet p-4 md:col-span-2" aria-labelledby="backups-h">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span id="backups-h" className="eyebrow">
-          BACKUPS · {L("النسخ الاحتياطي", "Backups")}
+          {L("النسخ الاحتياطي", "Backups")}
         </span>
-        <span className={`chip ${ok ? "text-up-ink" : "text-stamp"}`}>{ok ? "OK" : L("يحتاج انتباهًا", "NEEDS ATTENTION")}</span>
+        <span className={`chip ${ok ? "text-up-ink" : "text-stamp"}`}>{ok ? L("سليم", "OK") : L("يحتاج انتباهًا", "NEEDS ATTENTION")}</span>
       </div>
 
       {problems.length > 0 && (
         <ul className="mt-2 space-y-1 border-s-2 border-s-stamp ps-3 text-xs" role="status">
           {problems.map((x) => (
             <li key={x} className="mono text-stamp">
-              {x}
+              {x === "no backup has been taken yet" ? L("لم تُؤخذ أي نسخة احتياطية بعد", "No backup has been taken yet") : x}
             </li>
           ))}
         </ul>
@@ -38,14 +62,14 @@ export function BackupPanel({ data, L }: { data: AdminBackups; L: (ar: string, e
             {s?.lastBackup ? (
               <>
                 <div className="mono">
-                  {age(s.lastBackup.at)} · {mb(s.lastBackup.bytes)} · {(s.lastBackup.durationMs / 1000).toFixed(1)}S
+                  {age(s.lastBackup.at, L)} · {mb(s.lastBackup.bytes)} · {(s.lastBackup.durationMs / 1000).toFixed(1)}S
                 </div>
                 <div className="flex flex-wrap gap-1">
                   <span className={`chip ${s.lastBackup.encrypted ? "text-up-ink" : "text-stamp"}`}>
-                    {s.lastBackup.encrypted ? "ENCRYPTED" : "NOT ENCRYPTED"}
+                    {s.lastBackup.encrypted ? L("مشفّرة", "Encrypted") : L("غير مشفّرة", "Not encrypted")}
                   </span>
                   <span className={`chip ${s.lastBackup.remote ? "text-up-ink" : "text-stamp"}`}>
-                    {s.lastBackup.remote ? "OFFSITE" : "LOCAL ONLY"}
+                    {s.lastBackup.remote ? L("لها نسخة خارجية", "Off-site copy") : L("على الخادم فقط", "On this server only")}
                   </span>
                 </div>
                 <div dir="ltr" className="mono truncate text-2xs text-ink-3" title={s.lastBackup.file}>
@@ -57,7 +81,7 @@ export function BackupPanel({ data, L }: { data: AdminBackups; L: (ar: string, e
             )}
             {s?.lastFailure && (!s.lastBackup || Date.parse(s.lastFailure.at) > Date.parse(s.lastBackup.at)) && (
               <div className="mono text-2xs text-stamp">
-                FAILED {age(s.lastFailure.at)}: {s.lastFailure.error}
+                {L("فشل", "Failed")} {age(s.lastFailure.at, L)}: {s.lastFailure.error}
               </div>
             )}
           </div>
@@ -67,8 +91,10 @@ export function BackupPanel({ data, L }: { data: AdminBackups; L: (ar: string, e
             {s?.lastDrill ? (
               <>
                 <div className="mono">
-                  <span className={s.lastDrill.ok ? "text-up-ink" : "text-stamp"}>{s.lastDrill.ok ? "PASSED" : "FAILED"}</span> ·{" "}
-                  {age(s.lastDrill.startedAt)} · {s.lastDrill.source.toUpperCase()} COPY
+                  <span className={s.lastDrill.ok ? "text-up-ink" : "text-stamp"}>
+                    {s.lastDrill.ok ? L("نجح", "Passed") : L("فشل", "Failed")}
+                  </span>{" "}
+                  · {age(s.lastDrill.startedAt, L)} · {s.lastDrill.source}
                 </div>
                 <div className="mono text-2xs text-ink-2">
                   {L("زمن الاسترجاع", "Restore time")} <bdi>{(s.lastDrill.restoreMs / 1000).toFixed(1)}S</bdi> ·{" "}
@@ -90,9 +116,21 @@ export function BackupPanel({ data, L }: { data: AdminBackups; L: (ar: string, e
       )}
 
       <p className="mt-3 border-t border-hair pt-2 text-2xs text-ink-3">
-        <span className="mono">
-          DAILY {p.at} UTC · DRILL {p.drill.toUpperCase()} · KEEP {p.keep.daily}D/{p.keep.weekly}W/{p.keep.monthly}M ·{" "}
-          {p.encrypted ? "AGE" : "NO ENCRYPTION"} · {p.offsite ? `OFFSITE ${p.offsite}` : "NO OFFSITE COPY"}
+        <span>
+          {L("يوميًا الساعة", "Daily at")} <bdi>{p.at}</bdi> UTC · {L("اختبار الاسترجاع", "Restore drill")}:{" "}
+          <bdi>{L(wordsAr(p.drill), p.drill)}</bdi> ·{" "}
+          {L(
+            `تُحفظ ${p.keep.daily} يومية و${p.keep.weekly} أسبوعية و${p.keep.monthly} شهرية`,
+            `Keeps ${p.keep.daily} daily, ${p.keep.weekly} weekly, ${p.keep.monthly} monthly`,
+          )}{" "}
+          · {p.encrypted ? L("مشفّرة", "Encrypted") : L("بلا تشفير", "Not encrypted")} ·{" "}
+          {p.offsite ? (
+            <>
+              {L("نسخة خارجية", "Off-site")}: <bdi>{p.offsite}</bdi>
+            </>
+          ) : (
+            L("بلا نسخة خارجية", "No off-site copy")
+          )}
         </span>
         {" · "}
         {L("التشغيل في حاوية backup مستقلة؛ الدليل في docs/13.", "Runs in its own backup container; runbook in docs/13.")}

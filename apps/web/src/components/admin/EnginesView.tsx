@@ -8,6 +8,27 @@ import { Badge, Card, confirm, Failed, Loading, Note, PageHead, useAction, useDa
 import { Facts } from "../work/parts";
 import { StaffOnly } from "./AdminView";
 
+/** What each engine reads and returns, in Arabic (the API gives the English). */
+const IO_AR: Record<string, [string, string]> = {
+  structure: ["الشموع", "أحداث كسر الهيكل وتغيّره، والانحياز"],
+  liquidity: ["الشموع والقمم والقيعان", "مناطق السيولة وسحبها"],
+  zones: ["الشموع والفريمات الأعلى", "مناطق بأدلتها وشرط إلغائها"],
+  confluence: ["الشموع ومجموعة الشروط", "متحقق، ناقص، متعارض، أو بلا بيانات لكل شرط"],
+  scanner: ["الأدوات ومجموعة الشروط", "المطابقات مع سبب كل منها"],
+  backtest: ["الشموع والشروط والتكاليف", "الصفقات وإحصاءاتها"],
+  assistant: ["نتيجة التحليل", "الشرح وخطوات الرسم"],
+};
+const RESULT_AR: Record<string, string> = {
+  events: "حدث",
+  pools: "منطقة سيولة",
+  sweeps: "سحب",
+  zones: "منطقة",
+  trades: "صفقة",
+  characters: "حرف",
+  "of 2 met": "من 2 متحقق",
+};
+const resultAr = (s = "") => s.replace(/, /g, "، ").replace(/of 2 met|[a-z]+/g, (w) => RESULT_AR[w] ?? w);
+
 interface Run {
   at: number;
   ok: boolean;
@@ -89,21 +110,22 @@ function Inner() {
               rows={[
                 [
                   L("المدخلات", "Input"),
-                  <span key="i" dir="ltr">
-                    {e.input}
+                  <span key="i" dir="auto">
+                    {L(IO_AR[e.id]?.[0] ?? e.input, e.input)}
                   </span>,
                 ],
                 [
                   L("المخرجات", "Output"),
-                  <span key="o" dir="ltr">
-                    {e.output}
+                  <span key="o" dir="auto">
+                    {L(IO_AR[e.id]?.[1] ?? e.output, e.output)}
                   </span>,
                 ],
                 [
                   L("آخر اختبار", "Last test"),
                   e.lastRun ? (
                     <span key="t" className={e.lastRun.ok ? "text-up-ink" : "text-down-ink"}>
-                      {e.lastRun.ok ? <bdi>{e.lastRun.output}</bdi> : e.lastRun.error} · <span className="num">{e.lastRun.ms} ms</span>
+                      {e.lastRun.ok ? <bdi>{L(resultAr(e.lastRun.output), e.lastRun.output ?? "")}</bdi> : e.lastRun.error} ·{" "}
+                      <span className="num">{e.lastRun.ms} ms</span>
                     </span>
                   ) : (
                     L("لم يُختبر", "Not tested")

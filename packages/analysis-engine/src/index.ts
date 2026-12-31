@@ -24,4 +24,5 @@ export { computeFeatures, rsi, WARMUP, type Features } from "./rules/features.js
 export { evaluateCondition, evaluateRules, directionsOf, passes, type Check, type CheckState, type RuleResult } from "./rules/evaluate.js";
 export { backtestRules, hashCandles, TEST_WARNINGS, type BacktestResult, type TestTrade } from "./rules/backtest.js";
 export { searchShape, searchRules, correlation, type PatternMatch } from "./rules/patterns.js";
+export { levelName } from "./explain/levels.js";
 export { drawingPlan, reviewDrawings, type DrawStep, type ReviewNote } from "./explain/draw.js";

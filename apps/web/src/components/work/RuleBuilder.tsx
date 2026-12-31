@@ -232,6 +232,25 @@ export interface CheckSheet {
   checks: Row[];
   blockers: Row[];
 }
+const VALUE_WORDS: [RegExp, string][] = [
+  [/\bbullish\b/g, "صاعد"],
+  [/\bbearish\b/g, "هابط"],
+  [/\bneutral\b/g, "محايد"],
+  [/\blow\b/gi, "منخفض"],
+  [/\bnormal\b/gi, "طبيعي"],
+  [/\bhigh\b/gi, "مرتفع"],
+  [/\bsydney\b/gi, "سيدني"],
+  [/\b(tokyo|asia)\b/gi, "طوكيو (آسيا)"],
+  [/\blondon\b/gi, "لندن"],
+  [/\b(new_?york|ny)\b/gi, "نيويورك"],
+  [/\bno context timeframe\b/g, "لا فريم سياق"],
+  [/\bbars\b/g, "شمعة"],
+];
+/** What the engine measured, with readable digits and, in Arabic, Arabic words. */
+const checkValue = (v: string, ar: boolean) => {
+  const n = v.replace(/\d+\.\d{6,}/g, (x) => String(Number(Number(x).toPrecision(7))));
+  return ar ? VALUE_WORDS.reduce((s, [r, w]) => s.replace(r, w), n) : n;
+};
 const STATE: Record<Check["state"], [IconName, string, string, string]> = {
   met: ["check", "text-up-ink", "متحقق", "Met"],
   unmet: ["minus", "text-ink-3", "ناقص", "Missing"],
@@ -240,7 +259,7 @@ const STATE: Record<Check["state"], [IconName, string, string, string]> = {
 };
 /** Every condition with its state, what was seen and when: the reason behind a match, and what is still missing. */
 export function CheckRows({ r }: { r: Pick<CheckSheet, "checks" | "blockers"> }) {
-  const { L, T } = useL();
+  const { L, T, ar } = useL();
   const d = useDates();
   const row = (c: Row, i: number, block: boolean) => {
     const [icon, cls, a, e] = STATE[c.state];
@@ -255,7 +274,7 @@ export function CheckRows({ r }: { r: Pick<CheckSheet, "checks" | "blockers"> })
         <span className="min-w-0 flex-1">
           {T(c.label)}
           <span className="block text-xs text-ink-3">
-            {c.timeframe} · <span className="num">{c.value}</span>
+            {c.timeframe} · <span className="num">{checkValue(c.value, ar)}</span>
             {c.time ? ` · ${d.full(c.time * 1000)}` : ""}
           </span>
         </span>

@@ -130,7 +130,7 @@ export default async function toolRoutes(app: FastifyInstance, ctx: AppContext) 
     const key = `${q.data.period}:${q.data.correlate ?? ""}`;
     const hit = mapCache.get(key);
     if (hit && Date.now() - hit.at < 30_000) return hit.body;
-    const P = { "1h": ["5m", 12], "4h": ["15m", 16], "1d": ["1h", 24], "1w": ["4h", 42] } as const;
+    const P = { "1h": ["5m", 12], "4h": ["15m", 16], "1d": ["15m", 96], "1w": ["4h", 42] } as const;
     const [tf, n] = P[q.data.period];
     const ref = q.data.correlate ? findInstrument(q.data.correlate) : undefined;
     const refBars = ref ? await load(ref, tf, 300).catch(() => []) : [];
@@ -146,9 +146,11 @@ export default async function toolRoutes(app: FastifyInstance, ctx: AppContext) 
           feed: feed(i),
         };
         try {
-          const bars = await load(i, tf, 300);
-          const last = bars.at(-1);
-          const from = bars.at(-1 - n);
+          // the live bar prices the cell; what is measured on it uses closed bars only
+          const raw = await ctx.providers.for(i).getCandles(i, tf, 301);
+          const bars = closed(raw, tf);
+          const last = raw.at(-1);
+          const from = raw.at(-1 - n);
           if (!last || !from) return { ...base, available: false as const };
           const win = bars.slice(-n);
           const f = computeFeatures(bars, tf);

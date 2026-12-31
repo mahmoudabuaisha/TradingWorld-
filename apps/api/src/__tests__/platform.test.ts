@@ -363,7 +363,12 @@ describe.each(impls)("platform (%s)", (impl) => {
           meta: { strategyId: s.id },
         })
       ).body.trade;
-      expect(t).toMatchObject({ status: "open", mode: "real", meta: { strategyVersion: 1 } });
+      expect(t, "named after the strategy it is linked to").toMatchObject({
+        status: "open",
+        mode: "real",
+        strategy: "gold",
+        meta: { strategyVersion: 1 },
+      });
       await call("PUT", `/records/strategy/${s.id}`, T.sara, { version: 1, data: { name: "gold2" } });
       const a = (await call("POST", `/journal/${t.id}/exit`, T.sara, { price: 2410, size: 0.5, fees: 5, reason: "first target" })).body
         .trade;

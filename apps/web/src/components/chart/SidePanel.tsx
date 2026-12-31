@@ -1,6 +1,6 @@
 "use client";
 import type { AnalysisResult, Zone } from "@tradingworld/analysis-engine";
-import { biasLabel, describeRegime } from "@tradingworld/analysis-engine";
+import { biasLabel, describeRegime, levelName } from "@tradingworld/analysis-engine";
 import { useApp } from "@/store/useApp";
 import { Badge, Note, useL } from "../ui/kit";
 
@@ -122,7 +122,7 @@ export function SidePanel({
           {analysis.keyLevels.slice(0, 6).map((k) => (
             <li key={k.id} className="flex justify-between gap-2">
               <span className="truncate text-ink-2" dir={ar ? undefined : "ltr"}>
-                {k.label}
+                {levelName(k.label, ar)}
               </span>
               <span className="num">{k.price.toFixed(precision)}</span>
             </li>

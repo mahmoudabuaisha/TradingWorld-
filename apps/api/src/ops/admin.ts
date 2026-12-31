@@ -22,7 +22,7 @@ export async function ensureAdmin(repos: Repositories, email: string, password: 
     displayName: "TraderWorld",
     passwordHash: await hashPassword(password),
     role: "owner",
-    settings: { locale: "ar", theme: "dark" },
+    settings: { locale: "ar", theme: "night" },
   });
   await repos.audit.append({ actorId: user.id, action: "admin.create", meta: { by: "ADMIN_EMAIL" } });
   return "created";

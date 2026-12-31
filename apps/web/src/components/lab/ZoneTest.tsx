@@ -21,6 +21,15 @@ interface Outcome {
  * At every step the engine only sees candles[0..i] (no future data), then each new HIGH/MEDIUM zone is
  * followed for `horizon` bars to record its outcome, MFE and MAE in ATR units.
  */
+const ZONE_WORDS: Record<string, [string, string]> = {
+  HIGH: ["مرتفعة", "High"],
+  MEDIUM: ["متوسطة", "Medium"],
+  LOW: ["منخفضة", "Low"],
+  ORDER_BLOCK: ["كتلة أوامر", "Order block"],
+  FVG: ["فجوة قيمة عادلة", "Fair value gap"],
+  SWEEP_RECLAIM: ["سحب سيولة ثم رجوع", "Sweep and reclaim"],
+  HTF_LEVEL: ["مستوى فريم أعلى", "Higher timeframe level"],
+};
 export function ZoneTest() {
   const { L } = useL();
   const [symbol, setSymbol] = useState("XAUUSD");
@@ -111,7 +120,7 @@ export function ZoneTest() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.k}>
-                <td>{r.k}</td>
+                <td>{ZONE_WORDS[r.k] ? L(...ZONE_WORDS[r.k]!) : r.k}</td>
                 <td className="num">{r.n}</td>
                 <td className="num">{r.touched}</td>
                 <td className="num text-up-ink">{Math.round(r.reacted * 100)}%</td>

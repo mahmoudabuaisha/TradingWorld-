@@ -45,6 +45,8 @@ const REGIME: Record<string, Words> = {
   LOW: ["منخفض", "Low"],
   NORMAL: ["طبيعي", "Normal"],
   HIGH: ["مرتفع", "High"],
+  TRENDING_UP: ["اتجاه صاعد", "Uptrend"],
+  TRENDING_DOWN: ["اتجاه هابط", "Downtrend"],
   TREND_UP: ["اتجاه صاعد", "Uptrend"],
   TREND_DOWN: ["اتجاه هابط", "Downtrend"],
   TRANSITION: ["انتقالي", "Transition"],
@@ -101,7 +103,7 @@ export function MarketsView() {
                   {[
                     L("الأصل", "Instrument"),
                     L("السعر", "Price"),
-                    L("التغير", "Change"),
+                    L("التغير 24 ساعة", "24h change"),
                     L("آخر 48 شمعة", "Last 48 bars"),
                     L("حالة السوق", "State"),
                     L("التقلب", "Volatility"),

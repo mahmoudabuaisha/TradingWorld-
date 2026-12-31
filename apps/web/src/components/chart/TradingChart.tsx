@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { levelName } from "@tradingworld/analysis-engine";
 import type { IChartApi, ISeriesApi, UTCTimestamp, IPriceLine, LineStyle, Logical } from "lightweight-charts";
 import type { AnalysisResult, Candle, DrawStep, ReviewNote, Zone } from "@tradingworld/analysis-engine";
 import {
@@ -412,7 +413,7 @@ export function TradingChart({
             lineWidth: 1,
             lineStyle: (isBase ? 4 : 2) as LineStyle,
             axisLabelVisible: true,
-            title: k.label,
+            title: levelName(k.label, locale === "ar"),
           }),
         );
       }
@@ -435,7 +436,7 @@ export function TradingChart({
   useEffect(() => {
     applyAnalysis();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [analysis, showLevels, showStructure, showZones, ready]);
+  }, [analysis, showLevels, showStructure, showZones, ready, locale]);
   // the price scale stretches to keep the selected zone in view, so the leader line and the distance dimension always land
   useEffect(() => {
     const s = seriesRef.current;

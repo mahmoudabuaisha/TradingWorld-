@@ -65,6 +65,7 @@ export const TOPIC: Record<string, Words> = {
   basics: ["أساسيات", "Basics"],
   chart: ["الشارت", "Charts"],
   structure: ["البنية", "Structure"],
+  zones: ["المناطق", "Zones"],
   liquidity: ["السيولة", "Liquidity"],
   risk: ["المخاطرة", "Risk"],
   mind: ["النفسية", "Mindset"],

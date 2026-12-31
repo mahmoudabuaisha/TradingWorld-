@@ -48,13 +48,15 @@ function Password({ onClose }: { onClose: () => void }) {
 }
 function TwoFactor({ on, onClose, onDone }: { on: boolean; onClose: () => void; onDone: (on: boolean) => void }) {
   const { L } = useL();
+  // decided when the dialog opens: turning it on must not swap this dialog before the recovery codes were read
+  const [turningOff] = useState(on);
   const [setup, setSetup] = useState<{ secret: string; uri: string }>();
   const [code, setCode] = useState("");
   const [pass, setPass] = useState("");
   const [recovery, setRecovery] = useState<string[]>();
   const { busy, run } = useAction();
   const qr = useMemo(() => setup && renderSVG(setup.uri, { border: 2 }), [setup]);
-  if (on)
+  if (turningOff)
     return (
       <Dialog
         title={L("إيقاف التحقق بخطوتين", "Turn off two-step verification")}

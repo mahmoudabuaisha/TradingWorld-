@@ -1,6 +1,16 @@
 "use client";
 import { useState } from "react";
-import { ACCOUNT_STATUSES, can, canAssignRole, PLAN_IDS, ROLE_LABELS, ROLES, type AccountStatus, type Role } from "@tradingworld/shared";
+import {
+  ACCOUNT_STATUSES,
+  can,
+  canAssignRole,
+  PLAN_IDS,
+  planOf,
+  ROLE_LABELS,
+  ROLES,
+  type AccountStatus,
+  type Role,
+} from "@tradingworld/shared";
 import { call } from "@/lib/client";
 import { useApi } from "@/hooks/useApi";
 import { useApp } from "@/store/useApp";
@@ -125,7 +135,9 @@ function UserDialog({ id, onClose, onChange }: { id: string; onClose: () => void
                   onChange={(e) => void act(L("تغيير الباقة", "Change plan"), { action: "plan", plan: e.target.value })}
                 >
                   {PLAN_IDS.map((p) => (
-                    <option key={p}>{p}</option>
+                    <option key={p} value={p}>
+                      {T(planOf(p).name)}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -268,7 +280,7 @@ export function UsersPanel() {
                   <td className="p-2">
                     <Badge tone={u.role === "user" ? undefined : "gold"}>{T(ROLE_LABELS[u.role])}</Badge>
                   </td>
-                  <td className="num p-2">{u.plan}</td>
+                  <td className="p-2">{T(planOf(u.plan).name)}</td>
                   <td className="p-2">
                     <Badge tone={u.status === "active" ? "up" : "down"}>{L(...STATUS_WORDS[u.status]!)}</Badge>
                   </td>

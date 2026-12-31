@@ -298,6 +298,9 @@ export function ChartWorkspace() {
 
   return (
     <div ref={root} className="-mx-3 -my-4 flex flex-col bg-field md:-mx-6 md:-my-6 lg:h-[calc(100vh-var(--bar-h))]">
+      <h1 className="sr-only">
+        {L("مركز التحليل", "Analysis center")} {symbol}
+      </h1>
       {/* what is on screen */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hair px-3 py-2">
         <div className="w-40">

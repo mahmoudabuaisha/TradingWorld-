@@ -917,7 +917,7 @@ export function DailySheet() {
               items={(Object.keys(LEVEL) as Level[]).map((k) => ({ id: k, label: L(...LEVEL[k]) }))}
             />
             <span className="flex-1" />
-            <Switch on={focus} onChange={(dailyFocus) => put({ dailyFocus })} label={L("وضع التركيز", "Focus mode")} />
+            <Switch inline on={focus} onChange={(dailyFocus) => put({ dailyFocus })} label={L("وضع التركيز", "Focus mode")} />
             <button className={edit ? "btn" : "btn-ghost"} onClick={() => setEdit(!edit)}>
               <Icon name="grid" size={15} />
               {edit ? L("تم", "Done") : L("ترتيب البطاقات", "Arrange cards")}

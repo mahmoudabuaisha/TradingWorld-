@@ -1033,9 +1033,11 @@ function Inner() {
                 </span>
               )}
             </h2>
-            <p className="text-ink-2" dir="ltr">
-              @{u.username}
-            </p>
+            {u.username && (
+              <p className="text-ink-2">
+                <bdi dir="ltr">@{u.username}</bdi>
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {level && (
                 <Badge tone="gold">

@@ -244,8 +244,10 @@ export function OrderTicket({ acc, start, onDone }: { acc: DemoAcc; start?: Tick
           />
         </div>
         <span className="text-end">
-          <span className="num block font-semibold">{last?.price ?? "…"}</span>
-          <span className="text-[11px] text-ink-3">{last?.provider}</span>
+          <span className="num block font-semibold">{last?.price.toFixed(inst.pricePrecision) ?? "…"}</span>
+          <span className="text-[11px] text-ink-3">
+            {last && (last.provider === "synthetic" || last.provider === "demo" ? L("بيانات تجريبية", "Demo data") : last.provider)}
+          </span>
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -577,23 +579,36 @@ function Inner() {
               <IconBtn icon="trash" label={L("حذف", "Delete")} onClick={() => danger("delete")} />
             </span>
           </div>
-          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Stat label={L("الرصيد", "Balance")} value={<span className="num">{money(s?.balance, cur)}</span>} />
-            <Stat label={L("حقوق الملكية", "Equity")} value={<span className="num">{money(s?.equity, cur)}</span>} />
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+            <Stat
+              label={L("الرصيد", "Balance")}
+              value={<span className="num whitespace-nowrap max-sm:text-lg">{money(s?.balance, cur)}</span>}
+            />
+            <Stat
+              label={L("حقوق الملكية", "Equity")}
+              value={<span className="num whitespace-nowrap max-sm:text-lg">{money(s?.equity, cur)}</span>}
+            />
             <Stat
               label={L("ربح عائم", "Floating")}
               tone={signTone(s?.unrealized)}
-              value={<span className="num">{money(s?.unrealized, cur, true)}</span>}
+              value={<span className="num whitespace-nowrap max-sm:text-lg">{money(s?.unrealized, cur, true)}</span>}
             />
             <Stat
               label={L("محقق", "Realised")}
               tone={signTone(s?.realized)}
-              value={<span className="num">{money(s?.realized, cur, true)}</span>}
+              value={<span className="num whitespace-nowrap max-sm:text-lg">{money(s?.realized, cur, true)}</span>}
             />
-            <Stat label={L("الهامش المتاح", "Free margin")} value={<span className="num">{money(s?.freeMargin, cur)}</span>} />
+            <Stat
+              label={L("الهامش المتاح", "Free margin")}
+              value={<span className="num whitespace-nowrap max-sm:text-lg">{money(s?.freeMargin, cur)}</span>}
+            />
             <Stat
               label={L("المخاطرة المفتوحة", "Open risk")}
-              value={<span className="num">{s?.openRisk === null ? L("بلا وقف", "No stop") : money(s?.openRisk, cur)}</span>}
+              value={
+                <span className="num whitespace-nowrap max-sm:text-lg">
+                  {s?.openRisk === null ? L("بلا وقف", "No stop") : money(s?.openRisk, cur)}
+                </span>
+              }
             />
           </div>
           <div className="grid gap-4 xl:grid-cols-[360px_1fr]">

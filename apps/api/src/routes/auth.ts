@@ -73,7 +73,7 @@ export default async function authRoutes(app: FastifyInstance, ctx: AppContext) 
       displayName: body.data.displayName,
       passwordHash: await hashPassword(body.data.password),
       role: isFirst ? "owner" : "user",
-      settings: { locale: "ar", theme: "dark" },
+      settings: { locale: "ar", theme: "night" },
     });
     await audit.append({ actorId: user.id, action: "user.register" });
     return openSession(req, user);

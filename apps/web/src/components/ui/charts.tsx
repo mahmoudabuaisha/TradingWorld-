@@ -10,6 +10,7 @@ export function LineChart({
   zero = false,
   label,
 }: {
+  /** t in milliseconds */
   points: { t: number; value: number }[];
   height?: number;
   unit?: string;
@@ -85,10 +86,10 @@ export function LineChart({
           </>
         )}
         <text x={0} y={height - 5} fontSize={11} fill="var(--ink-3)">
-          {d.date(points[0]!.t * 1000)}
+          {d.date(points[0]!.t)}
         </text>
         <text x={w - padR} y={height - 5} fontSize={11} fill="var(--ink-3)" textAnchor="end">
-          {d.date(points.at(-1)!.t * 1000)}
+          {d.date(points.at(-1)!.t)}
         </text>
       </svg>
       {cur && (
@@ -99,7 +100,7 @@ export function LineChart({
           <b>
             {fmt(cur.value)} {unit}
           </b>
-          <span className="ms-2 text-ink-3">{d.date(cur.t * 1000)}</span>
+          <span className="ms-2 text-ink-3">{d.date(cur.t)}</span>
         </div>
       )}
     </div>

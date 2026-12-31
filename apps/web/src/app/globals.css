@@ -3,6 +3,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* a column never grows past the screen because of what is inside it */
+:where(.grid) > :where(*) {
+  min-width: 0;
+}
+
 /* ─────────────────────────────────────────────────────────────
    Design tokens — docs/12-design-system-kharita.md ("the gold skin").
    Black and gold: night is the default, day is ivory paper with the same gold.
@@ -433,6 +438,22 @@ h3 {
     unicode-bidi: isolate;
     display: inline-block;
   }
+  /* a number that is its own line stays one, on the reading side; a number cell stays a cell */
+  p.num:not(.flex, .grid),
+  div.num:not(.flex, .grid),
+  span.num.block {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+  td.num,
+  th.num {
+    display: table-cell;
+  }
+  :where([dir="rtl"]) td.num,
+  :where([dir="rtl"]) th.num {
+    text-align: right;
+  }
   /* progress */
   .bar {
     @apply h-2 w-full overflow-hidden rounded-full;
@@ -672,4 +693,13 @@ h3 {
     inset -40px -20px 90px rgba(0, 0, 0, 0.9),
     inset 14px 10px 40px rgba(230, 195, 108, 0.28),
     0 0 60px rgba(212, 175, 55, 0.25);
+}
+/* on a phone the text sits under the picture: keep the globe beside the picture, clear of the text */
+@media (max-width: 639px) {
+  .earth-cover-globe {
+    top: 0;
+    inset-inline-end: -12%;
+    width: 56%;
+    transform: translateY(-22%);
+  }
 }

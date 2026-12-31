@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { DEFAULT_INSTRUMENTS, TIMEFRAMES, type StrategyRules, type Timeframe } from "@tradingworld/shared";
+import { DEFAULT_INSTRUMENTS, TIMEFRAMES, findInstrument, type StrategyRules, type Timeframe } from "@tradingworld/shared";
 import { call } from "@/lib/client";
 import { useParam } from "@/hooks/useParam";
 import { useRecords } from "@/hooks/useRecords";
@@ -196,7 +196,7 @@ export function ScannerView() {
                       <span className="min-w-[90px]">
                         <span className="block font-semibold">{r.symbol}</span>
                         <span className="num text-xs text-ink-3">
-                          {r.timeframe} · {r.price}
+                          {r.timeframe} · {r.price.toFixed(findInstrument(r.symbol)?.pricePrecision ?? 2)}
                         </span>
                       </span>
                       <Badge tone={r.dir === 1 ? "up" : "down"}>{r.dir === 1 ? L("شراء", "Long") : L("بيع", "Short")}</Badge>

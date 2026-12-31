@@ -32,6 +32,9 @@ export function usePrefsSync() {
       ({ settings }) => {
         if (!on) return;
         const known = Object.fromEntries(KEYS.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]]));
+        // accounts opened before the day/night names were stored as "dark" or "light"
+        if (known.theme === "dark") known.theme = "night";
+        if (known.theme === "light") known.theme = "day";
         const s = useApp.getState();
         useApp.setState(known as Partial<typeof s>);
         s.setPrefs({});
