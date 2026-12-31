@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Role, Drawing, DrawingKind, DrawingPoint, AppNotification, Delivery } from "@tradingworld/shared";
+import type { AccountStatus, PlanId, Role, Drawing, DrawingKind, DrawingPoint, AppNotification, Delivery } from "@tradingworld/shared";
 import type { Zone, Regime, OutcomeLabel } from "@tradingworld/analysis-engine";
 
 /**
@@ -16,6 +16,75 @@ export interface User {
   role: Role;
   createdAt: number;
   settings: Record<string, unknown>;
+  status: AccountStatus;
+  plan: PlanId;
+  /** unique, lower case; the public address of the profile */
+  username?: string;
+  memberNo: number;
+  /** encrypted (services/secrets.ts); set during enrolment, active once `security.twoFactor` is true */
+  twoFactorSecret?: string;
+  security: { twoFactor?: boolean; recovery?: string[]; tokensFrom?: number; passwordAt?: number; lastTotp?: number };
+}
+/** what a new account must give; the rest has defaults */
+export type NewUser = Pick<User, "email" | "displayName" | "passwordHash" | "role" | "settings"> &
+  Partial<Pick<User, "status" | "plan" | "username">>;
+export interface DeviceSession {
+  id: string;
+  userId: string;
+  device?: string;
+  ip?: string;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+}
+/**
+ * The unified document store. Workspace records, demo accounts and orders, profiles, content, community, rooms and teams
+ * are all documents of a collection: one place for versions, conflicts, export and deletion.
+ */
+export interface Doc<T = Record<string, unknown>> {
+  id: string;
+  collection: string;
+  ownerId?: string;
+  /** the room, team or parent it belongs to */
+  scopeId?: string;
+  /** unique within the collection */
+  key?: string;
+  status?: string;
+  data: T;
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number;
+}
+export interface DocQuery {
+  collection: string | string[];
+  ownerId?: string;
+  scopeId?: string | string[];
+  status?: string | string[];
+  /** ms: changed after (deleted ones included, for sync) */
+  since?: number;
+  /** ms: created before, for paging */
+  before?: number;
+  text?: string;
+  order?: "updated" | "created";
+  limit?: number;
+}
+export type DocUpdate = { doc: Doc; conflict?: undefined } | { doc?: undefined; conflict: Doc };
+export class KeyTakenError extends Error {
+  constructor(public readonly key: string) {
+    super(`key taken: ${key}`);
+    this.name = "KeyTakenError";
+  }
+}
+export interface StoredFile {
+  id: string;
+  ownerId: string;
+  scopeId?: string;
+  visibility: "private" | "public";
+  mime: string;
+  name: string;
+  size: number;
+  createdAt: number;
 }
 export interface Alert {
   id: string;
@@ -65,7 +134,45 @@ export interface JournalTrade {
   emotion?: string;
   notes?: string;
   zoneId?: string;
+  /** demo trades come from the simulator and are never added to real or imported ones */
+  mode: "real" | "demo" | "imported";
+  status: "planned" | "open" | "closed" | "cancelled";
+  accountId?: string;
+  timeframe?: string;
+  currency?: string;
+  /** account currency */
+  gross?: number;
+  fees?: number;
+  net?: number;
+  meta: TradeMeta;
   createdAt: number;
+}
+export interface TradeMeta {
+  targets?: { price: number; share: number }[];
+  exits?: { at: number; price: number; size: number; reason?: string; net?: number }[];
+  exitReason?: string;
+  cancelCondition?: string;
+  followedPlan?: boolean;
+  mistakes?: string[];
+  lesson?: string;
+  session?: string;
+  strategyId?: string;
+  strategyVersion?: number;
+  setupId?: string;
+  scenarioId?: string;
+  scenarioVersion?: number;
+  analysisId?: string;
+  analysisVersion?: number;
+  playbookId?: string;
+  playbookVersion?: number;
+  snapshotBefore?: string;
+  snapshotAfter?: string;
+  calculationId?: string;
+  demoOrderId?: string;
+  /** which rules of the playbook held at the decision */
+  checks?: Record<string, boolean>;
+  /** what changed, when and why */
+  history?: { at: number; change: string; reason?: string }[];
 }
 export interface ZoneLogEntry {
   id: string;
@@ -140,11 +247,58 @@ export interface AuditEntry {
 
 export interface Repositories {
   users: {
-    create(u: Omit<User, "id" | "createdAt">): Promise<User>;
+    create(u: NewUser): Promise<User>;
     byEmail(email: string): Promise<User | undefined>;
     byId(id: string): Promise<User | undefined>;
     list(): Promise<User[]>;
+    /** throws KeyTakenError when the user name is taken */
     update(id: string, patch: Partial<User>): Promise<User | undefined>;
+    byUsername(name: string): Promise<User | undefined>;
+    /** the account and everything it owns */
+    remove(id: string): Promise<boolean>;
+  };
+  sessions: {
+    create(s: { userId: string; device?: string; ip?: string; expiresAt: number }): Promise<DeviceSession>;
+    get(id: string): Promise<DeviceSession | undefined>;
+    list(userId: string): Promise<DeviceSession[]>;
+    touch(id: string, at: number): Promise<void>;
+    remove(id: string, userId: string): Promise<boolean>;
+    removeAll(userId: string, except?: string): Promise<number>;
+  };
+  docs: {
+    /** throws KeyTakenError when the key exists. `keep` stores the first version */
+    create(d: {
+      id?: string;
+      collection: string;
+      ownerId?: string;
+      scopeId?: string;
+      key?: string;
+      status?: string;
+      data: object;
+      keep?: boolean;
+    }): Promise<Doc>;
+    get(collection: string, id: string): Promise<Doc | undefined>;
+    byKey(collection: string, key: string): Promise<Doc | undefined>;
+    list(q: DocQuery): Promise<Doc[]>;
+    count(q: Omit<DocQuery, "limit" | "order">): Promise<number>;
+    /** `expect`: the version the caller read; another one now means a conflict and nothing is written */
+    update(
+      id: string,
+      patch: { data?: object; status?: string; scopeId?: string; ownerId?: string },
+      opts?: { expect?: number; keep?: boolean; actorId?: string },
+    ): Promise<DocUpdate | undefined>;
+    /** the content is erased, a mark stays so other devices learn of it */
+    remove(id: string): Promise<boolean>;
+    versions(id: string): Promise<{ version: number; at: number; actorId?: string; data: Record<string, unknown> }[]>;
+  };
+  files: {
+    put(f: Omit<StoredFile, "id" | "createdAt" | "size"> & { data: Uint8Array }): Promise<StoredFile>;
+    get(id: string): Promise<(StoredFile & { data: Uint8Array }) | undefined>;
+    info(id: string): Promise<StoredFile | undefined>;
+    list(ownerId: string): Promise<StoredFile[]>;
+    usage(ownerId: string): Promise<number>;
+    setVisibility(id: string, visibility: StoredFile["visibility"]): Promise<void>;
+    remove(id: string, ownerId: string): Promise<boolean>;
   };
   watchlists: { get(userId: string): Promise<string[]>; set(userId: string, symbols: string[]): Promise<string[]> };
   alerts: {
@@ -175,6 +329,7 @@ export interface Repositories {
   };
   journal: {
     create(t: Omit<JournalTrade, "id" | "createdAt">): Promise<JournalTrade>;
+    get(id: string, userId: string): Promise<JournalTrade | undefined>;
     list(userId: string): Promise<JournalTrade[]>;
     update(id: string, userId: string, patch: Partial<JournalTrade>): Promise<JournalTrade | undefined>;
     remove(id: string, userId: string): Promise<boolean>;
@@ -243,11 +398,38 @@ export function createMemoryRepositories(): Repositories {
   });
   const audit: AuditEntry[] = [];
   const MAX_LOG = 20_000;
+  const sessions = new Map<string, DeviceSession>();
+  const docs = new Map<string, Doc>();
+  const versions = new Map<string, { version: number; at: number; actorId?: string; data: Record<string, unknown> }[]>();
+  const files = new Map<string, StoredFile & { data: Uint8Array }>();
+  let members = 0;
+  const copy = <T>(v: T): T => structuredClone(v);
+  const oneOf = (v: string | undefined, want: string | string[] | undefined) =>
+    want === undefined || (Array.isArray(want) ? v !== undefined && want.includes(v) : v === want);
+  const pick = (q: Omit<DocQuery, "limit" | "order">) =>
+    [...docs.values()].filter(
+      (d) =>
+        oneOf(d.collection, q.collection) &&
+        (q.ownerId === undefined || d.ownerId === q.ownerId) &&
+        oneOf(d.scopeId, q.scopeId) &&
+        oneOf(d.status, q.status) &&
+        (q.since === undefined ? !d.deletedAt : d.updatedAt > q.since) &&
+        (q.before === undefined || d.createdAt < q.before) &&
+        (!q.text || JSON.stringify(d.data).toLowerCase().includes(q.text.toLowerCase())),
+    );
 
   return {
     users: {
       async create(u) {
-        const user: User = { ...u, id: randomUUID(), createdAt: Date.now() };
+        const user: User = {
+          status: "active",
+          plan: "free",
+          security: {},
+          ...u,
+          id: randomUUID(),
+          memberNo: ++members,
+          createdAt: Date.now(),
+        };
         users.set(user.id, user);
         return user;
       },
@@ -263,9 +445,155 @@ export function createMemoryRepositories(): Repositories {
       async update(id, patch) {
         const u = users.get(id);
         if (!u) return undefined;
+        if (patch.username && [...users.values()].some((x) => x.id !== id && x.username === patch.username))
+          throw new KeyTakenError(patch.username);
         const n = { ...u, ...patch };
         users.set(id, n);
         return n;
+      },
+      async byUsername(name) {
+        return [...users.values()].find((u) => u.username === name.toLowerCase());
+      },
+      async remove(id) {
+        if (!users.delete(id)) return false;
+        for (const m of [alerts, trades, drawings, sessions] as Map<string, { userId: string }>[])
+          for (const [k, v] of m) if (v.userId === id) m.delete(k);
+        for (const [k, v] of docs)
+          if (v.ownerId === id) {
+            docs.delete(k);
+            versions.delete(k);
+          }
+        for (const [k, v] of files) if (v.ownerId === id) files.delete(k);
+        for (const [k, v] of feedback) if (v.userId === id) feedback.delete(k);
+        for (const [k, v] of pushSubs) if (v.userId === id) pushSubs.delete(k);
+        for (let i = notifications.length - 1; i >= 0; i--) if (notifications[i]!.userId === id) notifications.splice(i, 1);
+        watchlists.delete(id);
+        return true;
+      },
+    },
+    sessions: {
+      async create(s) {
+        const now = Date.now();
+        const row: DeviceSession = { ...s, id: randomUUID(), createdAt: now, lastSeenAt: now };
+        sessions.set(row.id, row);
+        return { ...row };
+      },
+      async get(id) {
+        const s = sessions.get(id);
+        return s && s.expiresAt > Date.now() ? { ...s } : undefined;
+      },
+      async list(userId) {
+        return [...sessions.values()]
+          .filter((s) => s.userId === userId && s.expiresAt > Date.now())
+          .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+      },
+      async touch(id, at) {
+        const s = sessions.get(id);
+        if (s) s.lastSeenAt = at;
+      },
+      async remove(id, userId) {
+        return sessions.get(id)?.userId === userId && sessions.delete(id);
+      },
+      async removeAll(userId, except) {
+        let n = 0;
+        for (const [id, s] of sessions) if (s.userId === userId && id !== except && sessions.delete(id)) n++;
+        return n;
+      },
+    },
+    docs: {
+      async create({ keep, ...d }) {
+        if (d.key !== undefined && [...docs.values()].some((x) => x.collection === d.collection && x.key === d.key))
+          throw new KeyTakenError(d.key);
+        const now = Date.now();
+        const row: Doc = {
+          ...d,
+          data: copy(d.data) as Record<string, unknown>,
+          id: d.id ?? randomUUID(),
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        };
+        docs.set(row.id, row);
+        if (keep) versions.set(row.id, [{ version: 1, at: now, actorId: d.ownerId, data: copy(row.data) }]);
+        return copy(row);
+      },
+      async get(collection, id) {
+        const d = docs.get(id);
+        return d && d.collection === collection && !d.deletedAt ? copy(d) : undefined;
+      },
+      async byKey(collection, key) {
+        const d = [...docs.values()].find((x) => x.collection === collection && x.key === key);
+        return d && copy(d);
+      },
+      async list(q) {
+        const by = q.order === "created" ? "createdAt" : "updatedAt";
+        return pick(q)
+          .sort((a, b) => b[by] - a[by])
+          .slice(0, q.limit ?? 1000)
+          .map(copy);
+      },
+      async count(q) {
+        return pick(q).length;
+      },
+      async update(id, patch, opts = {}) {
+        const d = docs.get(id);
+        if (!d || d.deletedAt) return undefined;
+        if (opts.expect !== undefined && opts.expect !== d.version) return { conflict: copy(d) };
+        const n: Doc = {
+          ...d,
+          ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
+          version: d.version + 1,
+          updatedAt: Math.max(Date.now(), d.updatedAt + 1),
+        };
+        n.data = copy(n.data);
+        docs.set(id, n);
+        if (opts.keep)
+          versions.set(id, [
+            ...(versions.get(id) ?? []),
+            { version: n.version, at: n.updatedAt, actorId: opts.actorId, data: copy(n.data) },
+          ]);
+        return { doc: copy(n) };
+      },
+      async remove(id) {
+        const d = docs.get(id);
+        if (!d || d.deletedAt) return false;
+        const at = Math.max(Date.now(), d.updatedAt + 1);
+        docs.set(id, { ...d, key: undefined, data: {}, version: d.version + 1, updatedAt: at, deletedAt: at });
+        versions.delete(id);
+        return true;
+      },
+      async versions(id) {
+        return copy([...(versions.get(id) ?? [])].reverse());
+      },
+    },
+    files: {
+      async put(f) {
+        const row = { ...f, id: randomUUID(), size: f.data.byteLength, createdAt: Date.now() };
+        files.set(row.id, row);
+        const { data: _d, ...info } = row;
+        return info;
+      },
+      async get(id) {
+        return files.get(id);
+      },
+      async info(id) {
+        const f = files.get(id);
+        if (!f) return undefined;
+        const { data: _d, ...info } = f;
+        return info;
+      },
+      async list(ownerId) {
+        return [...files.values()].filter((f) => f.ownerId === ownerId).map(({ data: _d, ...info }) => info);
+      },
+      async usage(ownerId) {
+        return [...files.values()].reduce((n, f) => n + (f.ownerId === ownerId ? f.size : 0), 0);
+      },
+      async setVisibility(id, visibility) {
+        const f = files.get(id);
+        if (f) f.visibility = visibility;
+      },
+      async remove(id, ownerId) {
+        return files.get(id)?.ownerId === ownerId && files.delete(id);
       },
     },
     watchlists: {
@@ -379,6 +707,10 @@ export function createMemoryRepositories(): Repositories {
         const tr: JournalTrade = { ...t, id: randomUUID(), createdAt: Date.now() };
         trades.set(tr.id, tr);
         return tr;
+      },
+      async get(id, userId) {
+        const t = trades.get(id);
+        return t?.userId === userId ? { ...t } : undefined;
       },
       async list(userId) {
         return [...trades.values()].filter((t) => t.userId === userId).sort((a, b) => b.openedAt - a.openedAt);

@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { ENGINE_VERSION, SCORING_VERSION, FACTOR_WEIGHTS } from "@tradingworld/analysis-engine";
-import { PLATFORM_MODULES, ROLES } from "@tradingworld/shared";
-import { publicUser } from "./auth.js";
+import { PLATFORM_MODULES } from "@tradingworld/shared";
 import type { AppContext } from "../context.js";
 import { feedbackStats } from "../services/feedback.js";
 import { readStatus, statusProblems } from "../ops/backup.js";
@@ -10,9 +9,13 @@ import { getHeapStatistics } from "node:v8";
 import { performance } from "node:perf_hooks";
 
 export default async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
-  const admin = app.requireRole("admin");
+  // each page of the administration asks for its own right (packages/shared/src/roles.ts)
+  const opsRead = app.requirePermission("ops.read");
+  const opsManage = app.requirePermission("ops.manage");
+  const research = app.requirePermission("research.read");
+  const auditRead = app.requirePermission("audit.read");
 
-  app.get("/admin/overview", { preHandler: admin }, async () => ({
+  app.get("/admin/overview", { preHandler: opsRead }, async () => ({
     users: (await ctx.repos.users.list()).length,
     zonesLogged: await ctx.repos.zoneLog.count(),
     analysisCache: ctx.analysis.stats(),
@@ -24,44 +27,32 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
     uptime: process.uptime(),
   }));
 
-  app.get("/admin/users", { preHandler: admin }, async () => ({ users: (await ctx.repos.users.list()).map(publicUser) }));
-
-  app.patch("/admin/users/:id/role", { preHandler: admin }, async (req, reply) => {
-    const { role } = (req.body ?? {}) as { role?: string };
-    if (!role || !(ROLES as readonly string[]).includes(role)) return reply.code(400).send({ error: "INVALID_ROLE" });
-    const id = (req.params as { id: string }).id;
-    const user = await ctx.repos.users.update(id, { role: role as (typeof ROLES)[number] });
-    if (!user) return reply.code(404).send({ error: "NOT_FOUND" });
-    await ctx.repos.audit.append({ actorId: req.user.id, action: "user.role.change", target: id, meta: { role } });
-    return { user: publicUser(user) };
-  });
-
-  app.get("/admin/zones", { preHandler: admin }, async (req) => {
+  app.get("/admin/zones", { preHandler: research }, async (req) => {
     const limit = Math.min(Number((req.query as { limit?: string }).limit ?? 100), 1000);
     return { entries: await ctx.repos.zoneLog.recent(limit) };
   });
 
-  app.get("/admin/audit", { preHandler: admin }, async () => ({ entries: await ctx.repos.audit.recent(200) }));
+  app.get("/admin/audit", { preHandler: auditRead }, async () => ({ entries: await ctx.repos.audit.recent(200) }));
 
   /** AI-02: what users think of the zones — aggregates, best factors, agreement with outcomes, recent comments. */
-  app.get("/admin/feedback", { preHandler: admin }, async (req) => {
+  app.get("/admin/feedback", { preHandler: research }, async (req) => {
     const includeDemo = ["1", "true"].includes(String((req.query as { includeDemo?: string }).includeDemo ?? ""));
     return feedbackStats(ctx.repos, includeDemo);
   });
 
   /** AI-01: what happened to the zones the engine emitted — counts, reaction rates by quality/origin/session/score, recent labels. */
-  app.get("/admin/outcomes", { preHandler: admin }, async (req) => {
+  app.get("/admin/outcomes", { preHandler: research }, async (req) => {
     const includeDemo = ["1", "true"].includes(String((req.query as { includeDemo?: string }).includeDemo ?? ""));
     return { job: ctx.outcomes.status(), stats: await ctx.outcomes.stats(includeDemo) };
   });
 
-  app.post("/admin/outcomes/run", { preHandler: admin }, async (req) => {
+  app.post("/admin/outcomes/run", { preHandler: opsManage }, async (req) => {
     await ctx.repos.audit.append({ actorId: req.user.id, action: "outcomes.run" });
     return { run: await ctx.outcomes.run() };
   });
 
   /** ML dataset: resolved zones in the exact shape services/ml POST /train expects. Demo data only on request. */
-  app.get("/admin/research/dataset", { preHandler: admin }, async (req) => {
+  app.get("/admin/research/dataset", { preHandler: research }, async (req) => {
     const q = req.query as { engineVersion?: string; scoringVersion?: string; includeDemo?: string; limit?: string };
     const engineVersion = q.engineVersion ?? ENGINE_VERSION;
     const scoringVersion = q.scoringVersion ?? SCORING_VERSION;
@@ -75,7 +66,7 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
   });
 
   /** DATA-02: candle store coverage and the maintenance job's status. */
-  app.get("/admin/backfill", { preHandler: admin }, async () => ({
+  app.get("/admin/backfill", { preHandler: opsRead }, async () => ({
     store: ctx.store.kind,
     enabled: ctx.config.BACKFILL_ENABLED,
     job: ctx.backfill.status(),
@@ -83,7 +74,7 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
   }));
 
   /** OPS-01: the process as the watchdog sees it, its rules' states and the last transitions */
-  app.get("/admin/ops", { preHandler: admin }, async () => {
+  app.get("/admin/ops", { preHandler: opsRead }, async () => {
     const c = ctx.config;
     const heapLimit = getHeapStatistics().heap_size_limit;
     const mem = process.memoryUsage();
@@ -116,13 +107,13 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
   });
 
   /** Evaluate every rule now (instead of waiting for the next minute). */
-  app.post("/admin/ops/evaluate", { preHandler: admin }, async () => {
+  app.post("/admin/ops/evaluate", { preHandler: opsManage }, async () => {
     await ctx.ops.watchdog.evaluate();
     return { alerts: ctx.ops.watchdog.state() };
   });
 
   /** Send a test ops alert through every channel (admins' inbox/push/email and the webhook) to prove the wiring. */
-  app.post("/admin/ops/test", { preHandler: admin, config: { rateLimit: { max: 3, timeWindow: "1 minute" } } }, async (req, reply) => {
+  app.post("/admin/ops/test", { preHandler: opsManage, config: { rateLimit: { max: 3, timeWindow: "1 minute" } } }, async (req, reply) => {
     try {
       await ctx.ops.notify({
         id: "test",
@@ -143,7 +134,7 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
    * OPS-02: what the backup job last reported (status.json in BACKUP_DIR, shared with the backup container) and anything
    * an operator must act on. Read-only: backups and drills run in their own process (tools/backup.ts).
    */
-  app.get("/admin/backups", { preHandler: admin }, async () => {
+  app.get("/admin/backups", { preHandler: opsRead }, async () => {
     const c = ctx.config;
     const status = c.DATABASE_URL ? await readStatus(resolve(c.BACKUP_DIR)) : undefined;
     return {
@@ -165,7 +156,7 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
   });
 
   /** Trigger maintenance now: a full cycle, or one step for one symbol. Runs in the background; poll GET for progress. */
-  app.post("/admin/backfill", { preHandler: admin }, async (req, reply) => {
+  app.post("/admin/backfill", { preHandler: opsManage }, async (req, reply) => {
     const body = (req.body ?? {}) as { kind?: "cycle" | "backfill" | "catchup" | "gaps" | "aggregate"; symbol?: string; bars?: number };
     const kind = body.kind ?? "cycle";
     if (kind !== "cycle" && !body.symbol) return reply.code(400).send({ error: "SYMBOL_REQUIRED" });
@@ -190,7 +181,7 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
   });
 
   /** Research: factor frequency across logged zones — first step of the AI Research Dashboard. */
-  app.get("/admin/research/factors", { preHandler: admin }, async () => {
+  app.get("/admin/research/factors", { preHandler: research }, async () => {
     const entries = await ctx.repos.zoneLog.recent(5000);
     const stats: Record<string, { present: number; total: number; avgScoreWhenPresent: number }> = {};
     for (const e of entries) {

@@ -21,6 +21,19 @@ import adminRoutes from "./routes/admin.js";
 import feedbackRoutes from "./routes/feedback.js";
 import drawingRoutes from "./routes/drawings.js";
 import notificationRoutes from "./routes/notifications.js";
+import recordRoutes from "./routes/records.js";
+import fileRoutes from "./routes/files.js";
+import accountRoutes from "./routes/account.js";
+import demoRoutes from "./routes/demo.js";
+import toolRoutes from "./routes/tools.js";
+import communityRoutes from "./routes/community.js";
+import contentRoutes from "./routes/content.js";
+import vaultRoutes from "./routes/vault.js";
+import platformRoutes from "./routes/platform.js";
+import { DemoService } from "./services/demo.js";
+import { ReminderService } from "./services/reminders.js";
+import { flags, ROUTE_ENGINE } from "./services/flags.js";
+import { seedContent } from "./content/seed.js";
 import realtime from "./realtime/ws.js";
 import type { AppContext } from "./context.js";
 import { telemetry } from "./ops/telemetry.js";
@@ -131,9 +144,34 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       })
       .catch((err) => app.log.error(err));
   });
+  const demo = new DemoService(repos, providers, { pollSeconds: config.ALERT_POLL_SECONDS, log: (m) => app.log.warn(`[demo] ${m}`) });
+  demo.onEvent = (userId, order, body) =>
+    void notifications
+      .notify(userId, {
+        kind: "demo",
+        title: { ar: "حساب تجريبي", en: "Demo account" },
+        body,
+        url: `/journal/tracker?account=${order.data.accountId}`,
+      })
+      .catch((err) => app.log.error(err));
+  const reminders = new ReminderService(repos, notifications, { log: (m) => app.log.warn(`[reminders] ${m}`) });
   if (admin) app.log.info(`admin account ${config.ADMIN_EMAIL}: ${admin}`);
   const ops: AppContext["ops"] = { telemetry: tel, window, ws: { open: 0 } } as AppContext["ops"];
-  const ctx: AppContext = { config, repos, providers, analysis, ai, alerts, store, backfill, outcomes, notifications, ops };
+  const ctx: AppContext = {
+    config,
+    repos,
+    providers,
+    analysis,
+    ai,
+    alerts,
+    store,
+    backfill,
+    outcomes,
+    notifications,
+    demo,
+    reminders,
+    ops,
+  };
   const loop = eventLoopMonitor();
   ops.notify = opsNotifier(ctx, opts.fetch);
   ops.watchdog = new Watchdog(buildRules(ctx, { window, loop }), ops.notify, {
@@ -154,6 +192,10 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
     firing: () => ops.watchdog.firing(),
   });
   if (config.ALERT_WATCH_ENABLED && config.NODE_ENV !== "test") alerts.start();
+  if (config.NODE_ENV !== "test") {
+    demo.start();
+    reminders.start();
+  }
   if (config.BACKFILL_ENABLED && config.NODE_ENV !== "test") backfill.start();
   if (config.OUTCOME_ENABLED && config.NODE_ENV !== "test") outcomes.start();
   app.addHook("onClose", async () => {
@@ -161,6 +203,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
     unobserve();
     loop.disable();
     alerts.stop();
+    demo.stop();
+    reminders.stop();
     backfill.stop();
     outcomes.stop();
     providers.close();
@@ -169,8 +213,20 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   });
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, { origin: config.CORS_ORIGIN.split(",").map((s) => s.trim()), credentials: true });
-  await app.register(rateLimit, { max: config.RATE_LIMIT_MAX, timeWindow: config.RATE_LIMIT_WINDOW });
-  await app.register(authPlugin, { config });
+  await app.register(rateLimit, {
+    max: config.RATE_LIMIT_MAX,
+    timeWindow: config.RATE_LIMIT_WINDOW,
+    // tests sign in dozens of accounts a second from one address
+    allowList: () => config.NODE_ENV === "test" && !config.RATE_LIMIT_IN_TESTS,
+  });
+  await app.register(authPlugin, { config, repos });
+  // a stopped engine answers for itself; everything else goes on
+  app.addHook("onRequest", async (req, reply) => {
+    const need = ROUTE_ENGINE.find(([re]) => re.test(req.url));
+    if (need && (await flags(repos))[`engine.${need[1]}`] === false)
+      return reply.code(503).send({ error: "ENGINE_STOPPED", engine: need[1] });
+  });
+  if (config.SEED_CONTENT) await seedContent(repos);
 
   await app.register(
     async (api) => {
@@ -182,6 +238,15 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       await feedbackRoutes(api, ctx);
       await drawingRoutes(api, ctx);
       await notificationRoutes(api, ctx);
+      await recordRoutes(api, ctx);
+      await fileRoutes(api, ctx);
+      await accountRoutes(api, ctx);
+      await demoRoutes(api, ctx);
+      await toolRoutes(api, ctx);
+      await communityRoutes(api, ctx);
+      await contentRoutes(api, ctx);
+      await vaultRoutes(api, ctx);
+      await platformRoutes(api, ctx);
     },
     { prefix: "/api/v1" },
   );

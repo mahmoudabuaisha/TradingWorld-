@@ -52,12 +52,11 @@ export default async function realtime(app: FastifyInstance, ctx: AppContext) {
     let userId: string | undefined;
     const authenticate = (token?: string) => {
       if (!token) return;
-      try {
-        userId = (app.jwt.verify(token) as { id: string }).id;
-      } catch {
-        userId = undefined;
-        send({ type: "error", message: "BAD_TOKEN" });
-      }
+      // resolved against the live session: a revoked device stops receiving private events
+      void app.verifyToken(token).then((u) => {
+        userId = u?.id;
+        if (!u) send({ type: "error", message: "BAD_TOKEN" });
+      });
     };
     const offAlert = ctx.alerts.onTrigger((e) => {
       if (userId && e.alert.userId === userId) send({ type: "alert", event: e });

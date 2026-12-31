@@ -13,6 +13,7 @@ const schema = z.object({
   JWT_EXPIRES_IN: z.string().default("7d"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   RATE_LIMIT_MAX: z.coerce.number().default(300),
+  RATE_LIMIT_IN_TESTS: envBool.default(false),
   RATE_LIMIT_WINDOW: z.string().default("1 minute"),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
@@ -37,6 +38,8 @@ const schema = z.object({
   ADMIN_EMAIL: z.string().email().optional(),
   ADMIN_PASSWORD: z.string().min(12).optional(),
   /** first registered account becomes admin; default on outside production, off in production (use ADMIN_EMAIL) */
+  /** put the starter library (dictionary terms, lesson drafts) into an empty content store at start */
+  SEED_CONTENT: envBool.default(true),
   FIRST_USER_ADMIN: z.preprocess((v) => (v === undefined ? undefined : v === true || v === "true" || v === "1"), z.boolean().optional()),
   /** commit the images were built from, shown by /health (set by the deploy) */
   GIT_SHA: z.string().optional(),

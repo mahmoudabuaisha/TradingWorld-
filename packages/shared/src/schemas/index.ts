@@ -9,9 +9,10 @@ export const timeframeSchema = z.enum(TIMEFRAMES);
 /** Query-string boolean: "true"/"1" → true, anything else → false. (z.coerce.boolean() would turn "false" into true.) */
 export const queryBool = z.preprocess((v) => v === true || v === "true" || v === "1", z.boolean());
 
+export const passwordSchema = z.string().min(8).max(128);
 export const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8).max(128),
+  password: passwordSchema,
   displayName: z.string().min(2).max(60),
 });
 
@@ -114,6 +115,29 @@ export const watchlistUpdateSchema = z.object({
   symbols: z.array(z.string().min(3).max(20)).max(50),
 });
 
+const share = z.object({ price: z.number().positive(), share: z.number().gt(0).max(1) });
+export const tradeMetaSchema = z.object({
+  targets: z.array(share).max(5).optional(),
+  exitReason: z.string().max(1000).optional(),
+  cancelCondition: z.string().max(1000).optional(),
+  followedPlan: z.boolean().optional(),
+  mistakes: z.array(z.string().trim().min(1).max(60)).max(15).optional(),
+  lesson: z.string().max(2000).optional(),
+  session: z.string().max(20).optional(),
+  strategyId: z.string().max(80).optional(),
+  strategyVersion: z.number().int().optional(),
+  setupId: z.string().max(80).optional(),
+  scenarioId: z.string().max(80).optional(),
+  scenarioVersion: z.number().int().optional(),
+  analysisId: z.string().max(80).optional(),
+  analysisVersion: z.number().int().optional(),
+  playbookId: z.string().max(80).optional(),
+  playbookVersion: z.number().int().optional(),
+  snapshotBefore: z.string().max(80).optional(),
+  snapshotAfter: z.string().max(80).optional(),
+  calculationId: z.string().max(80).optional(),
+  checks: z.record(z.boolean()).optional(),
+});
 export const journalTradeSchema = z.object({
   symbol: z.string().min(3).max(20),
   direction: z.enum(["long", "short"]),
@@ -126,11 +150,27 @@ export const journalTradeSchema = z.object({
   closedAt: z.number().int().optional(),
   exitPrice: z.number().positive().optional(),
   setup: z.string().max(80).optional(),
-  strategy: z.string().max(80).optional(),
+  strategy: z.string().max(120).optional(),
   reason: z.string().max(2000).optional(),
   emotion: z.string().max(80).optional(),
   notes: z.string().max(4000).optional(),
   zoneId: z.string().optional(),
+  /** demo trades are written by the simulator only */
+  mode: z.enum(["real", "imported"]).default("real"),
+  status: z.enum(["planned", "open", "closed", "cancelled"]).optional(),
+  timeframe: timeframeSchema.optional(),
+  currency: z.string().length(3).optional(),
+  gross: z.number().finite().optional(),
+  fees: z.number().min(0).optional(),
+  meta: tradeMetaSchema.default({}),
+});
+export const tradeExitSchema = z.object({
+  price: z.number().positive(),
+  size: z.number().positive(),
+  at: z.number().int().optional(),
+  gross: z.number().finite().optional(),
+  fees: z.number().min(0).optional(),
+  reason: z.string().trim().max(500).default(""),
 });
 
 export const aiChatSchema = z.object({

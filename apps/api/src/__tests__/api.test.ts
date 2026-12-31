@@ -36,14 +36,14 @@ describe("api", () => {
     expect(r.json().ok).toBe(true);
   });
 
-  it("register → first user is admin, login works, me requires token", async () => {
+  it("register → first user is the owner, login works, me requires token", async () => {
     const reg = await app.inject({
       method: "POST",
       url: "/api/v1/auth/register",
       payload: { email: "a@b.co", password: "password123", displayName: "Trader" },
     });
     expect(reg.statusCode).toBe(200);
-    expect(reg.json().user.role).toBe("admin");
+    expect(reg.json().user.role).toBe("owner");
     token = reg.json().token;
     const login = await app.inject({ method: "POST", url: "/api/v1/auth/login", payload: { email: "a@b.co", password: "password123" } });
     expect(login.statusCode).toBe(200);

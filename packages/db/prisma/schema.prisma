@@ -23,6 +23,7 @@ enum Role {
   moderator
   admin
   developer
+  owner
 }
 
 enum AssetClass {
@@ -69,7 +70,12 @@ model User {
   displayName  String
   role         Role     @default(user)
   settings     Json     @default("{}")
-  twoFactorSecret String?
+  twoFactorSecret String?   // encrypted by the API
+  status       String   @default("active")  // active | muted | suspended | deleting
+  plan         String   @default("free")
+  username     String?  @unique
+  memberNo     Int      @unique @default(autoincrement())
+  security     Json     @default("{}")      // { twoFactor, recovery (hashes), tokensFrom, passwordAt }
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -84,6 +90,8 @@ model User {
   notifications     Notification[]
   audit      AuditLog[]
   goals      Goal[]
+  docs       Doc[]
+  files      File[]
 }
 
 model Session {
@@ -95,7 +103,57 @@ model Session {
   ip         String?
   expiresAt  DateTime
   createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
   @@index([userId])
+}
+
+/// The unified document store: workspace records, demo accounts and orders, content, community, rooms and teams. The
+/// shape of `data` per collection is a zod schema in packages/shared (workspace.ts, community.ts, content.ts) checked by
+/// the API before every write; `version` is the optimistic lock behind sync conflicts and demo balances.
+model Doc {
+  id         String    @id @default(uuid())
+  collection String
+  ownerId    String?
+  owner      User?     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  scopeId    String?
+  key        String?
+  status     String?
+  data       Json
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now())
+  deletedAt  DateTime?
+  versions   DocVersion[]
+  @@unique([collection, key])
+  @@index([collection, ownerId, updatedAt(sort: Desc)])
+  @@index([collection, scopeId, createdAt(sort: Desc)])
+  @@index([collection, status])
+}
+
+/// Kept versions of the documents whose past matters: a trade stays tied to the strategy version it was made under.
+model DocVersion {
+  docId   String
+  doc     Doc      @relation(fields: [docId], references: [id], onDelete: Cascade)
+  version Int
+  data    Json
+  actorId String?
+  at      DateTime @default(now())
+  @@id([docId, version])
+}
+
+/// Uploaded images and documents, in the database so the encrypted backups carry them.
+model File {
+  id         String   @id @default(uuid())
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  scopeId    String?
+  visibility String   @default("private") // private | public
+  mime       String
+  name       String
+  size       Int
+  data       Bytes
+  createdAt  DateTime @default(now())
+  @@index([ownerId])
 }
 
 // ── Instruments & market data ─────────────────────────────────
@@ -292,6 +350,15 @@ model Trade {
   notes      String?
   zoneId     String?        // Trade-to-Chart linking
   snapshotId String?
+  mode       String         @default("real")   // real | demo | imported: never added together
+  status     String         @default("open")   // planned | open | closed | cancelled
+  accountId  String?
+  timeframe  String?
+  currency   String?
+  gross      Float?
+  fees       Float?
+  net        Float?
+  meta       Json           @default("{}")
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   @@index([userId, openedAt(sort: Desc)])

@@ -30,7 +30,7 @@ describe("admin account (DEPLOY-01)", () => {
         payload: { email: "admin@mediatechnologies.uk", password: "a-long-admin-password" },
       });
       expect(login.statusCode).toBe(200);
-      expect(login.json().user.role).toBe("admin");
+      expect(login.json().user.role).toBe("owner");
       const h = { authorization: `Bearer ${login.json().token as string}` };
       expect((await app.inject({ method: "GET", url: "/api/v1/admin/overview", headers: h })).statusCode).toBe(200);
     } finally {
@@ -38,10 +38,10 @@ describe("admin account (DEPLOY-01)", () => {
     }
   });
 
-  it("keeps the development habit: outside production the first account is admin", async () => {
+  it("keeps the development habit: outside production the first account is the owner", async () => {
     const app = await buildApp({ config: loadConfig({ ...prod, NODE_ENV: "development" }), logger: false });
     try {
-      expect((await register(app, "dev@local.test")).json().user.role).toBe("admin");
+      expect((await register(app, "dev@local.test")).json().user.role).toBe("owner");
       expect((await register(app, "second@local.test")).json().user.role).toBe("user");
     } finally {
       await app.close();
@@ -57,7 +57,7 @@ describe("admin account (DEPLOY-01)", () => {
 
     const u = await repos.users.create({ email: "member@tw.test", displayName: "M", passwordHash: "x", role: "user", settings: {} });
     expect(await ensureAdmin(repos, "member@tw.test", "ignored-password-1")).toBe("promoted");
-    expect((await repos.users.byId(u.id))!).toMatchObject({ role: "admin", passwordHash: "x" });
+    expect((await repos.users.byId(u.id))!).toMatchObject({ role: "owner", passwordHash: "x" });
     expect((await repos.audit.recent(10)).map((e) => e.action)).toEqual(expect.arrayContaining(["admin.create", "admin.promote"]));
   });
 
