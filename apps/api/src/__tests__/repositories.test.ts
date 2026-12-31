@@ -192,6 +192,9 @@ describe.each(impls)("Repositories contract ($name)", ({ make }) => {
       stopLoss: 1.0912,
       takeProfit: 1.0824,
       size: 1,
+      status: "closed",
+      mode: "real",
+      meta: {},
       openedAt: now - 90_000,
       closedAt: now - 80_000,
       exitPrice: 1.0836,
@@ -206,6 +209,9 @@ describe.each(impls)("Repositories contract ($name)", ({ make }) => {
       entry: 2362.4,
       stopLoss: 2354.9,
       size: 0.5,
+      status: "open",
+      mode: "real",
+      meta: {},
       openedAt: now - 7200,
     });
     expect(newer.openedAt).toBe(now - 7200);
