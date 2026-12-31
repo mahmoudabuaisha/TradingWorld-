@@ -11,6 +11,12 @@ const AR: Record<string, string> = {
   "Previous Day Low": "قاع أمس",
   "Previous Week High": "قمة الأسبوع السابق",
   "Previous Week Low": "قاع الأسبوع السابق",
+  "ASIA Session High": "قمة جلسة آسيا",
+  "ASIA Session Low": "قاع جلسة آسيا",
+  "LONDON Session High": "قمة جلسة لندن",
+  "LONDON Session Low": "قاع جلسة لندن",
+  "NEW_YORK Session High": "قمة جلسة نيويورك",
+  "NEW_YORK Session Low": "قاع جلسة نيويورك",
 };
 /** The engine names a key level in English, timeframe first ("1h bearish FVG"); this is the same name in the reader's language. */
 export function levelName(label: string, ar: boolean): string {

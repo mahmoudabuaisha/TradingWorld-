@@ -81,6 +81,7 @@ export function ChartWorkspace() {
   const [savedId, setSavedId] = useParam("analysis");
   const [side, setSide] = useState(true);
   const [analysis, setAnalysis] = useState<AnalysisResult>();
+  const [unread, setUnread] = useState(false);
   const [selected, setSelected] = useState<Zone>();
   const [anchor, setAnchor] = useState<{ x: number; y: number }>();
   const [tool, setTool] = useState<Tool>("select");
@@ -164,12 +165,13 @@ export function ChartWorkspace() {
   }, [data.error, pinned, symbol]);
   useEffect(() => {
     setAnalysis(undefined);
+    setUnread(false);
     setSelected(undefined);
     if (!engine || at) return;
     let on = true;
     api.analysis(symbol, frameId as Timeframe, showLowQuality, showInvalidated, pinned).then(
       (r) => on && setAnalysis(r),
-      () => undefined, // the bars' own request reports a source that is down
+      () => on && setUnread(true), // the bars' own request reports a source that is down
     );
     return () => {
       on = false;
@@ -570,12 +572,17 @@ export function ChartWorkspace() {
                     ? L("أنت في الوضع اليدوي: الشارت ورسوماتك فقط.", "Manual mode: only the chart and your drawings.")
                     : at
                       ? L("القراءة الآلية تعمل على السعر الحالي.", "The automatic reading works on current prices.")
-                      : engine
-                        ? L("جارٍ قراءة الشارت…", "Reading the chart…")
-                        : L(
-                            "القراءة الآلية متاحة على الفريمات القياسية. الشارت المخصص يعمل للرسم والمتابعة.",
-                            "The automatic reading covers standard timeframes. A custom one is for watching and drawing.",
+                      : unread
+                        ? L(
+                            "لا توجد قراءة على هذا الفريم: التاريخ المتاح من المصدر أقل من 50 شمعة أو أن المصدر لم يستجب. جرّب فريمًا أصغر.",
+                            "No reading on this timeframe: the source has under 50 candles of history, or did not answer. Try a smaller timeframe.",
                           )
+                        : engine
+                          ? L("جارٍ قراءة الشارت…", "Reading the chart…")
+                          : L(
+                              "القراءة الآلية متاحة على الفريمات القياسية. الشارت المخصص يعمل للرسم والمتابعة.",
+                              "The automatic reading covers standard timeframes. A custom one is for watching and drawing.",
+                            )
                 }
               />
             )}
@@ -595,7 +602,7 @@ export function ChartWorkspace() {
           </aside>
         )}
       </div>
-      <StatusLine feed={data.feed} last={now.barTime} analysis={read} />
+      <StatusLine feed={data.feed} last={now.barTime} daily={/[dwMY]$/.test(frameId)} analysis={read} />
 
       {dialog === "save" && <SaveAnalysisDialog now={now} onClose={() => setDialog(undefined)} onSaved={() => setPanel("saved")} />}
       {dialog === "snapshot" && <SnapshotDialog now={now} signedIn={!!token} onClose={() => setDialog(undefined)} />}

@@ -1,4 +1,5 @@
 "use client";
+import { useApp, zoneOf } from "@/store/useApp";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { levelName } from "@tradingworld/analysis-engine";
 import type { IChartApi, ISeriesApi, UTCTimestamp, IPriceLine, LineStyle, Logical } from "lightweight-charts";
@@ -84,6 +85,32 @@ interface Drag {
   orig: DrawingPoint[];
   preview?: DrawingPoint[];
   moved: boolean;
+}
+
+/**
+ * The time axis and the crosshair in the reader's own zone, like the clock and "last candle" beside them. A daily bar or
+ * longer is a trading date, not a moment: it keeps its own date in every zone.
+ */
+function timeLabels(zone: string, daily: boolean) {
+  const tz = daily ? "UTC" : zone;
+  const f = (o: Intl.DateTimeFormatOptions) => {
+    const x = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", ...o });
+    return (t: unknown) => x.format((t as number) * 1000);
+  };
+  const year = f({ year: "numeric" });
+  const month = f({ month: "short" });
+  const day = f({ day: "numeric", month: "short" });
+  const time = f({ hour: "2-digit", minute: "2-digit" });
+  const full = daily
+    ? f({ day: "numeric", month: "short", year: "numeric" })
+    : f({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return {
+    timeScale: {
+      tickMarkFormatter: (t: unknown, type: number) =>
+        type === 0 ? year(t) : type === 1 && daily ? month(t) : type < 3 ? day(t) : time(t),
+    },
+    localization: { timeFormatter: full },
+  };
 }
 
 const MONO = '"Space Grotesk", "IBM Plex Sans Arabic", ui-sans-serif, sans-serif';
@@ -326,6 +353,12 @@ export function TradingChart({
     },
     [],
   );
+
+  const tz = useApp(zoneOf);
+  const daily = candles.length > 1 && candles.at(-1)!.time - candles.at(-2)!.time >= 86_400;
+  useEffect(() => {
+    if (ready) chartRef.current?.applyOptions(timeLabels(tz, daily));
+  }, [ready, tz, daily]);
 
   useEffect(() => {
     const chart = chartRef.current,
