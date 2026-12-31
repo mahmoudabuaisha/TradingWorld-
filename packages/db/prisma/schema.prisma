@@ -371,7 +371,8 @@ model Drawing {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   symbol    String
-  kind      String   // trendline | hline | rect | fib
+  kind      String   // DRAWING_KINDS in packages/shared
+  text      String?
   points    Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

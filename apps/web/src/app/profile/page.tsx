@@ -1,4 +1,10 @@
-import { ProfileView } from "@/components/SettingsView";
+import { Suspense } from "react";
+import { ProfileView } from "@/components/account/ProfileView";
+
 export default function Page() {
-  return <ProfileView />;
+  return (
+    <Suspense>
+      <ProfileView />
+    </Suspense>
+  );
 }

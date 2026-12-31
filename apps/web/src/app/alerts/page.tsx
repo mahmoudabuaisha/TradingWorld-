@@ -1,4 +1,10 @@
+import { Suspense } from "react";
 import { AlertsView } from "@/components/AlertsView";
+
 export default function Page() {
-  return <AlertsView />;
+  return (
+    <Suspense>
+      <AlertsView />
+    </Suspense>
+  );
 }

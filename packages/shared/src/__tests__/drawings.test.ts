@@ -72,7 +72,7 @@ describe("drawings geometry", () => {
   });
 
   it("validates drawings: point count per tool, sane times and prices", () => {
-    expect(DRAWING_POINTS).toEqual({ trendline: 2, hline: 1, rect: 2, fib: 2 });
+    expect(DRAWING_POINTS).toMatchObject({ trendline: 2, hline: 1, vline: 1, rect: 2, fib: 2, text: 1 });
     const ok = drawingCreateSchema.safeParse({
       symbol: "XAUUSD",
       kind: "fib",

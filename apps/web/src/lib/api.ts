@@ -57,9 +57,9 @@ export const api = {
     request<{ ok: boolean; engineVersion: string; providers: ProviderStatus[]; routes: Routes; warnings: string[]; ai: string }>("/health"),
   feeds: () => request<FeedsResponse>("/feeds"),
   /** `source` pins the request to one price source (DATA-03); without it the instrument's default answers */
-  candles: (symbol: string, timeframe: Timeframe, limit = 500, source?: ProviderId) =>
+  candles: (symbol: string, timeframe: Timeframe, limit = 500, source?: ProviderId, to?: number) =>
     request<{ candles: Candle[]; provider: string; status: ProviderStatus; feed: FeedStatus }>(
-      `/candles?symbol=${symbol}&timeframe=${timeframe}&limit=${limit}${source ? `&source=${source}` : ""}`,
+      `/candles?symbol=${symbol}&timeframe=${timeframe}&limit=${limit}${source ? `&source=${source}` : ""}${to ? `&to=${to}` : ""}`,
     ),
   analysis: (symbol: string, timeframe: Timeframe, includeLowQuality = false, includeInvalidated = false, source?: ProviderId) =>
     request<AnalysisResult>(
@@ -107,7 +107,7 @@ export const api = {
     request<AdminFeedback>(`/admin/feedback${includeDemo ? "?includeDemo=1" : ""}`, {}, token),
   drawings: (token: string, symbol: string) =>
     request<{ drawings: Drawing[] }>(`/drawings?symbol=${encodeURIComponent(symbol)}`, {}, token),
-  createDrawing: (token: string, b: { symbol: string; kind: DrawingKind; points: DrawingPoint[] }) =>
+  createDrawing: (token: string, b: { symbol: string; kind: DrawingKind; points: DrawingPoint[]; text?: string }) =>
     request<{ drawing: Drawing }>("/drawings", { method: "POST", body: JSON.stringify(b) }, token),
   updateDrawing: (token: string, id: string, points: DrawingPoint[]) =>
     request<{ drawing: Drawing }>(`/drawings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ points }) }, token),
@@ -378,7 +378,7 @@ export interface AdminOverview {
   users: number;
   zonesLogged: number;
   providers: ProviderStatus[];
-  engine: { version: string; scoring: string; weights: Record<string, number> };
+  engine: { version: string; scoring: string; weights?: Record<string, number> };
   ai: string;
   modules: { id: string; status: string; phase: string }[];
   memory: number;

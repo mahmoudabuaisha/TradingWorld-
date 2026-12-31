@@ -1,253 +1,307 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
+import { hms, timer, useTimer, watch, watchMs, type Activity, type Phase } from "@/store/useTimer";
+import { useMounted } from "@/hooks/useApi";
+import { useNow } from "../shell/SheetBar";
+import { Icon } from "../Icon";
+import { Card, Field, Loading, NumInput, PageHead, Stat, useAction, useDates, useL } from "../ui/kit";
+import { IconBtn, useRemove } from "../work/parts";
+import { ACTIVITY } from "./TimerHost";
 
-function fmt(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
-
-export function Timer() {
-  const PRESETS = [
-    ["Study 25m", 25],
-    ["Backtest 45m", 45],
-    ["Session 90m", 90],
-  ] as const;
-  const [total, setTotal] = useState(25 * 60_000);
-  const [left, setLeft] = useState(total);
-  const [running, setRunning] = useState(false);
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(
-      () =>
-        setLeft((l) => {
-          if (l <= 1000) {
-            setRunning(false);
-            try {
-              void new AudioContext().resume().catch(() => undefined);
-            } catch {
-              /* ignore */
-            }
-            return 0;
-          }
-          return l - 1000;
-        }),
-      1000,
-    );
-    return () => clearInterval(id);
-  }, [running]);
+const m = (activity: Activity, min: number): Phase => ({ activity, seconds: min * 60 });
+const TEMPLATES: { ar: string; en: string; phases: Phase[] }[] = [
+  { ar: "تركيز 25 + راحة 5", en: "Focus 25 + break 5", phases: [m("analysis", 25), m("break", 5)] },
+  { ar: "دراسة 50 + راحة 10", en: "Study 50 + break 10", phases: [m("learning", 50), m("break", 10)] },
+  { ar: "أربع جولات 25/5", en: "Four rounds 25/5", phases: [0, 1, 2, 3].flatMap(() => [m("learning", 25), m("break", 5)]) },
+  { ar: "اختبار تاريخي 45", en: "Backtest 45", phases: [m("backtest", 45)] },
+  { ar: "مراجعة صفقات 30", en: "Trade review 30", phases: [m("review", 30)] },
+  { ar: "راحة 15", en: "Break 15", phases: [m("break", 15)] },
+];
+function ActivitySelect({ value, onChange }: { value: Activity; onChange: (a: Activity) => void }) {
+  const { L } = useL();
   return (
-    <div className="sheet p-6 text-center">
-      <span className="eyebrow">ATLAS 03 · 52 · TIMER</span>
-      <div className="my-3 font-mono text-6xl font-bold">{fmt(left)}</div>
-      <div className="flex justify-center gap-2">
-        <button className="btn" onClick={() => setRunning((r) => !r)}>
-          {running ? "⏸" : "▶"}
-        </button>
-        <button
-          className="btn-ghost"
-          onClick={() => {
-            setRunning(false);
-            setLeft(total);
-          }}
-        >
-          ↺
-        </button>
-      </div>
-      <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-        {PRESETS.map(([n, m]) => (
-          <button
-            key={n}
-            className="chip hover:text-ink"
-            onClick={() => {
-              setTotal(m * 60_000);
-              setLeft(m * 60_000);
-              setRunning(false);
-            }}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <input
-        id="timer-minutes"
-        aria-label="minutes"
-        type="number"
-        className="input mt-3 mx-auto w-32 text-center font-mono"
-        value={Math.round(total / 60_000)}
-        onChange={(e) => {
-          const m = Number(e.target.value) * 60_000;
-          setTotal(m);
-          setLeft(m);
-        }}
-      />
-    </div>
+    <select className="input" value={value} onChange={(e) => onChange(e.target.value as Activity)}>
+      {(Object.keys(ACTIVITY) as Activity[]).map((k) => (
+        <option key={k} value={k}>
+          {L(...ACTIVITY[k])}
+        </option>
+      ))}
+    </select>
   );
 }
-
-export function Stopwatch() {
-  const [elapsed, setElapsed] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [laps, setLaps] = useState<number[]>([]);
-  const start = useRef(0);
-  useEffect(() => {
-    if (!running) return;
-    start.current = Date.now() - elapsed;
-    const id = setInterval(() => setElapsed(Date.now() - start.current), 100);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
+function Log() {
+  const { L } = useL();
+  const d = useDates();
+  const token = useApp((s) => s.token);
+  const q = useRecords("timer");
+  const remove = useRemove("timer", q);
+  if (!token)
+    return <p className="mt-4 text-sm text-ink-3">{L("سجّل الدخول ليُحفظ وقتك في السجل.", "Sign in to keep a log of your time.")}</p>;
+  const week = q.items.filter((r) => r.data.startedAt > Date.now() - 7 * 864e5);
+  const sum = (a?: Activity) =>
+    week.filter((r) => (a ? r.data.activity === a : r.data.activity !== "break")).reduce((s, r) => s + r.data.seconds, 0);
   return (
-    <div className="sheet p-6 text-center">
-      <span className="eyebrow">ATLAS 03 · 53 · STOPWATCH</span>
-      <div className="my-3 font-mono text-6xl font-bold">
-        {fmt(elapsed)}
-        <span className="text-2xl text-ink-2">.{String(Math.floor((elapsed % 1000) / 100))}</span>
-      </div>
-      <div className="flex justify-center gap-2">
-        <button className="btn" onClick={() => setRunning((r) => !r)}>
-          {running ? "⏸" : "▶"}
-        </button>
-        <button className="btn-ghost" onClick={() => setLaps((l) => [elapsed, ...l])} disabled={!running}>
-          Lap
-        </button>
-        <button
-          className="btn-ghost"
-          onClick={() => {
-            setRunning(false);
-            setElapsed(0);
-            setLaps([]);
-          }}
-        >
-          ↺
-        </button>
-      </div>
-      <ol className="mt-4 space-y-1 font-mono text-sm text-ink-2">
-        {laps.map((l, i) => (
-          <li key={i}>
-            #{laps.length - i} · {fmt(l)}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-export function Calculator() {
-  const { locale } = useApp();
-  const [expr, setExpr] = useState("");
-  const [out, setOut] = useState<string>("");
-  const evalSafe = (s: string) => {
-    if (!/^[\d\s+\-*/().%^]+$/.test(s)) return "—";
-    try {
-      const v = Function(`"use strict"; return (${s.replace(/\^/g, "**").replace(/(\d+(?:\.\d+)?)%/g, "($1/100)")})`)() as number;
-      return Number.isFinite(v) ? String(Math.round(v * 1e8) / 1e8) : "—";
-    } catch {
-      return "—";
-    }
-  };
-  const quick = [
-    [locale === "ar" ? "نسبة التغير" : "% change", "(b-a)/a*100"],
-    ["R multiple", "(exit-entry)/(entry-stop)"],
-    [locale === "ar" ? "الفرق السعري" : "Price diff", "b-a"],
-  ];
-  return (
-    <div className="sheet p-4">
-      <span className="eyebrow">ATLAS 03 · 54 · CALCULATOR</span>
-      <input
-        id="calc-expr"
-        aria-label="expression"
-        className="input mt-2 font-mono text-lg"
-        value={expr}
-        onChange={(e) => {
-          setExpr(e.target.value);
-          setOut(evalSafe(e.target.value));
-        }}
-        placeholder="(2650-2645)*100"
-      />
-      <div className="mono mt-2 text-3xl">{out || "0"}</div>
-      <div className="mt-3 text-xs text-ink-2">
-        {locale === "ar" ? "اختصارات (استبدل الرموز بالأرقام):" : "Shortcuts (replace symbols with numbers):"}
-      </div>
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        {quick.map(([n, e]) => (
-          <button key={n} className="chip hover:text-ink" onClick={() => setExpr(e)}>
-            {n}: <span className="font-mono">{e}</span>
-          </button>
+    <Card className="mt-4" title={L("سجل الوقت", "Time log")} icon="history">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={L("عمل هذا الأسبوع", "Work this week")} value={<span className="num">{hms(sum())}</span>} />
+        {(["analysis", "learning", "review"] as const).map((a) => (
+          <Stat key={a} label={L(...ACTIVITY[a])} value={<span className="num">{hms(sum(a))}</span>} />
         ))}
       </div>
-    </div>
-  );
-}
-
-export function TimezoneConverter() {
-  const { locale } = useApp();
-  const [time, setTime] = useState("14:30");
-  const [from, setFrom] = useState("UTC");
-  const zones = [
-    "UTC",
-    "Europe/London",
-    "America/New_York",
-    "Asia/Tokyo",
-    "Asia/Riyadh",
-    "Asia/Dubai",
-    "Asia/Amman",
-    "Africa/Cairo",
-    "Europe/Berlin",
-    "Australia/Sydney",
-  ];
-  const [h, m] = time.split(":").map(Number);
-  const today = new Date();
-  // interpret input as wall-clock in `from`: find UTC instant by offset of that zone today
-  const offsetMin = (tz: string, d: Date) => {
-    const s = d.toLocaleString("en-US", {
-      timeZone: tz,
-      hour12: false,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-    const [date, t] = s.split(", ");
-    const [mo, da, y] = date!.split("/").map(Number);
-    const [hh, mm, ss] = t!.split(":").map(Number);
-    return (Date.UTC(y!, mo! - 1, da!, hh! % 24, mm!, ss!) - d.getTime()) / 60000;
-  };
-  const base = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), h || 0, m || 0));
-  const instant = new Date(base.getTime() - offsetMin(from, base) * 60000);
-  return (
-    <div className="sheet p-4">
-      <span className="eyebrow">ATLAS 03 · 55 · TIME ZONES</span>
-      <div className="mt-2 flex gap-2">
-        <input
-          id="tz-time"
-          aria-label="time"
-          type="time"
-          className="input w-32 font-mono"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-        />
-        <select id="tz-from" aria-label="from zone" className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
-          {zones.map((z) => (
-            <option key={z}>{z}</option>
+      {q.items.length ? (
+        <ul className="divide-y divide-hair">
+          {q.items.slice(0, 40).map((r) => (
+            <li key={r.id} className="flex items-center gap-3 py-2 text-sm">
+              <Icon name={r.data.kind === "timer" ? "timer" : "clock"} size={16} className="text-accent" />
+              <span className="min-w-0 flex-1 truncate">
+                {L(...ACTIVITY[r.data.activity])} {r.data.label && `· ${r.data.label}`}
+                {r.data.laps.length > 0 && (
+                  <span className="text-xs text-ink-3">
+                    {" "}
+                    · {r.data.laps.length} {L("جولات", "laps")}
+                  </span>
+                )}
+              </span>
+              <span className="text-xs text-ink-3">{d.full(r.data.startedAt)}</span>
+              <span className="num font-semibold">{hms(r.data.seconds)}</span>
+              <IconBtn icon="trash" label={L("حذف", "Delete")} onClick={() => void remove(r)} />
+            </li>
           ))}
-        </select>
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-3">{L("لا جلسات مسجلة بعد.", "No timed sessions yet.")}</p>
+      )}
+    </Card>
+  );
+}
+export function Timer() {
+  const { L } = useL();
+  const s = useTimer();
+  const now = useNow(250);
+  const mounted = useMounted();
+  const token = useApp((x) => x.token);
+  const { run } = useAction();
+  const q = useRecords("timer", 1);
+  const [min, setMin] = useState<number | undefined>(30);
+  const [act, setAct] = useState<Activity>("analysis");
+  if (!mounted || !now) return <Loading />;
+  const p = s.phases[s.at]!;
+  const left = s.endsAt ? (s.endsAt - now) / 1000 : s.left !== undefined ? s.left / 1000 : p.seconds;
+  const started = s.startedAt !== undefined;
+  const stop = () => {
+    const spent = Math.round(p.seconds - left);
+    if (token && spent >= 10)
+      void run(
+        () =>
+          q.save({
+            kind: "timer",
+            activity: p.activity,
+            label: s.label,
+            plannedSeconds: p.seconds,
+            seconds: spent,
+            laps: [],
+            startedAt: s.startedAt!,
+            links: [],
+          }),
+        L("سُجل الوقت الفعلي", "Actual time recorded"),
+      );
+    timer.reset();
+  };
+  const C = 2 * Math.PI * 104;
+  return (
+    <>
+      <PageHead
+        icon="timer"
+        title={L("المؤقت", "Timer")}
+        sub={L(
+          "قوالب للدراسة والتحليل والراحة. يستمر ويُنبهك من أي صفحة في المنصة.",
+          "Templates for study, analysis and breaks. It keeps running and tells you on any page.",
+        )}
+      />
+      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+        <Card>
+          <div className="grid place-items-center gap-4 py-4">
+            <div className="relative grid place-items-center" role="timer" aria-label={hms(left)}>
+              <svg width={236} height={236} className="-rotate-90">
+                <circle cx={118} cy={118} r={104} fill="none" stroke="var(--hair)" strokeWidth={8} />
+                <circle
+                  cx={118}
+                  cy={118}
+                  r={104}
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth={8}
+                  strokeLinecap="round"
+                  strokeDasharray={C}
+                  strokeDashoffset={C * (1 - Math.max(0, Math.min(1, left / p.seconds)))}
+                />
+              </svg>
+              <div className="absolute text-center">
+                <p className="text-sm text-ink-2">{L(...ACTIVITY[p.activity])}</p>
+                <p className="num text-4xl font-semibold">{hms(Math.ceil(left))}</p>
+                {s.phases.length > 1 && (
+                  <p className="num text-xs text-ink-3">
+                    {s.at + 1}/{s.phases.length}
+                  </p>
+                )}
+              </div>
+            </div>
+            <input
+              className="input max-w-xs text-center"
+              value={s.label}
+              onChange={(e) => useTimer.setState({ label: e.target.value })}
+              placeholder={L("على ماذا تعمل؟ (اختياري)", "What are you working on? (optional)")}
+              aria-label={L("على ماذا تعمل؟", "What are you working on?")}
+            />
+            <div className="flex gap-2">
+              <button className="btn min-w-[130px]" onClick={() => (s.endsAt ? timer.pause() : timer.start())}>
+                <Icon name={s.endsAt ? "pause" : "play"} size={16} />
+                {s.endsAt ? L("إيقاف مؤقت", "Pause") : started ? L("متابعة", "Resume") : L("ابدأ", "Start")}
+              </button>
+              {started && (
+                <button className="btn-ghost" onClick={stop}>
+                  {L("إنهاء وتسجيل", "Stop and record")}
+                </button>
+              )}
+            </div>
+          </div>
+        </Card>
+        <Card title={L("القوالب", "Templates")} icon="grid">
+          <div className="grid gap-2">
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.en}
+                className="tile flex items-center justify-between !py-2.5 text-sm"
+                disabled={started}
+                onClick={() => timer.set(t.phases, s.label)}
+              >
+                {L(t.ar, t.en)}
+                <span className="num text-xs text-ink-3">{t.phases.reduce((x, y) => x + y.seconds, 0) / 60}m</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-hair pt-4">
+            <Field label={L("دقائق", "Minutes")}>
+              <NumInput value={min} onChange={setMin} min={1} max={600} />
+            </Field>
+            <Field label={L("النشاط", "Activity")}>
+              <ActivitySelect value={act} onChange={setAct} />
+            </Field>
+            <button
+              className="btn-line col-span-2"
+              disabled={started || !min || min > 600}
+              onClick={() => timer.set([m(act, min!)], s.label)}
+            >
+              {L("استخدم هذه المدة", "Use this length")}
+            </button>
+          </div>
+        </Card>
       </div>
-      <ul className="mt-3 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
-        {zones.map((z) => (
-          <li key={z} className="flex justify-between rounded border border-hair px-2 py-1">
-            <span className="text-ink-2">{z}</span>
-            <span className="font-mono">{instant.toLocaleTimeString("en-GB", { timeZone: z, hour: "2-digit", minute: "2-digit" })}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-[11px] text-ink-3">
-        {locale === "ar"
-          ? "يراعي التوقيت الصيفي وفق بيانات المتصفح لليوم الحالي."
-          : "DST-aware using the browser's tz database for today's date."}
-      </p>
-    </div>
+      <Log />
+    </>
+  );
+}
+export function Stopwatch() {
+  const { L } = useL();
+  const w = useTimer((s) => s.watch);
+  const now = useNow(100);
+  const mounted = useMounted();
+  const token = useApp((x) => x.token);
+  const { busy, run } = useAction();
+  const q = useRecords("timer", 1);
+  if (!mounted || !now) return <Loading />;
+  const sec = watchMs(w, now) / 1000;
+  const laps = w.laps.map((t, i) => ({ n: i + 1, total: t, part: t - (w.laps[i - 1] ?? 0) }));
+  const parts = laps.map((l) => l.part);
+  const save = () =>
+    run(
+      () =>
+        q.save({
+          kind: "stopwatch",
+          activity: w.activity,
+          label: w.label,
+          seconds: Math.round(watchMs(w, Date.now()) / 100) / 10,
+          laps: w.laps,
+          startedAt: w.startedAt!,
+          links: [],
+        }),
+      L("حُفظ الوقت", "Time saved"),
+    ).then((r) => r && watch.reset());
+  return (
+    <>
+      <PageHead
+        icon="clock"
+        title={L("ساعة الإيقاف", "Stopwatch")}
+        sub={L("قِس كم يأخذ منك التحليل فعلًا، بجولات منفصلة.", "Measure how long your analysis really takes, lap by lap.")}
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <div className="grid place-items-center gap-4 py-6">
+            <p className="num text-5xl font-semibold" role="timer">
+              {hms(sec, true)}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="btn min-w-[120px]" onClick={watch.toggle}>
+                <Icon name={w.runningFrom ? "pause" : "play"} size={16} />
+                {w.runningFrom ? L("إيقاف", "Stop") : sec ? L("متابعة", "Resume") : L("ابدأ", "Start")}
+              </button>
+              <button className="btn-line" disabled={!w.runningFrom} onClick={watch.lap}>
+                <Icon name="flag" size={15} />
+                {L("جولة", "Lap")}
+              </button>
+              <button className="btn-ghost" disabled={!sec} onClick={watch.reset}>
+                {L("تصفير", "Reset")}
+              </button>
+            </div>
+            <div className="grid w-full max-w-md grid-cols-2 gap-2">
+              <ActivitySelect value={w.activity} onChange={(activity) => watch.set({ activity })} />
+              <input
+                className="input"
+                value={w.label}
+                onChange={(e) => watch.set({ label: e.target.value })}
+                placeholder={L("وصف", "Label")}
+                aria-label={L("وصف", "Label")}
+              />
+            </div>
+            {token && (
+              <button className="btn-line" disabled={busy || !sec || !!w.runningFrom} onClick={() => void save()}>
+                {L("حفظ في السجل", "Save to the log")}
+              </button>
+            )}
+          </div>
+        </Card>
+        <Card title={L("الجولات", "Laps")} icon="flag">
+          {laps.length ? (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>{L("الجولة", "Lap")}</th>
+                  <th>{L("الإجمالي", "Total")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...laps].reverse().map((l) => (
+                  <tr key={l.n}>
+                    <td className="num">{l.n}</td>
+                    <td
+                      className={`num ${laps.length > 1 ? (l.part === Math.min(...parts) ? "text-up-ink" : l.part === Math.max(...parts) ? "text-down-ink" : "") : ""}`}
+                    >
+                      {hms(l.part, true)}
+                    </td>
+                    <td className="num text-ink-2">{hms(l.total, true)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-ink-3">{L("اضغط «جولة» أثناء العدّ.", "Press Lap while it runs.")}</p>
+          )}
+        </Card>
+      </div>
+      <Log />
+    </>
   );
 }

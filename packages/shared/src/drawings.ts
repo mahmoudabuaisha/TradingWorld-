@@ -3,7 +3,7 @@
  * interaction) and the API (validation, storage). Every point is anchored to (time, price), never to pixels or bar
  * indices, so a drawing survives zoom, scrolling, timeframe changes and new candles.
  */
-export const DRAWING_KINDS = ["trendline", "hline", "rect", "fib"] as const;
+export const DRAWING_KINDS = ["trendline", "ray", "arrow", "hline", "vline", "rect", "fib", "measure", "text"] as const;
 export type DrawingKind = (typeof DRAWING_KINDS)[number];
 
 export interface DrawingPoint {
@@ -17,13 +17,26 @@ export interface Drawing {
   symbol: string;
   kind: DrawingKind;
   points: DrawingPoint[];
+  /** the words of a `text` drawing */
+  text?: string;
   /** ms */
   createdAt: number;
   updatedAt: number;
 }
 
 /** points needed to complete each tool */
-export const DRAWING_POINTS: Record<DrawingKind, number> = { trendline: 2, hline: 1, rect: 2, fib: 2 };
+export const DRAWING_POINTS: Record<DrawingKind, number> = {
+  trendline: 2,
+  ray: 2,
+  arrow: 2,
+  hline: 1,
+  vline: 1,
+  rect: 2,
+  fib: 2,
+  measure: 2,
+  text: 1,
+};
+export const DRAWING_TEXT_MAX = 200;
 export const MAX_DRAWINGS_PER_SYMBOL = 200;
 
 /**
@@ -78,11 +91,28 @@ export function distToSegment(px: number, py: number, ax: number, ay: number, bx
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+/** Where a ray from `a` through `b` leaves the plot (a vertical or zero-length one stops far beyond it). */
+export function rayEnd(a: { x: number; y: number }, b: { x: number; y: number }, width: number): { x: number; y: number } {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  if (Math.abs(dx) < 0.5) return { x: a.x, y: a.y + Math.sign(dy) * 10_000 };
+  const k = ((dx > 0 ? width : 0) - a.x) / dx;
+  return k <= 1 ? b : { x: a.x + dx * k, y: a.y + dy * k };
+}
+
+/** What a measurement between two points says: price change, percent, bars and time. */
+export function measure(a: DrawingPoint, b: DrawingPoint, stepSeconds: number) {
+  const change = b.price - a.price;
+  return { change, percent: (change / a.price) * 100, bars: Math.round((b.time - a.time) / stepSeconds), seconds: b.time - a.time };
+}
+
 /** Pixel geometry of one drawing, as the renderer lays it out. */
 export interface DrawingPixels {
   kind: DrawingKind;
   pts: { x: number; y: number }[];
   levels?: { y: number }[];
+  /** width of a text label, in pixels */
+  textWidth?: number;
 }
 
 /**
@@ -103,8 +133,19 @@ export function hitTest(
   switch (d.kind) {
     case "hline":
       return Math.abs(y - a.y) <= tolerance && x >= 0 && x <= width ? { part: "body" } : undefined;
+    case "vline":
+      return Math.abs(x - a.x) <= tolerance ? { part: "body" } : undefined;
+    case "text":
+      return x >= a.x - tolerance && x <= a.x + (d.textWidth ?? 40) + tolerance && Math.abs(y - a.y) <= 12 ? { part: "body" } : undefined;
+    case "ray": {
+      if (!b) return undefined;
+      const e = rayEnd(a, b, width);
+      return distToSegment(x, y, a.x, a.y, e.x, e.y) <= tolerance ? { part: "body" } : undefined;
+    }
+    case "arrow":
     case "trendline":
       return b && distToSegment(x, y, a.x, a.y, b.x, b.y) <= tolerance ? { part: "body" } : undefined;
+    case "measure":
     case "rect": {
       if (!b) return undefined;
       const [x1, x2] = [Math.min(a.x, b.x), Math.max(a.x, b.x)],

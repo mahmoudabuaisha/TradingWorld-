@@ -1,7 +1,7 @@
 import type { Locale } from "@tradingworld/shared";
 
 const dict = {
-  appName: { ar: "TradingWorld", en: "TradingWorld" },
+  appName: { ar: "TraderWorld", en: "TraderWorld" },
   tagline: { ar: "ذكاء الأسواق القابل للتفسير", en: "Explainable Market Intelligence" },
   nav: {
     dashboard: { ar: "الرئيسية", en: "Dashboard" },

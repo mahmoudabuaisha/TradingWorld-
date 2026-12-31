@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { ENGINE_VERSION, SCORING_VERSION, FACTOR_WEIGHTS } from "@tradingworld/analysis-engine";
-import { PLATFORM_MODULES } from "@tradingworld/shared";
+import { can, PLATFORM_MODULES } from "@tradingworld/shared";
 import type { AppContext } from "../context.js";
 import { feedbackStats } from "../services/feedback.js";
 import { readStatus, statusProblems } from "../ops/backup.js";
@@ -15,12 +15,17 @@ export default async function adminRoutes(app: FastifyInstance, ctx: AppContext)
   const research = app.requirePermission("research.read");
   const auditRead = app.requirePermission("audit.read");
 
-  app.get("/admin/overview", { preHandler: opsRead }, async () => ({
+  app.get("/admin/overview", { preHandler: opsRead }, async (req) => ({
     users: (await ctx.repos.users.list()).length,
     zonesLogged: await ctx.repos.zoneLog.count(),
     analysisCache: ctx.analysis.stats(),
     providers: ctx.providers.all().map((p) => p.status()),
-    engine: { version: ENGINE_VERSION, scoring: SCORING_VERSION, weights: FACTOR_WEIGHTS },
+    engine: {
+      version: ENGINE_VERSION,
+      scoring: SCORING_VERSION,
+      // the weights are part of the private method: not for everyone who may read the system's health
+      ...(can(req.user.role, "engines.manage") && { weights: FACTOR_WEIGHTS }),
+    },
     ai: ctx.ai.enabled ? "anthropic" : "deterministic",
     modules: PLATFORM_MODULES.map((m) => ({ id: m.id, status: m.status, phase: m.phase })),
     memory: process.memoryUsage().rss,

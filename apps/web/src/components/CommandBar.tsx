@@ -1,86 +1,123 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PLATFORM_MODULES, DEFAULT_INSTRUMENTS, atlasOf } from "@tradingworld/shared";
+import { isStaff, PLATFORM_MODULES } from "@tradingworld/shared";
 import { useApp } from "@/store/useApp";
-import { t } from "@/i18n/dictionary";
-import { Icon } from "./Icon";
+import { useApi } from "@/hooks/useApi";
+import { Icon, type IconName } from "./Icon";
+import { Dialog, Failed, useL } from "./ui/kit";
 
-/** Global search (⌘K): sheets and instruments, printed as an index. */
-export function CommandBar({ onClose }: { onClose: () => void }) {
-  const [q, setQ] = useState("");
-  const router = useRouter();
-  const { locale, setSymbol } = useApp();
-  const results = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const mods = PLATFORM_MODULES.filter((m) => !s || m.nameAr.includes(s) || m.nameEn.toLowerCase().includes(s) || m.id.includes(s)).slice(
-      0,
-      9,
-    );
-    const inst = DEFAULT_INSTRUMENTS.filter(
-      (i) => s && (i.symbol.toLowerCase().includes(s) || i.name.toLowerCase().includes(s) || i.nameAr.includes(s)),
-    ).slice(0, 5);
-    return { mods, inst };
+export interface SearchGroup {
+  type: string;
+  items: { id: string; title: string; sub?: string; url: string }[];
+}
+export const GROUP_LABEL: Record<string, [IconName, string, string]> = {
+  symbol: ["trend", "الأصول", "Instruments"],
+  section: ["grid", "الأقسام", "Sections"],
+  term: ["learn", "القاموس", "Dictionary"],
+  lesson: ["cap", "المحتوى التعليمي", "Learning"],
+  strategy: ["layers", "الاستراتيجيات", "Strategies"],
+  setup: ["target", "نماذج الفرص", "Setups"],
+  scenario: ["trend", "السيناريوهات", "Scenarios"],
+  playbook: ["journal", "دفتر القواعد", "Playbook"],
+  memory: ["brain", "الذاكرة", "Memory"],
+  note: ["edit", "الملاحظات", "Notes"],
+  snapshot: ["camera", "اللقطات", "Snapshots"],
+  analysis: ["analysis", "التحليلات", "Analyses"],
+  goal: ["target", "الأهداف", "Goals"],
+  task: ["calendar", "المهام", "Tasks"],
+  trade: ["journal", "الصفقات", "Trades"],
+  space: ["chat", "الغرف والفرق", "Rooms and teams"],
+  post: ["community", "المجتمع", "Community"],
+  member: ["user", "الأعضاء", "Members"],
+};
+export function useSearch(q: string) {
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 200);
+    return () => clearTimeout(t);
   }, [q]);
+  return { term, ...useApi<{ groups: SearchGroup[] }>(term ? `/search?q=${encodeURIComponent(term)}` : null) };
+}
+/** Ctrl K: one box over everything this person may open. */
+export function CommandBar({ onClose }: { onClose: () => void }) {
+  const { ar, L } = useL();
+  const role = useApp((s) => s.user?.role);
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const router = useRouter();
+  const list = useRef<HTMLDivElement>(null);
+  const r = useSearch(q);
+  const groups: SearchGroup[] =
+    q.trim() && r.data
+      ? r.data.groups
+      : q.trim()
+        ? []
+        : [
+            {
+              type: "section",
+              items: PLATFORM_MODULES.filter((m) => m.minRole === "user" || isStaff(role))
+                .slice(0, 12)
+                .map((m) => ({ id: m.id, title: ar ? m.nameAr : m.nameEn, url: m.route })),
+            },
+          ];
+  const flat = groups.flatMap((g) => g.items);
+  useEffect(() => setAt(0), [r.data, q]);
+  const go = (url: string) => {
+    router.push(url);
+    onClose();
+  };
+  let i = -1;
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-20"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-    >
-      <div role="dialog" aria-modal="true" aria-label={t(locale, "shell", "search")} className="sheet w-full max-w-xl shadow-sheet">
-        <div className="flex items-center gap-2 border-b border-hair px-4">
-          <Icon name="search" size={16} className="text-ink-3" />
-          {/* a dialog opened by the user moves focus into itself (WAI-ARIA dialog pattern) */}
-          <input
-            // eslint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t(locale, "shell", "search")}
-            className="w-full bg-transparent py-3 text-sm outline-none"
-          />
-          <span className="kbd">ESC</span>
-        </div>
-        <div className="max-h-80 overflow-y-auto p-2">
-          {results.inst.map((i) => (
-            <button
-              key={i.symbol}
-              onClick={() => {
-                setSymbol(i.symbol);
-                router.push("/chart");
-                onClose();
-              }}
-              className="grid w-full grid-cols-[88px_1fr_auto] items-center gap-3 rounded px-3 py-2 text-start text-sm hover:bg-raised"
-            >
-              <span className="mono font-semibold">{i.symbol}</span>
-              <span className="truncate text-ink-2">{locale === "ar" ? i.nameAr : i.name}</span>
-              <span className="chip">{i.assetClass}</span>
-            </button>
-          ))}
-          {results.mods.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => {
-                router.push(m.route);
-                onClose();
-              }}
-              className="grid w-full grid-cols-[88px_1fr_auto] items-center gap-3 rounded px-3 py-2 text-start text-sm hover:bg-raised"
-            >
-              <span className="mono text-xs text-ink-3">
-                {atlasOf(m.group)?.code ?? "SHEET"} · {String(m.order).padStart(2, "0")}
-              </span>
-              <span className="truncate">{locale === "ar" ? m.nameAr : m.nameEn}</span>
-              <span className="chip">{m.phase}</span>
-            </button>
-          ))}
-        </div>
+    <Dialog title={L("البحث الشامل", "Search everything")} icon="search" onClose={onClose}>
+      <input
+        className="input"
+        data-autofocus
+        value={q}
+        placeholder={L("اسم قسم، أصل، درس، ملاحظة، صفقة…", "A section, instrument, lesson, note, trade…")}
+        aria-label={L("بحث", "Search")}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const n = (at + (e.key === "ArrowDown" ? 1 : -1) + flat.length) % Math.max(1, flat.length);
+            setAt(n);
+            list.current?.querySelectorAll("[data-hit]")[n]?.scrollIntoView({ block: "nearest" });
+          } else if (e.key === "Enter" && flat[at]) go(flat[at].url);
+        }}
+      />
+      <div ref={list} className="mt-3 max-h-[52vh] space-y-3 overflow-y-auto">
+        {!!r.error && !!q.trim() && <Failed error={r.error} />}
+        {q.trim() && r.data && !flat.length && (
+          <p className="py-6 text-center text-sm text-ink-3">{L("لا نتائج لهذا البحث.", "No results for this search.")}</p>
+        )}
+        {groups.map((g) => {
+          const [icon, a, e] = GROUP_LABEL[g.type] ?? ["box", g.type, g.type];
+          return (
+            <div key={g.type}>
+              <p className="mb-1 flex items-center gap-1.5 text-xs text-ink-3">
+                <Icon name={icon} size={13} />
+                {L(a, e)}
+              </p>
+              {g.items.map((x) => {
+                i++;
+                const on = i === at;
+                return (
+                  <button
+                    key={x.id}
+                    data-hit
+                    onClick={() => go(x.url)}
+                    className={`flex min-h-[38px] w-full items-center justify-between gap-3 rounded px-3 text-start text-sm ${on ? "sel" : "hover:bg-hover"}`}
+                  >
+                    <span className="truncate">{x.title}</span>
+                    {x.sub && <span className="truncate text-xs text-ink-3">{x.sub}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </Dialog>
   );
 }

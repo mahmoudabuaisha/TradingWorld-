@@ -1,8 +1,10 @@
-import { Calculator } from "@/components/tools/TimerTools";
+import { Suspense } from "react";
+import { CalculatorView } from "@/components/tools/Calculators";
+
 export default function Page() {
   return (
-    <div className="mx-auto max-w-md">
-      <Calculator />
-    </div>
+    <Suspense>
+      <CalculatorView />
+    </Suspense>
   );
 }

@@ -1,4 +1,10 @@
-import { AcademyView } from "@/components/AcademyView";
+import { Suspense } from "react";
+import { AcademyView } from "@/components/learn/pages";
+
 export default function Page() {
-  return <AcademyView />;
+  return (
+    <Suspense>
+      <AcademyView />
+    </Suspense>
+  );
 }

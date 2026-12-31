@@ -1,4 +1,10 @@
-import { MarketsView } from "@/components/MarketsView";
+import { Suspense } from "react";
+import { MarketsView } from "@/components/markets/MarketsView";
+
 export default function Page() {
-  return <MarketsView />;
+  return (
+    <Suspense>
+      <MarketsView />
+    </Suspense>
+  );
 }

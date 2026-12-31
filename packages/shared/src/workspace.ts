@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TIMEFRAMES } from "./timeframes.js";
+import { chartFrame, TIMEFRAMES } from "./timeframes.js";
 import { strategyRulesSchema, costsSchema } from "./strategy.js";
 import { isTimeZone } from "./zones.js";
 
@@ -14,6 +14,8 @@ const text = (max: number) => z.string().trim().max(max);
 const need = (max: number) => z.string().trim().min(1).max(max);
 const id = z.string().min(1).max(80);
 const tf = z.enum(TIMEFRAMES);
+/** any timeframe a chart can show, custom ones included */
+const frame = z.string().max(8).refine((v) => chartFrame(v) !== undefined, "unknown timeframe");
 const symbol = z.string().min(3).max(20);
 const list = (max: number, n = 40) => z.array(text(max)).max(n).default([]);
 const score = z.number().int().min(1).max(5);
@@ -179,7 +181,7 @@ export const recordSchemas = {
   }),
   snapshot: z.object({
     symbol,
-    timeframe: tf,
+    timeframe: frame,
     source: text(40),
     /** s: the last candle on the image */
     barTime: z.number().int(),
@@ -194,7 +196,7 @@ export const recordSchemas = {
   analysis: z.object({
     title: need(200),
     symbol,
-    timeframe: tf,
+    timeframe: frame,
     source: text(40).default(""),
     bias: z.enum(["bullish", "bearish", "neutral"]).default("neutral"),
     summary: text(5000).default(""),

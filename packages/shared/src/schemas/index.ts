@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TIMEFRAMES } from "../timeframes.js";
 import { FACTOR_KEYS, FEEDBACK_COMMENT_MAX } from "../research.js";
-import { DRAWING_KINDS, DRAWING_POINTS } from "../drawings.js";
+import { DRAWING_KINDS, DRAWING_POINTS, DRAWING_TEXT_MAX } from "../drawings.js";
 import { PROVIDER_IDS } from "../feeds.js";
 
 export const timeframeSchema = z.enum(TIMEFRAMES);
@@ -79,7 +79,9 @@ export const drawingCreateSchema = z
     symbol: z.string().min(3).max(20),
     kind: z.enum(DRAWING_KINDS),
     points: z.array(drawingPoint).min(1).max(2),
+    text: z.string().trim().min(1).max(DRAWING_TEXT_MAX).optional(),
   })
+  .refine((d) => (d.kind === "text") === (d.text !== undefined), { message: "text belongs to a text drawing", path: ["text"] })
   .refine((d) => d.points.length === DRAWING_POINTS[d.kind], { message: "point count does not match the drawing kind", path: ["points"] });
 export const drawingUpdateSchema = z.object({ points: z.array(drawingPoint).min(1).max(2) });
 

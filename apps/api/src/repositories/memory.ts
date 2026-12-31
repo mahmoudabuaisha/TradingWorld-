@@ -358,7 +358,7 @@ export interface Repositories {
     count(userId: string, symbol: string): Promise<number>;
     /** owner-scoped */
     get(id: string, userId: string): Promise<Drawing | undefined>;
-    create(userId: string, d: { symbol: string; kind: DrawingKind; points: DrawingPoint[] }): Promise<Drawing>;
+    create(userId: string, d: { symbol: string; kind: DrawingKind; points: DrawingPoint[]; text?: string }): Promise<Drawing>;
     /** owner-scoped; undefined when not found or not the owner */
     update(id: string, userId: string, points: DrawingPoint[]): Promise<Drawing | undefined>;
     remove(id: string, userId: string): Promise<boolean>;

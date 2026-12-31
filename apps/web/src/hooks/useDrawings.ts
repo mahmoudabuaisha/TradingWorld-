@@ -51,7 +51,7 @@ export function useDrawings(symbol: string, token?: string) {
   };
 
   const add = useCallback(
-    async (kind: DrawingKind, points: DrawingPoint[]): Promise<Drawing | undefined> => {
+    async (kind: DrawingKind, points: DrawingPoint[], text?: string): Promise<Drawing | undefined> => {
       if (ref.current.length >= MAX_DRAWINGS_PER_SYMBOL) {
         setError("TOO_MANY_DRAWINGS");
         return undefined;
@@ -62,6 +62,7 @@ export function useDrawings(symbol: string, token?: string) {
         symbol,
         kind,
         points,
+        ...(text ? { text } : {}),
         createdAt: now,
         updatedAt: now,
       };
@@ -71,7 +72,7 @@ export function useDrawings(symbol: string, token?: string) {
         return temp;
       }
       try {
-        const { drawing } = await api.createDrawing(token, { symbol, kind, points });
+        const { drawing } = await api.createDrawing(token, { symbol, kind, points, text });
         setDrawings((d) => d.map((x) => (x.id === temp.id ? drawing : x)));
         return drawing;
       } catch (e) {

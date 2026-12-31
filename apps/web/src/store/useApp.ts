@@ -3,12 +3,19 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Locale, ProviderId, Timeframe } from "@tradingworld/shared";
 
-interface User {
+export interface User {
   id: string;
   email: string;
   displayName: string;
   role: string;
+  username?: string;
+  member?: string;
+  plan?: string;
+  status?: string;
+  createdAt?: number;
+  twoFactor?: boolean;
 }
+export type ChartLayer = "zones" | "structure" | "levels" | "drawings" | "trades";
 export type Theme = "night" | "day" | "system";
 /** gold = green/red engine colours (default); kharita = verdigris/amber, colourblind-safe */
 export type Palette = "gold" | "kharita";
@@ -17,6 +24,22 @@ interface AppState {
   locale: Locale;
   theme: Theme;
   palette: Palette;
+  /** the side menu: labels, or icons only */
+  rail: "full" | "mini";
+  fontScale: number;
+  reduceMotion: boolean;
+  /** the user's time zone; empty = the device's */
+  tz: string;
+  clock24: boolean;
+  /** pinned timeframes on the chart's bar */
+  favoriteTimeframes: Timeframe[];
+  /** timeframes the user built (45m, 6h…), shown next to the pinned ones */
+  customTimeframes: string[];
+  /** the charts beside the main one, and what they follow */
+  panes: { symbol: string; frame: string }[];
+  paneSync: { symbol: boolean; frame: boolean; time: boolean };
+  /** what the chart draws */
+  layers: Record<ChartLayer, boolean>;
   token?: string;
   user?: User;
   /** "Remember me" at the last sign-in. Off = the session lives in this browser tab only (sessionStorage) */
@@ -34,6 +57,8 @@ interface AppState {
   setLocale: (l: Locale) => void;
   setTheme: (t: Theme) => void;
   setPalette: (p: Palette) => void;
+  /** look and preferences that need no logic of their own */
+  setPrefs: (p: Partial<Pick<AppState, "rail" | "fontScale" | "reduceMotion" | "tz" | "clock24" | "favoriteTimeframes" | "customTimeframes" | "panes" | "paneSync" | "layers">>) => void;
   /** Signs in (or out, with no arguments). `remember: false` keeps the session out of localStorage. */
   setAuth: (token?: string, user?: User, remember?: boolean) => void;
   setSymbol: (s: string) => void;
@@ -52,6 +77,19 @@ export function applyPalette(palette: Palette) {
   if (palette === "kharita") r.setAttribute("data-palette", "kharita");
   else r.removeAttribute("data-palette");
 }
+
+export function applyPrefs(s: Pick<AppState, "rail" | "fontScale" | "reduceMotion">) {
+  if (typeof document === "undefined") return;
+  const r = document.documentElement;
+  if (s.rail === "mini") r.setAttribute("data-rail", "mini");
+  else r.removeAttribute("data-rail");
+  r.style.setProperty("--text", String(s.fontScale));
+  if (s.reduceMotion) r.setAttribute("data-motion", "off");
+  else r.removeAttribute("data-motion");
+}
+/** the time zone every clock and date on the platform uses */
+export const zoneOf = (s: Pick<AppState, "tz">) =>
+  s.tz || (typeof Intl === "undefined" ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 export function applyTheme(theme: Theme) {
   if (typeof document === "undefined") return;
@@ -79,6 +117,16 @@ export const useApp = create<AppState>()(
       locale: "ar",
       theme: "night",
       palette: "gold",
+      rail: "full",
+      fontScale: 1,
+      reduceMotion: false,
+      tz: "",
+      clock24: true,
+      favoriteTimeframes: ["1m", "5m", "15m", "1h", "4h", "1d"],
+      customTimeframes: [],
+      panes: [],
+      paneSync: { symbol: true, frame: false, time: true },
+      layers: { zones: true, structure: true, levels: true, drawings: true, trades: true },
       remember: true,
       symbol: "XAUUSD",
       timeframe: "5m",
@@ -96,6 +144,10 @@ export const useApp = create<AppState>()(
       setPalette: (palette) => {
         applyPalette(palette);
         set({ palette });
+      },
+      setPrefs: (p) => {
+        set(p);
+        applyPrefs(useApp.getState());
       },
       setAuth: (token, user, remember = true) => {
         tabSession(token && user && !remember ? { token, user } : undefined);

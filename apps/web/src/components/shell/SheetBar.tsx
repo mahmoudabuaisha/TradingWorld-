@@ -1,129 +1,166 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { PLATFORM_MODULES, atlasForRoute } from "@tradingworld/shared";
-import { useApp, type Theme } from "@/store/useApp";
-import { useClock, fmtMinutes, sessionLabel } from "@/hooks/useClock";
-import { t } from "@/i18n/dictionary";
-import { Icon } from "../Icon";
+import { moduleForRoute, ROLE_LABELS, sessionState, type Role } from "@tradingworld/shared";
+import { useApp } from "@/store/useApp";
+import { useMounted } from "@/hooks/useApi";
+import { call } from "@/lib/client";
+import { Icon, type IconName } from "../Icon";
 import { useUnread } from "../NotificationInbox";
+import { BrandMark } from "../auth/BrandMark";
+import { Avatar } from "../ui/files";
+import { useDates, useL } from "../ui/kit";
 
-function currentSheet(pathname: string) {
-  const clean = pathname.split("#")[0] ?? pathname;
-  if (clean === "/") return PLATFORM_MODULES.find((m) => m.id === "dashboard");
-  const base = (r: string) => r.split("#")[0] ?? r;
-  return PLATFORM_MODULES.filter((m) => m.route !== "/" && clean.startsWith(base(m.route))).sort(
-    (a, b) => base(b.route).length - base(a.route).length || Number(a.route.includes("#")) - Number(b.route.includes("#")),
-  )[0];
+export function useNow(every = 1000) {
+  const [now, set] = useState<number>();
+  useEffect(() => {
+    set(Date.now());
+    const t = setInterval(() => set(Date.now()), every);
+    return () => clearInterval(t);
+  }, [every]);
+  return now;
 }
-
-/** The sheet bar: where you are (atlas · sheet), the search field, the survey clock, night/day, language, the user. */
+export async function signOut(router: { push: (p: string) => void }) {
+  const { token, setAuth } = useApp.getState();
+  if (token) await call("POST", "/auth/logout", {}).catch(() => undefined);
+  setAuth(undefined, undefined);
+  // the sign-in screen greets a sign-out with the globe gliding back in
+  try {
+    sessionStorage.setItem("tw-auth-flash", "signed-out");
+  } catch {
+    /* storage blocked: no greeting */
+  }
+  router.push("/login");
+}
+/** Where you are, the search, the clock and the open session, notifications, the account. */
 export function SheetBar({ onSearch }: { onSearch: () => void }) {
-  const { locale, setLocale, theme, setTheme, user, token, setAuth } = useApp();
+  const { ar, L, T } = useL();
+  const { setLocale, theme, setTheme, user, token } = useApp();
   const unread = useUnread(token);
   const pathname = usePathname();
   const router = useRouter();
-  const clock = useClock();
-  const [mounted, setMounted] = useState(false);
+  const now = useNow();
+  const mounted = useMounted();
+  const d = useDates();
+  const [menu, setMenu] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const m = moduleForRoute(pathname);
+  const s = now ? sessionState(now) : undefined;
+  useEffect(() => setMenu(false), [pathname]);
   useEffect(() => {
-    setMounted(true);
-  }, []);
-  const atlas = atlasForRoute(pathname);
-  const sheet = currentSheet(pathname);
-  const nextTheme: Theme = theme === "night" ? "day" : "night";
-
+    if (!menu) return;
+    const off = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", off);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      document.removeEventListener("keydown", off);
+    };
+  }, [menu]);
+  const item = (href: string, icon: IconName, text: string) => (
+    <Link href={href} className="flex min-h-[38px] items-center gap-2.5 rounded px-3 text-sm text-ink-2 hover:bg-hover hover:text-ink">
+      <Icon name={icon} size={16} />
+      {text}
+    </Link>
+  );
   return (
-    <header className="sticky top-0 z-20 grid h-[var(--bar-h)] grid-cols-[1fr_auto] items-center gap-3 border-b border-hair bg-field/90 px-4 backdrop-blur md:grid-cols-[minmax(0,1fr)_minmax(200px,380px)_auto] md:px-6">
-      <div className="min-w-0">
-        <span className="eyebrow">
-          {atlas?.code ?? "SHEET"}
-          {sheet ? ` · ${String(sheet.order).padStart(2, "0")}` : ""}
-        </span>
-        <div className="truncate text-sm font-semibold leading-tight">
-          {sheet ? (locale === "ar" ? sheet.nameAr : sheet.nameEn) : "TradingWorld"}
-        </div>
+    <header className="sticky top-0 z-20 flex h-[var(--bar-h)] items-center gap-3 border-b border-hair bg-sheet/95 px-3 backdrop-blur md:px-5">
+      <Link href="/" className="md:hidden" aria-label="TraderWorld">
+        <BrandMark size={38} />
+      </Link>
+      <div className="min-w-0 flex-1 truncate text-[15px] font-semibold lg:flex-none lg:basis-56">
+        {m ? (ar ? m.nameAr : m.nameEn) : "TraderWorld"}
       </div>
-      <button onClick={onSearch} className="input hidden items-center justify-between py-1.5 text-ink-3 md:flex">
+      <button onClick={onSearch} className="input hidden max-w-md flex-1 items-center justify-between text-ink-3 lg:flex">
         <span className="flex items-center gap-2">
-          <Icon name="search" size={15} />
-          {t(locale, "shell", "search")}
-        </span>
-        <span className="kbd">⌘K</span>
-      </button>
-      <div className="flex items-center gap-1.5">
-        {clock && (
-          <div className="hidden items-center gap-2 lg:flex" title={`${t(locale, "shell", "session")}`}>
-            <span className="mono text-sm">
-              {clock.utc}
-              <span className="text-ink-3"> UTC</span>
-            </span>
-            <span className={`chip ${clock.sessions[0] !== "OFF" ? "text-up-ink" : ""}`}>
-              {clock.overlap ? "LDN/NY" : sessionLabel(clock.sessions[0])}
-            </span>
-            {clock.next && (
-              <span className="mono text-2xs text-ink-3">
-                {sessionLabel(clock.next.name)} {fmtMinutes(clock.next.minutes)}
-              </span>
-            )}
-          </div>
-        )}
-        <button className="btn-ghost px-2 md:hidden" onClick={onSearch} aria-label="search">
           <Icon name="search" size={16} />
+          {L("ابحث في المنصة…", "Search the platform…")}
+        </span>
+        <span className="kbd">Ctrl K</span>
+      </button>
+      <div className="ms-auto flex items-center gap-1.5">
+        {s && now && (
+          <Link href="/tools/sessions" className="hidden items-center gap-2 rounded px-2 py-1 text-xs hover:bg-hover xl:flex">
+            <span className="num text-sm font-semibold">{d.time(now)}</span>
+            <span className={`badge ${s.market.open ? "" : "text-ink-3"}`} data-tone={s.open.length ? "up" : undefined}>
+              {s.open.length
+                ? s.open.map((o) => T(o.name)).join(" + ")
+                : s.market.open
+                  ? L("بين الجلسات", "Between sessions")
+                  : L("السوق مغلق", "Market closed")}
+            </span>
+          </Link>
+        )}
+        <button className="btn-icon lg:hidden" onClick={onSearch} aria-label={L("بحث", "Search")}>
+          <Icon name="search" size={17} />
         </button>
         <button
-          className="btn-ghost px-2"
-          onClick={() => setTheme(nextTheme)}
-          title={t(locale, "shell", nextTheme === "day" ? "day" : "night")}
-          aria-label="theme"
+          className="btn-icon hidden sm:grid"
+          onClick={() => setTheme(mounted && theme === "day" ? "night" : "day")}
+          aria-label={L("تبديل المظهر الليلي والنهاري", "Switch between dark and light")}
         >
-          <Icon name={mounted && theme === "day" ? "moon" : "sun"} size={16} />
+          <Icon name={mounted && theme === "day" ? "moon" : "sun"} size={17} />
         </button>
-        <button className="btn-ghost px-2 text-xs" onClick={() => setLocale(locale === "ar" ? "en" : "ar")}>
-          {locale === "ar" ? "EN" : "ع"}
+        <button
+          className="btn-icon text-xs font-semibold"
+          onClick={() => setLocale(ar ? "en" : "ar")}
+          aria-label={ar ? "Switch to English" : "التبديل إلى العربية"}
+        >
+          {ar ? "EN" : "ع"}
         </button>
         {mounted && user ? (
           <>
             <Link
               href="/alerts#inbox"
               id="bar-bell"
-              className="btn-ghost relative px-2"
-              aria-label={`${locale === "ar" ? "الإشعارات" : "Notifications"}${unread ? ` (${unread})` : ""}`}
-              title={locale === "ar" ? "الإشعارات" : "Notifications"}
+              className="btn-icon relative"
+              aria-label={`${L("الإشعارات", "Notifications")}${unread ? ` (${unread})` : ""}`}
             >
-              <Icon name="bell" size={16} />
+              <Icon name="bell" size={17} />
               {unread > 0 && (
-                <span className="mono absolute -end-0.5 -top-0.5 min-w-[16px] rounded-sm bg-accent px-0.5 text-center text-[10px] font-semibold leading-[14px] text-on-accent">
+                <span className="num absolute -end-1 -top-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-[18px] text-on-accent">
                   {unread > 99 ? "99+" : unread}
                 </span>
               )}
             </Link>
-            <Link href="/profile" className="btn-ghost hidden px-2 sm:inline-flex" title={t(locale, "shell", "profile")}>
-              <Icon name="user" size={16} />
-              <span className="max-w-[9rem] truncate text-xs">{user.displayName}</span>
-            </Link>
-            <button
-              className="btn-ghost px-2"
-              onClick={() => {
-                setAuth(undefined, undefined);
-                // the sign-in screen greets a sign-out with the globe gliding back in
-                try {
-                  sessionStorage.setItem("tw-auth-flash", "signed-out");
-                } catch {
-                  /* storage blocked: no greeting */
-                }
-                router.push("/login");
-              }}
-              title={t(locale, "shell", "signout")}
-              aria-label="sign out"
-            >
-              <Icon name="logout" size={16} />
-            </button>
+            <div className="relative" ref={box}>
+              <button
+                className="flex items-center rounded-full outline-offset-2"
+                onClick={() => setMenu((o) => !o)}
+                aria-expanded={menu}
+                aria-label={L("قائمة الحساب", "Account menu")}
+              >
+                <Avatar name={user.displayName} own size={36} />
+              </button>
+              {menu && (
+                <div className="card page-in absolute end-0 top-12 w-60 p-2">
+                  <div className="mb-1 border-b border-hair px-3 pb-2 pt-1">
+                    <p className="truncate font-semibold">{user.displayName}</p>
+                    <p className="truncate text-xs text-ink-3">{T(ROLE_LABELS[user.role as Role])}</p>
+                  </div>
+                  {item("/profile", "user", L("الملف الشخصي", "Profile"))}
+                  {item("/settings", "settings", L("الإعدادات", "Settings"))}
+                  {item("/plans", "card", L("الباقة", "Plan"))}
+                  <button
+                    onClick={() => void signOut(router)}
+                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded px-3 text-sm text-down-ink hover:bg-hover"
+                  >
+                    <Icon name="logout" size={16} />
+                    {L("تسجيل الخروج", "Sign out")}
+                  </button>
+                </div>
+              )}
+            </div>
           </>
         ) : (
-          <Link href="/login" className="btn py-1 text-xs">
-            {t(locale, "shell", "signin")}
-          </Link>
+          mounted && (
+            <Link href="/login" className="btn min-h-[36px] px-3 text-xs">
+              {L("تسجيل الدخول", "Sign in")}
+            </Link>
+          )
         )}
       </div>
     </header>

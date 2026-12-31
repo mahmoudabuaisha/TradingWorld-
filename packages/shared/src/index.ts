@@ -15,6 +15,7 @@ export * from "./performance.js";
 export * from "./demo.js";
 export * from "./zones.js";
 export * from "./plans.js";
+export * from "./limits.js";
 export * from "./strategy.js";
 export * from "./workspace.js";
 export * from "./community.js";

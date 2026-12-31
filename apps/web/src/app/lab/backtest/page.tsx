@@ -1,4 +1,10 @@
-import { BacktestLab } from "@/components/lab/BacktestLab";
+import { Suspense } from "react";
+import { BacktestView } from "@/components/lab/BacktestView";
+
 export default function Page() {
-  return <BacktestLab />;
+  return (
+    <Suspense>
+      <BacktestView />
+    </Suspense>
+  );
 }

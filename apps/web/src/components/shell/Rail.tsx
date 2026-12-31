@@ -1,146 +1,100 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { ATLASES, atlasForRoute, modulesOfAtlas, type AtlasId, type ModuleStatus } from "@tradingworld/shared";
+import { usePathname } from "next/navigation";
+import { ATLASES, atlasForRoute, isStaff, moduleForRoute, type AtlasId } from "@tradingworld/shared";
 import { useApp } from "@/store/useApp";
-import { t } from "@/i18n/dictionary";
+import { useMounted } from "@/hooks/useApi";
 import { Icon, type IconName } from "../Icon";
-import { BrandMark } from "../auth/BrandMark";
+import { GlobeMark } from "../ui/GlobeMark";
+import { useL } from "../ui/kit";
+import { AREA_ICONS, visibleModules } from "./nav";
 
-const ICONS: Record<AtlasId, IconName> = {
-  home: "home",
-  analysis: "analysis",
-  markets: "markets",
-  tools: "tools",
-  lab: "lab",
-  journal: "journal",
-  learn: "learn",
-  community: "community",
-};
-
-export const STATUS_LABEL: Record<ModuleStatus, { ar: string; en: string }> = {
-  planned: { ar: "مخطط", en: "Planned" },
-  scaffold: { ar: "هيكل", en: "Scaffold" },
-  in_progress: { ar: "قيد العمل", en: "In progress" },
-  done: { ar: "منجز", en: "Done" },
-  approved: { ar: "معتمد", en: "Approved" },
-};
-
-/** The rail: eight atlases, each opening an index of its sheets. Active atlas is printed in ink. */
+/** The side menu: the platform's areas, the open one showing its sections. Narrow, it keeps the icons only. */
 export function Rail() {
-  const { locale, user } = useApp();
+  const { ar, L } = useL();
+  const { user, rail, setPrefs } = useApp();
   const pathname = usePathname();
-  const router = useRouter();
-  const [open, setOpen] = useState<AtlasId | null>(null);
-  const [mounted, setMounted] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const active =
-    atlasForRoute(pathname)?.id ??
-    (pathname.startsWith("/admin") || pathname.startsWith("/settings") || pathname.startsWith("/profile") ? null : "home");
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  useEffect(() => {
-    setOpen(null);
-  }, [pathname]);
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-    };
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-
-  const openAtlas = open ? ATLASES.find((a) => a.id === open) : undefined;
-
+  const mounted = useMounted();
+  const mini = mounted && rail === "mini";
+  const active = pathname.startsWith("/settings") ? undefined : atlasForRoute(pathname)?.id;
+  const current = moduleForRoute(pathname)?.id;
+  const [open, setOpen] = useState<AtlasId | undefined>(active);
+  useEffect(() => setOpen(active), [active]);
+  const role = mounted ? user?.role : undefined;
+  const areas = ATLASES.filter((a) => a.id !== "admin" || isStaff(role));
+  const row = "flex min-h-[42px] w-full items-center gap-3 rounded px-3 text-sm transition";
   return (
-    <div ref={ref} className="relative hidden md:block">
-      <aside className="sticky top-0 flex h-screen w-[var(--rail-w)] flex-col border-e border-hair bg-sheet">
-        <Link href="/" className="grid h-[var(--bar-h)] place-items-center border-b border-hair" title="TradingWorld">
-          <BrandMark size={34} />
-        </Link>
-        <nav className="flex flex-1 flex-col gap-0.5 p-1.5">
-          {ATLASES.map((a) => {
-            const isActive = active === a.id;
-            return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => (a.id === "home" ? router.push("/") : setOpen((o) => (o === a.id ? null : a.id)))}
-                onDoubleClick={() => router.push(a.route)}
-                className={`flex flex-col items-center gap-1 rounded py-2 text-[10px] leading-none transition ${isActive ? "sel" : open === a.id ? "bg-raised text-ink" : "text-ink-2 hover:bg-raised hover:text-ink"}`}
-                aria-expanded={open === a.id}
-                title={locale === "ar" ? a.nameAr : a.nameEn}
-              >
-                <Icon name={ICONS[a.id]} />
-                <span>{locale === "ar" ? a.nameAr : a.nameEn}</span>
-              </button>
-            );
-          })}
-        </nav>
-        <div className="flex flex-col gap-0.5 border-t border-hair p-1.5">
-          {mounted && user?.role === "admin" && (
-            <Link
-              href="/admin"
-              className={`flex flex-col items-center gap-1 rounded py-2 text-[10px] leading-none ${pathname.startsWith("/admin") ? "sel" : "text-ink-2 hover:bg-raised hover:text-ink"}`}
-              title={t(locale, "shell", "admin")}
-            >
-              <Icon name="admin" />
-              <span>{t(locale, "shell", "admin")}</span>
-            </Link>
-          )}
-          <Link
-            href="/settings"
-            className={`flex flex-col items-center gap-1 rounded py-2 text-[10px] leading-none ${pathname.startsWith("/settings") ? "sel" : "text-ink-2 hover:bg-raised hover:text-ink"}`}
-            title={t(locale, "nav", "settings")}
-          >
-            <Icon name="settings" />
-            <span>{t(locale, "nav", "settings")}</span>
-          </Link>
-        </div>
-      </aside>
-
-      {openAtlas && (
-        <div className="absolute inset-y-0 start-full z-30 w-80 border-e border-hair bg-sheet shadow-sheet">
-          <div className="flex items-start justify-between border-b border-hair px-4 py-3">
-            <div>
-              <span className="eyebrow">{openAtlas.code}</span>
-              <div className="text-base font-semibold">{locale === "ar" ? openAtlas.nameAr : openAtlas.nameEn}</div>
-            </div>
-            <button className="btn-ghost px-2" onClick={() => setOpen(null)} aria-label="close">
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-          <ul className="max-h-[calc(100vh-8rem)] overflow-y-auto p-2">
-            {modulesOfAtlas(openAtlas.id).map((m) => (
-              <li key={m.id}>
+    <aside className="sticky top-0 z-30 hidden h-screen w-[var(--rail-w)] flex-none flex-col border-e border-hair bg-sheet transition-[width] duration-200 md:flex">
+      <Link href="/" className="flex flex-none flex-col items-center gap-1 border-b border-hair px-2 pb-3 pt-4" title="TraderWorld">
+        <GlobeMark size={mini ? 40 : 76} />
+        {!mini && <span className="mt-1 text-[13px] font-semibold tracking-[0.22em] text-accent-ink">TRADERWORLD</span>}
+      </Link>
+      <nav className="min-h-0 flex-1 overflow-y-auto p-2" aria-label={L("القائمة الرئيسية", "Main menu")}>
+        {areas.map((a) => {
+          const list = visibleModules(a.id, role);
+          const on = active === a.id;
+          return (
+            <div key={a.id} className="mb-0.5">
+              <div className={`flex items-center rounded ${on ? "sel" : "text-ink-2 hover:bg-hover hover:text-ink"}`}>
                 <Link
-                  href={m.route}
-                  className="grid grid-cols-[32px_1fr_auto] items-center gap-2 rounded px-2 py-2 text-sm hover:bg-raised"
+                  href={a.route}
+                  className={`${row} ${mini ? "justify-center px-0" : ""} ${on ? "font-semibold" : ""}`}
+                  title={ar ? a.nameAr : a.nameEn}
+                  aria-current={on && list[0]?.id === current ? "page" : undefined}
                 >
-                  <span className="mono text-xs text-ink-3">{String(m.order).padStart(2, "0")}</span>
-                  <span className="truncate">{locale === "ar" ? m.nameAr : m.nameEn}</span>
-                  <span className={`chip ${m.status === "planned" ? "opacity-60" : ""}`}>
-                    {m.status === "planned" ? m.phase : STATUS_LABEL[m.status][locale]}
-                  </span>
+                  <Icon name={AREA_ICONS[a.id]} size={20} />
+                  <span className={mini ? "sr-only" : "truncate"}>{ar ? a.nameAr : a.nameEn}</span>
                 </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="border-t border-hair px-4 py-2 text-[11px] text-ink-3">
-            {t(locale, "shell", "sheets")} · {modulesOfAtlas(openAtlas.id).length}
-          </div>
-        </div>
-      )}
-    </div>
+                {!mini && list.length > 1 && (
+                  <button
+                    type="button"
+                    className="grid h-[42px] w-9 flex-none place-items-center"
+                    onClick={() => setOpen((o) => (o === a.id ? undefined : a.id))}
+                    aria-expanded={open === a.id}
+                    aria-label={`${L("أقسام", "Sections of")} ${ar ? a.nameAr : a.nameEn}`}
+                  >
+                    <Icon name="down" size={14} className={`transition-transform ${open === a.id ? "rotate-180" : ""}`} />
+                  </button>
+                )}
+              </div>
+              {!mini && open === a.id && list.length > 1 && (
+                <ul className="page-in my-1 ms-5 border-s border-hair ps-2">
+                  {list.map((m) => (
+                    <li key={m.id}>
+                      <Link
+                        href={m.route}
+                        aria-current={current === m.id ? "page" : undefined}
+                        className={`flex min-h-[34px] items-center gap-2 rounded px-2 text-[13px] transition ${current === m.id ? "font-semibold text-accent-ink" : "text-ink-2 hover:bg-hover hover:text-ink"}`}
+                      >
+                        <Icon name={m.icon as IconName} size={15} />
+                        <span className="truncate">{ar ? m.nameAr : m.nameEn}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+        <Link
+          href="/settings"
+          className={`${row} ${mini ? "justify-center px-0" : ""} ${pathname.startsWith("/settings") ? "sel font-semibold" : "text-ink-2 hover:bg-hover hover:text-ink"}`}
+          title={L("الإعدادات", "Settings")}
+        >
+          <Icon name="settings" size={20} />
+          <span className={mini ? "sr-only" : ""}>{L("الإعدادات", "Settings")}</span>
+        </Link>
+      </nav>
+      <button
+        type="button"
+        onClick={() => setPrefs({ rail: mini ? "full" : "mini" })}
+        className="flex min-h-[42px] flex-none items-center justify-center gap-2 border-t border-hair text-xs text-ink-3 transition hover:text-ink"
+        aria-label={mini ? L("توسيع القائمة", "Expand the menu") : L("تصغير القائمة", "Collapse the menu")}
+      >
+        <Icon name="chevron" size={15} className={mini ? "" : "rotate-180"} />
+        {!mini && L("تصغير القائمة", "Collapse")}
+      </button>
+    </aside>
   );
 }
