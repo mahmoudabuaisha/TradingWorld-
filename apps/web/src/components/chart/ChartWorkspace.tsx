@@ -177,11 +177,12 @@ export function ChartWorkspace() {
   }, [symbol, frameId, engine, at, showLowQuality, showInvalidated, pinned]);
   const read = mode === "ai" ? analysis : undefined;
 
+  // 24 hours in 15 minute bars, as the market table and the map measure it
   const day = useApi<{ candles: { close: number }[] }>(
-    `/candles?symbol=${symbol}&timeframe=1d&limit=10${pinned ? `&source=${pinned}` : ""}`,
+    `/candles?symbol=${symbol}&timeframe=15m&limit=97${pinned ? `&source=${pinned}` : ""}`,
     300_000,
   );
-  const prev = day.data?.candles.at(-2)?.close;
+  const prev = day.data?.candles[0]?.close;
   const move = price !== undefined && prev ? price - prev : undefined;
 
   // ── open trades on this instrument
@@ -309,7 +310,7 @@ export function ChartWorkspace() {
         <span className="flex items-baseline gap-2">
           <span className="num text-xl font-semibold">{price?.toFixed(p) ?? "—"}</span>
           {move !== undefined && (
-            <span className={`num text-sm ${signClass(move)}`}>
+            <span className={`num text-sm ${signClass(move)}`} title={L("التغير خلال 24 ساعة", "Change over 24 hours")}>
               {signed(move, p)} ({signed((move / prev!) * 100, 2)}%)
             </span>
           )}
