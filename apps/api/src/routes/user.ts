@@ -25,6 +25,7 @@ const filterSchema = z.object({
   strategy: z.string().max(120).optional(),
   session: z.string().max(20).optional(),
   timeframe: z.string().max(5).optional(),
+  status: z.enum(["open", "closed"]).optional(),
 });
 
 export default async function userRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -91,7 +92,9 @@ export default async function userRoutes(app: FastifyInstance, ctx: AppContext) 
     const q = filterSchema.safeParse(all ? { ...(req.query as object), mode: undefined } : req.query);
     if (!q.success) return reply.code(400).send({ error: "VALIDATION" });
     const list = await journal.list(req.user.id);
-    const trades = all ? list : filterTrades(list, q.data);
+    const trades = (all ? list : filterTrades(list, q.data)).filter(
+      (t) => !q.data.status || (t.status === "closed") === (q.data.status === "closed"),
+    );
     // statistics are always of one kind of trade; "all" is a list, not a sum
     const p = performanceOf(all ? list.filter((t) => t.mode === "real") : trades);
     return {

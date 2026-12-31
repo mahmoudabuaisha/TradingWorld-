@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TIMEFRAME_SECONDS, type ProviderId, type SourceRow, type SourcesResponse, type Timeframe } from "@tradingworld/shared";
 import { api } from "@/lib/api";
+import { feedText } from "../markets/MarketsView";
 
 const signed = (n: number, precision: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(precision)}`;
 const pct = (n: number) => (n < 0.001 ? "<0.001%" : `${n.toFixed(3)}%`);
@@ -67,7 +68,7 @@ export function SourceBar({
       className="flex items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-hair px-4 py-1.5 md:px-6"
       data-testid="source-bar"
     >
-      <span className="eyebrow shrink-0">{L("مصدر السعر", "PRICE SOURCE")}</span>
+      <span className="shrink-0 text-xs text-ink-3">{L("مصدر السعر", "Price source")}</span>
       <div className="flex gap-1" role="group" aria-label={L("مصدر السعر", "Price source")}>
         {data.sources.map((s) => {
           const active = s.id === data.reference;
@@ -81,7 +82,7 @@ export function SourceBar({
               >
                 {s.name}
                 <span className="text-2xs" style={{ direction: locale === "ar" ? "rtl" : "ltr" }}>
-                  {s.id === "fxcm" ? L("لاحقاً", "LATER") : L("غير مفعّل", "OFF")}
+                  {s.id === "fxcm" ? L("لاحقًا", "Later") : L("غير مفعّل", "Off")}
                 </span>
               </span>
             );
@@ -101,7 +102,7 @@ export function SourceBar({
               <span className="font-semibold">{s.name}</span>
               {active ? (
                 <span>
-                  {s.id === "demo" ? L("تجريبي", "SYNTHETIC") : (s.feed?.state ?? "")}
+                  {s.id === "demo" ? L("تجريبي", "Demo") : feedText(s.feed?.state, locale === "ar")}
                   {s.feed?.state === "DELAYED" && s.feed.delaySeconds ? ` ${s.feed.delaySeconds}s` : ""}
                 </span>
               ) : s.error ? (
@@ -119,15 +120,15 @@ export function SourceBar({
       <span className="mono shrink-0 text-2xs text-ink-3">
         {worst && reference ? (
           <>
-            {L("متوسط الفارق عن", "MEAN GAP TO")} {reference.name}: <bdi className="text-ink-2">{pct(worst.diff!.meanAbsPct)}</bdi> ·{" "}
-            {L("أقصاه", "MAX")} <bdi className="text-ink-2">{worst.diff!.maxAbs.toFixed(precision)}</bdi> · {worst.diff!.bars}{" "}
-            {L("شمعة", "BARS")} {compareTf}
+            {L("متوسط الفارق عن", "Mean gap to")} {reference.name}: <bdi className="text-ink-2">{pct(worst.diff!.meanAbsPct)}</bdi> ·{" "}
+            {L("أقصاه", "Largest")} <bdi className="text-ink-2">{worst.diff!.maxAbs.toFixed(precision)}</bdi> · {worst.diff!.bars}{" "}
+            {L("شمعة", "bars of")} {compareTf}
             {reference.price ? ` · ${reference.price.toUpperCase()}` : ""}
           </>
         ) : brokers === 0 ? (
-          L("بيانات تجريبية: لم يُفعَّل أي وسيط على الخادم بعد", "DEMO DATA: NO BROKER IS SET UP ON THE SERVER YET")
+          L("بيانات تجريبية: لم يُفعَّل أي مصدر على الخادم بعد", "Demo data: no source is set up on the server yet")
         ) : reference?.price ? (
-          `${L("شموع", "CANDLES")} ${reference.price.toUpperCase()}`
+          `${L("شموع", "Candles")} ${reference.price.toUpperCase()}`
         ) : null}
       </span>
     </div>

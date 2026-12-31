@@ -256,7 +256,7 @@ function Analyses() {
               <button
                 className="btn-ghost"
                 onClick={() =>
-                  void run(() => api.candles(cur.data.symbol, cur.data.timeframe, 2)).then(
+                  void run(() => api.candles(cur.data.symbol, "1m", 2)).then(
                     (b) => b?.candles.at(-1) && setNow({ id: cur.id, price: b.candles.at(-1)!.close }),
                   )
                 }

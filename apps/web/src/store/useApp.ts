@@ -58,7 +58,23 @@ interface AppState {
   setTheme: (t: Theme) => void;
   setPalette: (p: Palette) => void;
   /** look and preferences that need no logic of their own */
-  setPrefs: (p: Partial<Pick<AppState, "rail" | "fontScale" | "reduceMotion" | "tz" | "clock24" | "favoriteTimeframes" | "customTimeframes" | "panes" | "paneSync" | "layers">>) => void;
+  setPrefs: (
+    p: Partial<
+      Pick<
+        AppState,
+        | "rail"
+        | "fontScale"
+        | "reduceMotion"
+        | "tz"
+        | "clock24"
+        | "favoriteTimeframes"
+        | "customTimeframes"
+        | "panes"
+        | "paneSync"
+        | "layers"
+      >
+    >,
+  ) => void;
   /** Signs in (or out, with no arguments). `remember: false` keeps the session out of localStorage. */
   setAuth: (token?: string, user?: User, remember?: boolean) => void;
   setSymbol: (s: string) => void;

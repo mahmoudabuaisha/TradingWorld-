@@ -1,12 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { IChartApi, ISeriesApi, UTCTimestamp, IPriceLine, LineStyle, Logical } from "lightweight-charts";
-import type { AnalysisResult, Candle, Zone } from "@tradingworld/analysis-engine";
+import type { AnalysisResult, Candle, DrawStep, ReviewNote, Zone } from "@tradingworld/analysis-engine";
 import {
   DRAWING_POINTS,
   fibLevels,
   hitTest,
   logicalToTime,
+  measure,
+  rayEnd,
   timeToLogical,
   type Drawing,
   type DrawingKind,
@@ -15,6 +17,13 @@ import {
 } from "@tradingworld/shared";
 import { useTokens, type Tokens } from "@/hooks/useTokens";
 import type { Tool } from "./DrawingToolbar";
+import type { ChartLink } from "./link";
+
+export interface ChartHandle {
+  /** the chart as it is on screen, drawings and layers included */
+  capture: () => Promise<Blob | undefined>;
+}
+export type SavedShape = Pick<Drawing, "kind" | "points" | "text">;
 
 export interface ChartTrade {
   id: string;
@@ -47,6 +56,18 @@ interface Props {
   onUpdateDrawing?: (id: string, points: DrawingPoint[]) => void;
   /** a drawing was completed: the workspace returns to the select tool */
   onToolDone?: () => void;
+  showZones?: boolean;
+  /** the assistant's own layer: its steps so far, the one being explained, and its marks beside the user's drawings */
+  steps?: DrawStep[];
+  activeStep?: string;
+  notes?: ReviewNote[];
+  /** a saved analysis laid over the chart, never mixed with the user's current drawings */
+  saved?: SavedShape[];
+  /** s: centre the view on this moment, with a line through it */
+  at?: number;
+  link?: ChartLink;
+  locale?: "ar" | "en";
+  handle?: Ref<ChartHandle>;
 }
 
 interface Pending {
@@ -64,7 +85,51 @@ interface Drag {
   moved: boolean;
 }
 
-const MONO = "IBM Plex Mono, ui-monospace, monospace";
+const MONO = '"Space Grotesk", "IBM Plex Sans Arabic", ui-sans-serif, sans-serif';
+const WORDS = {
+  ar: {
+    bullish: "طلب",
+    bearish: "عرض",
+    tested: "اختُبرت",
+    dead: "أُلغيت",
+    entry: "دخول",
+    long: "شراء",
+    short: "بيع",
+    stop: "وقف",
+    target: "هدف",
+    bars: "شمعة",
+    status: {
+      DETECTED: "مكتشفة",
+      CONFIRMED: "مؤكدة",
+      ACTIVE: "نشطة",
+      TESTED: "مختبرة",
+      REACTED: "تفاعلت",
+      WEAKENED: "ضعفت",
+      INVALIDATED: "ملغاة",
+    },
+  },
+  en: {
+    bullish: "Demand",
+    bearish: "Supply",
+    tested: "tested",
+    dead: "Invalidated",
+    entry: "Entry",
+    long: "Buy",
+    short: "Sell",
+    stop: "Stop",
+    target: "Target",
+    bars: "bars",
+    status: {
+      DETECTED: "detected",
+      CONFIRMED: "confirmed",
+      ACTIVE: "active",
+      TESTED: "tested",
+      REACTED: "reacted",
+      WEAKENED: "weakened",
+      INVALIDATED: "invalidated",
+    },
+  },
+} as const;
 
 /**
  * lightweight-charts (Apache-2.0) + the Kharita survey overlay:
@@ -91,6 +156,15 @@ export function TradingChart({
   onCreateDrawing,
   onUpdateDrawing,
   onToolDone,
+  showZones = true,
+  steps,
+  activeStep,
+  notes,
+  saved,
+  at,
+  link,
+  locale = "en",
+  handle,
 }: Props) {
   const tokens = useTokens();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -115,6 +189,12 @@ export function TradingChart({
   const pendingRef = useRef<Pending | undefined>(undefined);
   const dragRef = useRef<Drag | undefined>(undefined);
   const suppressClickUntil = useRef(0);
+  const extra = useRef({ steps, activeStep, notes, saved, at, locale });
+  extra.current = { steps, activeStep, notes, saved, at, locale };
+  /** set while this chart follows another one, so it does not answer back */
+  const following = useRef(false);
+  const linkRef = useRef(link);
+  linkRef.current = link;
   const cbRef = useRef({ onSelectDrawing, onCreateDrawing, onUpdateDrawing, onToolDone });
   drawingsRef.current = drawings;
   toolRef.current = tool;
@@ -159,7 +239,7 @@ export function TradingChart({
       });
       const series = chart.addCandlestickSeries({
         upColor: tokens.up,
-        downColor: tokens.field,
+        downColor: tokens.down,
         wickUpColor: tokens.up,
         wickDownColor: tokens.down,
         borderUpColor: tokens.up,
@@ -169,7 +249,14 @@ export function TradingChart({
       });
       chartRef.current = chart;
       seriesRef.current = series;
-      chart.timeScale().subscribeVisibleLogicalRangeChange(() => draw());
+      chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+        draw();
+        const v = following.current ? null : chart.timeScale().getVisibleRange();
+        if (v) linkRef.current?.send(chart, { range: { from: v.from as number, to: v.to as number } });
+      });
+      chart.subscribeCrosshairMove((p) => {
+        if (!following.current) linkRef.current?.send(chart, { cross: (p.time as number | undefined) ?? null });
+      });
       chart.subscribeClick((p) => {
         if (performance.now() < suppressClickUntil.current) return; // that click placed or moved a drawing
         if (!p.point || !seriesRef.current) return;
@@ -185,6 +272,50 @@ export function TradingChart({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokens]);
+
+  useEffect(() => {
+    const chart = chartRef.current,
+      s = seriesRef.current;
+    if (!link || !chart || !s) return;
+    return link.join(chart, (m) => {
+      following.current = true;
+      try {
+        if (m.range) chart.timeScale().setVisibleRange({ from: m.range.from as UTCTimestamp, to: m.range.to as UTCTimestamp });
+        if (m.cross === null) chart.clearCrosshairPosition();
+        else if (m.cross !== undefined) {
+          // the bar of this chart that holds the other one's moment
+          const times = timesRef.current;
+          let i = times.length - 1;
+          while (i > 0 && times[i]! > m.cross) i--;
+          if (times[i] !== undefined && lastRef.current) chart.setCrosshairPosition(lastRef.current.price, times[i] as UTCTimestamp, s);
+        }
+      } catch {
+        /* no bars to show there yet */
+      }
+      requestAnimationFrame(() => (following.current = false));
+    });
+  }, [link, ready]);
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      async capture() {
+        const chart = chartRef.current,
+          over = overlayRef.current;
+        if (!chart || !over) return undefined;
+        const base = chart.takeScreenshot();
+        const out = document.createElement("canvas");
+        out.width = base.width;
+        out.height = base.height;
+        const ctx = out.getContext("2d");
+        if (!ctx) return undefined;
+        ctx.drawImage(base, 0, 0);
+        ctx.drawImage(over, 0, 0, out.width, out.height);
+        return new Promise((done) => out.toBlob((b) => done(b ?? undefined), "image/png"));
+      },
+    }),
+    [],
+  );
 
   useEffect(
     () => () => {
@@ -207,7 +338,7 @@ export function TradingChart({
     });
     s.applyOptions({
       upColor: tokens.up,
-      downColor: tokens.field,
+      downColor: tokens.down,
       wickUpColor: tokens.up,
       wickDownColor: tokens.down,
       borderUpColor: tokens.up,
@@ -218,6 +349,7 @@ export function TradingChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokens]);
 
+  const opened = useRef("");
   // time of the newest bar on the series: the library refuses an update older than it
   const newest = useRef(0);
   const applyLive = () => {
@@ -240,6 +372,17 @@ export function TradingChart({
     newest.current = candles[candles.length - 1]?.time ?? 0;
     // a finished bar was corrected under the forming one: the forming bar goes back on top
     applyLive();
+    const first = candles[0]?.time;
+    // a new chart (other symbol, timeframe or moment) opens on its own last bars, or on the asked moment
+    const key = `${first}:${stepSeconds}:${at ?? ""}`;
+    if (candles.length && key !== opened.current) {
+      opened.current = key;
+      const n = candles.length;
+      const mid = at ? timeToLogical(timesRef.current, at, stepSeconds) : undefined;
+      chartRef.current
+        ?.timeScale()
+        .setVisibleLogicalRange(mid === undefined ? { from: n - 130, to: n + 8 } : { from: mid - 70, to: mid + 60 });
+    }
     draw();
   };
   // setData/applyAnalysis/draw read the latest props through closures; each effect re-runs on the inputs that change the picture
@@ -286,13 +429,13 @@ export function TradingChart({
         })),
       );
     } else s.setMarkers([]);
-    zonesRef.current = analysis?.zones ?? [];
+    zonesRef.current = showZones ? (analysis?.zones ?? []) : [];
     draw();
   }
   useEffect(() => {
     applyAnalysis();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [analysis, showLevels, showStructure, ready]);
+  }, [analysis, showLevels, showStructure, showZones, ready]);
   // the price scale stretches to keep the selected zone in view, so the leader line and the distance dimension always land
   useEffect(() => {
     const s = seriesRef.current;
@@ -320,7 +463,7 @@ export function TradingChart({
   useEffect(() => {
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calloutAnchor, trades, drawings, selectedDrawingId, ready]);
+  }, [calloutAnchor, trades, drawings, selectedDrawingId, ready, steps, activeStep, notes, saved, at, locale]);
 
   // a drawing tool takes the pointer: the chart must not pan or zoom under it; switching tools drops a half-placed drawing
   useEffect(() => {
@@ -360,10 +503,11 @@ export function TradingChart({
     if (l === null || price === null || price <= 0) return undefined;
     return { time: logicalToTime(timesRef.current, l, stepRef.current), price: Number(price.toFixed(precision + 2)) };
   }
-  function pixels(kind: DrawingKind, pts: DrawingPoint[]): DrawingPixels | undefined {
+  function pixels(kind: DrawingKind, pts: DrawingPoint[], text?: string): DrawingPixels | undefined {
     const xy = pts.map((p) => ({ x: toX(p.time), y: toY(p.price) }));
     if (xy.some((q) => q.x === null || q.y === null)) return undefined;
     const out: DrawingPixels = { kind, pts: xy as { x: number; y: number }[] };
+    if (kind === "text") out.textWidth = (text?.length ?? 4) * 7;
     if (kind === "fib" && pts.length === 2) out.levels = fibLevels(pts[0]!, pts[1]!).map((l) => ({ y: toY(l.price) ?? -1e6 }));
     return out;
   }
@@ -387,7 +531,7 @@ export function TradingChart({
       const sel = list.findIndex((d) => d.id === selDrawingRef.current);
       if (sel > 0) list.unshift(...list.splice(sel, 1));
       for (const d of list) {
-        const px = pixels(d.kind, d.points);
+        const px = pixels(d.kind, d.points, d.text);
         const hit = px && hitTest(px, x, y, plotRight());
         if (hit) return { d, hit };
       }
@@ -596,9 +740,11 @@ export function TradingChart({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.direction = "ltr";
+    const x0 = extra.current;
+    const words = WORDS[x0.locale];
+    ctx.direction = x0.locale === "ar" ? "rtl" : "ltr";
     const right = w - chart.priceScale("right").width();
-    ctx.font = `10.5px ${MONO}`;
+    ctx.font = `11px ${MONO}`;
     ctx.textAlign = "left";
     let selectedGeom: { x1: number; yTop: number; yBot: number; zone: Zone } | undefined;
 
@@ -638,7 +784,7 @@ export function TradingChart({
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-      const label = `${z.score} · ${dir === "up" ? "DEMAND" : "SUPPLY"} · ${z.status}${z.tests ? ` · TESTED x${z.tests}` : ""}`;
+      const label = `${words[z.direction]} ${z.score} · ${words.status[z.status]}${z.tests ? ` · ${words.tested} ${z.tests}×` : ""}`;
       const tw = ctx.measureText(label).width;
       const tall = yBot - yTop >= 18;
       const lx = x1 + 6 + tw + 6 > right ? Math.max(6, right - tw - 6) : x1 + 6;
@@ -653,7 +799,7 @@ export function TradingChart({
       if (dead) {
         const bw = right - x1,
           bh = yBot - yTop;
-        const text = "INVALIDATED";
+        const text = words.dead;
         ctx.save();
         ctx.font = `600 10px ${MONO}`;
         const sw = ctx.measureText(text).width + 16;
@@ -672,7 +818,7 @@ export function TradingChart({
         ctx.textAlign = "center";
         ctx.fillText(text, 0, 4);
         ctx.restore();
-        ctx.font = `10.5px ${MONO}`;
+        ctx.font = `11px ${MONO}`;
         ctx.textAlign = "left";
       }
     }
@@ -695,9 +841,9 @@ export function TradingChart({
         ctx.restore();
         labelBox(ctx, text, 8, y - 4, color);
       };
-      line(yE, tk.ink, [], `ENTRY ${tr.entry.toFixed(precision)} · ${tr.direction.toUpperCase()}`);
-      line(yS, tk.downInk, [5, 4], `SL ${tr.stopLoss.toFixed(precision)}`);
-      if (yT !== null && tr.takeProfit !== undefined) line(yT, tk.upInk, [5, 4], `TP ${tr.takeProfit.toFixed(precision)}`);
+      line(yE, tk.ink, [], `${words[tr.direction]} · ${words.entry} ${tr.entry.toFixed(precision)}`);
+      line(yS, tk.downInk, [5, 4], `${words.stop} ${tr.stopLoss.toFixed(precision)}`);
+      if (yT !== null && tr.takeProfit !== undefined) line(yT, tk.upInk, [5, 4], `${words.target} ${tr.takeProfit.toFixed(precision)}`);
       const risk = Math.abs(tr.entry - tr.stopLoss) || 1;
       const dx = 150;
       ctx.strokeStyle = tk.ink;
@@ -758,6 +904,54 @@ export function TradingChart({
         ctx.fill();
       }
     }
+    // ── the assistant's layer, in gold: each step as it is explained
+    for (const st of x0.steps ?? []) {
+      const on = st.id === x0.activeStep;
+      ctx.save();
+      ctx.strokeStyle = tk.accent;
+      ctx.fillStyle = tk.accent;
+      ctx.lineWidth = on ? 2.2 : 1.3;
+      ctx.setLineDash(on ? [] : [6, 4]);
+      if (st.shape.type === "box") {
+        const x = Math.max(0, toX(st.shape.time) ?? 0),
+          y1 = toY(st.shape.top),
+          y2 = toY(st.shape.bottom);
+        if (y1 !== null && y2 !== null) {
+          ctx.globalAlpha = on ? 0.22 : 0.1;
+          ctx.fillRect(x, y1, right - x, y2 - y1);
+          ctx.globalAlpha = 1;
+          ctx.strokeRect(x + 0.5, y1, right - x - 1, y2 - y1);
+          labelBox(ctx, st.title[x0.locale], right - 6, y1 - 5, tk.accent, "right");
+        }
+      } else {
+        const a = { x: toX(st.shape.from.time), y: toY(st.shape.from.price) };
+        const to = st.shape.to;
+        const b = to ? { x: toX(to.time), y: toY(to.price) } : { x: right, y: a.y };
+        if (a.x !== null && a.y !== null && b.x !== null && b.y !== null) {
+          ctx.beginPath();
+          ctx.moveTo(Math.max(0, a.x), a.y);
+          ctx.lineTo(Math.min(right, b.x), b.y);
+          ctx.stroke();
+          labelBox(ctx, st.title[x0.locale], Math.min(right - 6, Math.max(a.x, b.x)), Math.min(a.y, b.y) - 5, tk.accent, "right");
+        }
+      }
+      ctx.restore();
+    }
+    // ── a saved analysis, dotted, as it was that day
+    for (const d of x0.saved ?? []) renderDrawing(ctx, d.kind, d.points, right, tk, false, false, d.text, tk.ink3);
+    if (x0.at) {
+      const x = toX(x0.at);
+      if (x !== null) {
+        ctx.save();
+        ctx.strokeStyle = tk.accent;
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     // ── the human's drawings, in chalk, above the engine's marks
     const dg = dragRef.current;
     for (const d of drawingsRef.current)
@@ -769,7 +963,24 @@ export function TradingChart({
         tk,
         d.id === selDrawingRef.current,
         false,
+        d.text,
       );
+    // the assistant's review sits beside the drawing, never on it
+    for (const n of x0.notes ?? []) {
+      const d = drawingsRef.current.find((q) => q.id === n.drawingId);
+      const px = d && pixels(d.kind, d.points, d.text);
+      if (!px?.pts[0]) continue;
+      const x = Math.min(right - 12, Math.max(12, d!.kind === "hline" ? right - 90 : px.pts[0].x)),
+        y = Math.max(12, px.pts[0].y - 14);
+      ctx.fillStyle = n.tone === "ok" ? tk.up : n.tone === "check" ? tk.accent : tk.ink3;
+      ctx.beginPath();
+      ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = tk.field;
+      ctx.textAlign = "center";
+      ctx.fillText(n.tone === "ok" ? "✓" : n.tone === "check" ? "!" : "?", x, y + 4);
+      ctx.textAlign = "left";
+    }
     const pend = pendingRef.current;
     if (pend) {
       const pts = pend.hover ? [...pend.points, pend.hover] : pend.points;
@@ -787,15 +998,17 @@ export function TradingChart({
     tk: Tokens,
     sel: boolean,
     ghost: boolean,
+    text?: string,
+    colour?: string,
   ) {
-    const px = pixels(kind, pts);
+    const px = pixels(kind, pts, text);
     if (!px) return;
-    const chalk = tk.ink;
+    const chalk = colour ?? tk.ink;
     ctx.save();
     ctx.strokeStyle = chalk;
     ctx.fillStyle = chalk;
     ctx.lineWidth = sel ? 2 : 1.5;
-    ctx.setLineDash(ghost ? [5, 4] : []);
+    ctx.setLineDash(ghost ? [5, 4] : colour ? [2, 3] : []);
     const [a, b] = px.pts;
     if (kind === "hline" && a) {
       ctx.beginPath();
@@ -803,11 +1016,48 @@ export function TradingChart({
       ctx.lineTo(right, a.y + 0.5);
       ctx.stroke();
       labelBox(ctx, pts[0]!.price.toFixed(precision), right - 4, a.y - 3, chalk, "right");
-    } else if (kind === "trendline" && a && b) {
+    } else if (kind === "vline" && a) {
+      ctx.beginPath();
+      ctx.moveTo(a.x + 0.5, 0);
+      ctx.lineTo(a.x + 0.5, 10_000);
+      ctx.stroke();
+    } else if (kind === "text" && a) {
+      ctx.font = `600 13px ${MONO}`;
+      px.textWidth = ctx.measureText(text ?? "…").width;
+      labelBox(ctx, text ?? "…", a.x, a.y + 4, chalk);
+      ctx.font = `11px ${MONO}`;
+    } else if ((kind === "trendline" || kind === "ray" || kind === "arrow") && a && b) {
+      const e = kind === "ray" ? rayEnd(a, b, right) : b;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.lineTo(e.x, e.y);
       ctx.stroke();
+      if (kind === "arrow") {
+        const t = Math.atan2(b.y - a.y, b.x - a.x);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - 11 * Math.cos(t - 0.42), b.y - 11 * Math.sin(t - 0.42));
+        ctx.lineTo(b.x - 11 * Math.cos(t + 0.42), b.y - 11 * Math.sin(t + 0.42));
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (kind === "measure" && a && b && pts.length === 2) {
+      const m = measure(pts[0]!, pts[1]!, stepRef.current);
+      const up = m.change >= 0;
+      const x = Math.min(a.x, b.x),
+        y = Math.min(a.y, b.y),
+        mw = Math.abs(b.x - a.x),
+        mh = Math.abs(b.y - a.y);
+      ctx.fillStyle = up ? tk.upWash : tk.downWash;
+      ctx.fillRect(x, y, mw, mh);
+      ctx.strokeStyle = up ? tk.up : tk.down;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, mw, mh);
+      arrowV(ctx, x + mw / 2, a.y, b.y);
+      const sign = up ? "+" : "\u2212";
+      const line = `${sign}${Math.abs(m.change).toFixed(precision)} (${sign}${Math.abs(m.percent).toFixed(2)}%) · ${Math.abs(m.bars)} ${WORDS[extra.current.locale].bars}`;
+      labelBox(ctx, line, x + mw / 2, up ? y - 6 : y + mh + 14, up ? tk.upInk : tk.downInk, "center");
     } else if (kind === "rect" && a && b) {
       const x = Math.min(a.x, b.x),
         y = Math.min(a.y, b.y),

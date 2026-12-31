@@ -18,6 +18,7 @@ import {
   findInstrument,
   marketState,
   planOf,
+  sourceSchema,
   strategyRulesSchema,
   timeframeSchema,
   TIMEFRAME_SECONDS,
@@ -26,6 +27,7 @@ import {
   type Timeframe,
 } from "@tradingworld/shared";
 import type { AppContext } from "../context.js";
+import { SourceUnavailableError } from "../providers/registry.js";
 
 const heavy = { rateLimit: { max: 30, timeWindow: "1 minute" } };
 
@@ -273,10 +275,16 @@ export default async function toolRoutes(app: FastifyInstance, ctx: AppContext) 
 
   /** the assistant's own layer: what it would draw and why, and its notes on the user's drawings. Nothing is saved or changed. */
   app.get("/ai/draw", async (req, reply) => {
-    const q = z.object({ symbol: z.string().max(20), timeframe: timeframeSchema }).safeParse(req.query);
+    const q = z.object({ symbol: z.string().max(20), timeframe: timeframeSchema, source: sourceSchema.optional() }).safeParse(req.query);
     const i = q.success && findInstrument(q.data.symbol);
     if (!q.success || !i) return reply.code(400).send({ error: "VALIDATION" });
-    const r = await ctx.analysis.run(i.symbol, q.data.timeframe);
+    let r;
+    try {
+      r = await ctx.analysis.run(i.symbol, q.data.timeframe, { source: q.data.source });
+    } catch (e) {
+      if (e instanceof SourceUnavailableError) return reply.code(409).send({ error: "SOURCE_UNAVAILABLE", source: e.source });
+      throw e;
+    }
     const me = await app.identify(req);
     const mine = me ? await ctx.repos.drawings.list(me.id, i.symbol) : [];
     const steps = drawingPlan(r, i.pricePrecision);

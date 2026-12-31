@@ -12,7 +12,7 @@ import {
   type FeedStatus,
   type Performance,
 } from "@tradingworld/shared";
-import { api, type OverviewRow } from "@/lib/api";
+import { type api, type OverviewRow } from "@/lib/api";
 import { call } from "@/lib/client";
 import { useApi, useMounted } from "@/hooks/useApi";
 import { blank, useRecords } from "@/hooks/useRecords";

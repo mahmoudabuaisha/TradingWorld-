@@ -1,184 +1,227 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { AnalysisResult, Candle, Zone } from "@tradingworld/analysis-engine";
+import type { AnalysisResult, Zone } from "@tradingworld/analysis-engine";
 import {
+  chartFrame,
   DEFAULT_INSTRUMENTS,
-  TIMEFRAMES,
   findInstrument,
+  isTimeframe,
+  type Drawing,
+  type DrawingKind,
+  type DrawingPoint,
   type Timeframe,
-  type ProviderStatus,
-  type FeedStatus,
-  TIMEFRAME_SECONDS,
 } from "@tradingworld/shared";
-import { api, apiOrigin } from "@/lib/api";
-import { subscribeMarket } from "@/lib/ws";
-import { useApp } from "@/store/useApp";
-import { t } from "@/i18n/dictionary";
-import { TradingChart, type ChartTrade } from "./TradingChart";
-import { SidePanel } from "./SidePanel";
-import { ZoneDetails } from "./ZoneDetails";
-import { AiChat } from "./AiChat";
-import { TitleBlock } from "./TitleBlock";
-import { SourceBar } from "./SourceBar";
-import { DrawingToolbar, type Tool } from "./DrawingToolbar";
+import { api } from "@/lib/api";
+import { errorText } from "@/lib/client";
+import type { ServerMessage } from "@/lib/ws";
+import { useApp, type ChartLayer } from "@/store/useApp";
+import { useApi } from "@/hooks/useApi";
+import { useChartData } from "@/hooks/useChartData";
 import { useDrawings } from "@/hooks/useDrawings";
-import { SessionDial } from "../marks/SessionDial";
+import { useParam } from "@/hooks/useParam";
+import type { Rec } from "@/hooks/useRecords";
 import { INBOX_EVENT } from "../NotificationInbox";
-import { Icon } from "../Icon";
+import { Icon, type IconName } from "../Icon";
+import type { Trade } from "../journal/trades";
+import { SymbolSelect } from "../ui/form";
+import { confirm, Dialog, Field, Note, signClass, signed, Tabs, toast, useDates, useL } from "../ui/kit";
+import { AssistPanel, useAssistant } from "./AssistPanel";
+import { ChartPane } from "./ChartPane";
+import { AlertDialog, DemoDialog, SaveAnalysisDialog, SnapshotDialog, type ChartNow } from "./dialogs";
+import { DrawingToolbar, TOOLS, type Tool } from "./DrawingToolbar";
+import { ChartLink } from "./link";
+import { SavedPanel } from "./SavedPanel";
+import { SidePanel } from "./SidePanel";
+import { SourceBar } from "./SourceBar";
+import { StatusLine } from "./StatusLine";
+import { TimeframeBar } from "./TimeframeBar";
+import { TradingChart, type ChartHandle } from "./TradingChart";
+import { ZoneDetails } from "./ZoneDetails";
 
-function pipPrice(p: number | undefined, precision: number) {
-  if (p === undefined) return null;
-  const s = p.toFixed(precision);
-  if (precision < 2) return <>{Number(s).toLocaleString("en-US")}</>;
-  const [i, f] = s.split(".");
-  return (
-    <>
-      {Number(i).toLocaleString("en-US")}.{f!.slice(0, -2)}
-      <span className="pip">{f!.slice(-2)}</span>
-    </>
-  );
-}
+type Panel = "zones" | "ai" | "saved";
+const LAYERS: [ChartLayer, string, string][] = [
+  ["zones", "المناطق", "Zones"],
+  ["structure", "الهيكل", "Structure"],
+  ["levels", "المستويات", "Levels"],
+  ["drawings", "رسوماتي", "My drawings"],
+  ["trades", "صفقاتي المفتوحة", "My open trades"],
+];
+const HINT: Partial<Record<Tool, [string, string]>> = {
+  hline: ["انقر على السعر", "Click a price"],
+  vline: ["انقر على الوقت", "Click a moment"],
+  text: ["انقر مكان النص", "Click where the text goes"],
+};
 
-/** SHEET 02 — the analysis workspace: ribbon, field, legend, assistant, title block. */
+/** 02 and 04 — the analysis centre: the chart, its drawings and layers, the assistant, charts side by side, saved work. */
 export function ChartWorkspace() {
-  const { locale, symbol, timeframe, setSymbol, setTimeframe, mode, setMode, showLowQuality, showInvalidated, token } = useApp();
+  const { L, ar } = useL();
+  const d = useDates();
+  const app = useApp();
+  const {
+    symbol,
+    timeframe,
+    setSymbol,
+    setTimeframe,
+    mode,
+    setMode,
+    showLowQuality,
+    showInvalidated,
+    token,
+    layers,
+    setPrefs,
+    panes,
+    paneSync,
+  } = app;
   // DATA-03: the price source this symbol's chart is pinned to (none: the platform's default for it)
-  const pinned = useApp((s) => s.sources[symbol]);
-  const setSource = useApp((s) => s.setSource);
-  const [candles, setCandles] = useState<Candle[]>([]);
-  const [live, setLive] = useState<Candle>();
+  const pinned = app.sources[symbol];
+  const { setSource } = app;
+  const [custom, setCustom] = useState<string>();
+  const [at, setAt] = useState<number>();
+  const [panel, setPanel] = useParam("panel");
+  const [savedId, setSavedId] = useParam("analysis");
+  const [side, setSide] = useState(true);
   const [analysis, setAnalysis] = useState<AnalysisResult>();
-  const [provider, setProvider] = useState<ProviderStatus>();
-  const [feed, setFeed] = useState<FeedStatus>();
   const [selected, setSelected] = useState<Zone>();
-  const [trades, setTrades] = useState<ChartTrade[]>([]);
   const [anchor, setAnchor] = useState<{ x: number; y: number }>();
-  const [toast, setToast] = useState<string>();
-  // UI-01: the human's drawings for this symbol (all timeframes), the active tool and the selected drawing
   const [tool, setTool] = useState<Tool>("select");
   const [selDrawing, setSelDrawing] = useState<string>();
-  const sketch = useDrawings(symbol, token ?? undefined);
-  const [error, setError] = useState<string>();
+  const [dialog, setDialog] = useState<"save" | "snapshot" | "alert" | "demo">();
+  const [textFor, setTextFor] = useState<{ place: (t: string) => void; text: string }>();
+  const [menu, setMenu] = useState<"layers" | "layout">();
+  const [full, setFull] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const calloutRef = useRef<HTMLDivElement>(null);
+  const handle = useRef<ChartHandle>(null);
+  const [link] = useState(() => new ChartLink());
+
+  const frameId = custom ?? timeframe;
+  const engine = isTimeframe(frameId);
   const instrument = useMemo(() => findInstrument(symbol) ?? DEFAULT_INSTRUMENTS[0]!, [symbol]);
-  const price = live?.close ?? candles[candles.length - 1]?.close;
+  const p = instrument.pricePrecision;
+  const sketch = useDrawings(symbol, token);
+  const ai = useAssistant(symbol, frameId, app.sources[symbol]);
+  const tab: Panel = panel === "ai" || panel === "saved" ? panel : "zones";
 
-  // only the answer to the latest request is shown: a slow reply for the previous symbol, timeframe or source is dropped
-  const request = useRef(0);
-  const load = useCallback(async () => {
-    const mine = ++request.current;
-    setError(undefined);
-    try {
-      const [c, a] = await Promise.all([
-        api.candles(symbol, timeframe, 600, pinned),
-        api.analysis(symbol, timeframe, showLowQuality, showInvalidated, pinned),
-      ]);
-      if (mine !== request.current) return;
-      setCandles(c.candles);
-      setLive(undefined);
-      setProvider(c.status);
-      setFeed(c.feed);
-      setAnalysis(a);
-      setSelected(undefined);
-    } catch (e) {
-      if (mine !== request.current) return;
-      // the pinned source was switched off on the server: back to the default, and say so
-      if (pinned && (e as Error).message === "SOURCE_UNAVAILABLE") {
-        setSource(symbol, undefined);
-        setToast(
-          locale === "ar"
-            ? "المصدر المختار غير متاح الآن: عُدنا للمصدر الافتراضي"
-            : "That source is not available now: back to the default",
-        );
-        setTimeout(() => setToast(undefined), 8000);
-        return;
-      }
-      setError((e as Error).message);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, timeframe, showLowQuality, showInvalidated, pinned]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const setFrame = useCallback(
+    (id: string) => {
+      if (isTimeframe(id)) {
+        setCustom(undefined);
+        setTimeframe(id);
+      } else if (chartFrame(id)) setCustom(id);
+    },
+    [setTimeframe],
+  );
 
+  // ── what a link asks for: /chart?symbol=XAUUSD&tf=1h&at=1767000000&analysis=<id>&panel=ai
   useEffect(() => {
-    const off = subscribeMarket(
-      symbol,
-      timeframe,
-      (m) => {
-        if (m.type === "candle") {
-          const c = m.update.candle;
-          // a finished bar is appended, or replaces the copy we hold: a broker's final values can arrive after the next bar opened
-          if (m.update.closed)
-            setCandles((prev) => {
-              const last = prev[prev.length - 1];
-              if (!last) return prev;
-              if (last.time < c.time) return [...prev, c];
-              const at = prev.findIndex((x) => x.time === c.time);
-              return at < 0 ? prev : [...prev.slice(0, at), c, ...prev.slice(at + 1)];
-            });
-          // the forming bar never steps back in time
-          setLive((prev) => (!prev || c.time >= prev.time ? c : prev));
-        } else if (m.type === "analysis") {
-          if (mode === "ai") setAnalysis(m.result);
-        } else if (m.type === "status") {
-          setProvider(m.provider);
-          if (m.feed) setFeed(m.feed);
-        } else if (m.type === "alert") {
-          setToast(m.event.message[locale]);
-          setTimeout(() => setToast(undefined), 8000);
-        } else if (m.type === "notification") window.dispatchEvent(new Event(INBOX_EVENT));
-      },
-      { includeLowQuality: showLowQuality, includeInvalidated: showInvalidated, token: token ?? undefined, source: pinned },
-    );
-    return off;
-  }, [symbol, timeframe, mode, locale, showLowQuality, showInvalidated, token, pinned]);
-
-  // deep links from notifications: /chart?symbol=XAUUSD
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("symbol");
-    if (q && findInstrument(q) && q.toUpperCase() !== symbol) setSymbol(q.toUpperCase());
+    const q = new URLSearchParams(window.location.search);
+    const s = findInstrument(q.get("symbol") ?? "")?.symbol;
+    if (s) setSymbol(s);
+    const f = q.get("tf");
+    if (f) setFrame(f);
+    const t = Number(q.get("at"));
+    if (t > 0) setAt(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // open trades on this instrument → dimension lines on the chart
+  // ── a saved analysis restores its instrument and timeframe, and lies over the chart as it was
+  const saved = useApi<{ record: Rec<"analysis"> }>(savedId && token ? `/records/analysis/${encodeURIComponent(savedId)}` : null);
+  const rec = savedId ? saved.data?.record : undefined;
   useEffect(() => {
-    if (!token) {
-      setTrades([]);
-      return;
-    }
-    api
-      .journal(token)
-      .then((j) =>
-        setTrades(
-          j.trades
-            .filter((x) => x.exitPrice === undefined && x.symbol === symbol)
-            .map((x) => ({ id: x.id, entry: x.entry, stopLoss: x.stopLoss, takeProfit: x.takeProfit, direction: x.direction })),
-        ),
-      )
-      .catch(() => setTrades([]));
-  }, [token, symbol]);
+    if (!rec) return;
+    setSymbol(rec.data.symbol);
+    setFrame(rec.data.timeframe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rec?.id]);
+  const overlay = useMemo(
+    () =>
+      rec && rec.data.symbol === symbol ? (rec.data.drawings as { kind: DrawingKind; points: DrawingPoint[]; text?: string }[]) : undefined,
+    [rec, symbol],
+  );
+
+  // ── bars and the engine's reading
+  const onMessage = useCallback(
+    (m: ServerMessage) => {
+      if (m.type === "analysis") setAnalysis(m.result);
+      else if (m.type === "alert") toast(m.event.message[ar ? "ar" : "en"], "gold");
+      else if (m.type === "notification") window.dispatchEvent(new Event(INBOX_EVENT));
+    },
+    [ar],
+  );
+  const flags = useMemo(
+    () => ({ includeLowQuality: showLowQuality, includeInvalidated: showInvalidated }),
+    [showLowQuality, showInvalidated],
+  );
+  const data = useChartData(symbol, frameId, pinned, { at, token, flags, onMessage });
+  const price = data.live?.close ?? data.candles.at(-1)?.close;
+  useEffect(() => {
+    // the pinned source was switched off on the server: back to the default, and say so
+    if (!pinned || data.error !== "SOURCE_UNAVAILABLE") return;
+    setSource(symbol, undefined);
+    toast(L("المصدر المختار غير متاح الآن: عُدنا للمصدر الافتراضي", "That source isn't available now: back to the default"), "warn");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.error, pinned, symbol]);
+  useEffect(() => {
+    setAnalysis(undefined);
+    setSelected(undefined);
+    if (!engine || at) return;
+    let on = true;
+    api.analysis(symbol, frameId as Timeframe, showLowQuality, showInvalidated, pinned).then(
+      (r) => on && setAnalysis(r),
+      () => undefined, // the bars' own request reports a source that is down
+    );
+    return () => {
+      on = false;
+    };
+  }, [symbol, frameId, engine, at, showLowQuality, showInvalidated, pinned]);
+  const read = mode === "ai" ? analysis : undefined;
+
+  const day = useApi<{ candles: { close: number }[] }>(
+    `/candles?symbol=${symbol}&timeframe=1d&limit=10${pinned ? `&source=${pinned}` : ""}`,
+    300_000,
+  );
+  const prev = day.data?.candles.at(-2)?.close;
+  const move = price !== undefined && prev ? price - prev : undefined;
+
+  // ── open trades on this instrument
+  const journal = useApi<{ trades: Trade[] }>(token ? "/journal?status=open" : null, 60_000);
+  const trades = useMemo(
+    () =>
+      (journal.data?.trades ?? [])
+        .filter((x) => x.status === "open" && x.symbol === symbol)
+        .map((x) => ({ id: x.id, entry: x.entry, stopLoss: x.stopLoss, takeProfit: x.takeProfit, direction: x.direction })),
+    [journal.data, symbol],
+  );
 
   useEffect(() => {
     setSelDrawing(undefined);
     setTool("select");
   }, [symbol]);
+  useEffect(() => {
+    if (sketch.error)
+      toast(
+        sketch.error === "TOO_MANY_DRAWINGS"
+          ? L("بلغت الحد الأقصى للرسومات على هذا الأصل", "You've reached the drawing limit for this instrument")
+          : errorText(new Error(sketch.error), ar),
+        "down",
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sketch.error]);
 
-  // keyboard: V T H R F pick a tool, Esc cancels, Delete removes the selected drawing (never while typing)
+  // keyboard: a letter picks a tool, Esc cancels, Delete removes the selected drawing (never while typing)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))))
-        return;
-      const map: Record<string, Tool> = { v: "select", t: "trendline", h: "hline", r: "rect", f: "fib" };
-      const k = e.key.toLowerCase();
-      if (map[k]) {
-        setTool(map[k]!);
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.isContentEditable || el?.closest("input,textarea,select,[role=dialog]")) return;
+      const hit = TOOLS.find((t) => t.key === e.key.toUpperCase());
+      if (hit) {
+        setTool(hit.id);
         e.preventDefault();
       } else if (e.key === "Escape") {
         setTool("select");
         setSelDrawing(undefined);
+        setMenu(undefined);
       } else if ((e.key === "Delete" || e.key === "Backspace") && selDrawing) {
         void sketch.remove(selDrawing);
         setSelDrawing(undefined);
@@ -191,20 +234,14 @@ export function ChartWorkspace() {
 
   // keep the selected zone in sync with fresh analysis results
   useEffect(() => {
-    if (!selected || !analysis) return;
-    const fresh = analysis.zones.find((z) => z.id === selected.id);
-    if (fresh && fresh !== selected) setSelected(fresh);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSelected((s) => (s && analysis?.zones.find((z) => z.id === s.id)) || s);
   }, [analysis]);
 
   // measure the callout so the overlay can draw the leader line
   useLayoutEffect(() => {
     const host = hostRef.current,
       box = calloutRef.current;
-    if (!host || !box || !selected) {
-      setAnchor(undefined);
-      return;
-    }
+    if (!host || !box || !selected) return setAnchor(undefined);
     const measure = () => {
       const h = host.getBoundingClientRect(),
         b = box.getBoundingClientRect();
@@ -216,189 +253,385 @@ export function ChartWorkspace() {
     ro.observe(box);
     return () => ro.disconnect();
   }, [selected]);
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === root.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+
+  const place = (kind: DrawingKind, points: DrawingPoint[]) => {
+    const put = (text?: string) => void sketch.add(kind, points, text).then((x?: Drawing) => x && setSelDrawing(x.id));
+    if (kind === "text") setTextFor({ place: put, text: "" });
+    else put();
+  };
+  const now: ChartNow = {
+    symbol,
+    frame: frameId,
+    source: data.feed?.provider ?? "",
+    price,
+    barTime: data.live?.time ?? data.candles.at(-1)?.time,
+    drawings: sketch.drawings,
+    analysis: read,
+    chart: handle,
+  };
+  const chosen = sketch.drawings.find((x) => x.id === selDrawing);
+  const levelAt = chosen?.kind === "hline" ? chosen.points[0]!.price : price;
+  const setPanes = (n: number) => {
+    const extra = Array.from({ length: n - 1 }, (_, i) => panes[i] ?? { symbol, frame: ["1h", "4h", "1d"][i]! });
+    setPrefs({ panes: extra });
+    setMenu(undefined);
+  };
+  const act = (icon: IconName, label: string, on: () => void, sel?: boolean, needs = false) => (
+    <button
+      type="button"
+      className={`btn-icon ${sel ? "sel" : ""}`}
+      aria-pressed={sel}
+      aria-label={label}
+      title={needs && !token ? `${label} (${L("يتطلب الدخول", "sign in")})` : label}
+      disabled={needs && !token}
+      onClick={on}
+    >
+      <Icon name={icon} size={18} />
+    </button>
+  );
+  const grid = panes.length === 0 ? "" : panes.length === 1 ? "lg:grid-cols-2" : "lg:grid-cols-2 lg:grid-rows-2";
 
   return (
-    <div className="-mx-4 -my-4 flex h-[calc(100vh-var(--bar-h))] flex-col md:-mx-6 md:-my-5">
-      {/* ribbon */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hair px-4 py-2 md:px-6">
-        <select
-          id="symbol"
-          className="input w-auto py-1 font-mono text-base font-semibold"
-          value={symbol}
-          onChange={(e) => setSymbol(e.target.value)}
-          style={{ direction: "ltr" }}
-        >
-          {DEFAULT_INSTRUMENTS.map((i) => (
-            <option key={i.symbol} value={i.symbol}>
-              {i.symbol}
-            </option>
-          ))}
-        </select>
-        <span className="mono text-xl">{pipPrice(price, instrument.pricePrecision)}</span>
-        <div className="flex flex-wrap gap-0.5" style={{ direction: "ltr" }}>
-          {TIMEFRAMES.map((tf) => (
-            <button
-              key={tf}
-              onClick={() => setTimeframe(tf as Timeframe)}
-              aria-pressed={tf === timeframe}
-              className={`mono min-h-[32px] rounded px-2 py-1 text-xs ${tf === timeframe ? "sel" : "text-ink-3 hover:bg-raised hover:text-ink"}`}
-            >
-              {tf}
-            </button>
-          ))}
+    <div ref={root} className="-mx-3 -my-4 flex flex-col bg-field md:-mx-6 md:-my-6 lg:h-[calc(100vh-var(--bar-h))]">
+      {/* what is on screen */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hair px-3 py-2">
+        <div className="w-40">
+          <SymbolSelect value={symbol} onChange={(s) => (setSymbol(s), setSavedId(undefined), setAt(undefined))} />
         </div>
-        <div className="flex overflow-hidden rounded-full border border-hair text-xs">
-          <button
-            onClick={() => setMode("manual")}
-            aria-pressed={mode === "manual"}
-            className={`px-3 py-1 ${mode === "manual" ? "sel" : "text-ink-3"}`}
-          >
-            {t(locale, "chart", "manual")}
-          </button>
-          <button
-            onClick={() => setMode("ai")}
-            aria-pressed={mode === "ai"}
-            className={`px-3 py-1 ${mode === "ai" ? "sel" : "text-ink-3"}`}
-          >
-            {t(locale, "chart", "ai")}
-          </button>
-        </div>
-        <span className="flex-1" />
-        <span className="hidden text-xs text-ink-3 lg:inline">{locale === "ar" ? instrument.nameAr : instrument.name}</span>
-        <span title={t(locale, "chart", "session")} className="hidden sm:inline-flex">
-          <SessionDial size={24} labels={false} />
+        <span className="flex items-baseline gap-2">
+          <span className="num text-xl font-semibold">{price?.toFixed(p) ?? "—"}</span>
+          {move !== undefined && (
+            <span className={`num text-sm ${signClass(move)}`}>
+              {signed(move, p)} ({signed((move / prev!) * 100, 2)}%)
+            </span>
+          )}
         </span>
-        <button className="btn-ghost px-2" onClick={() => void load()} aria-label="refresh">
-          <Icon name="refresh" size={15} />
-        </button>
-      </div>
-      <SourceBar
-        symbol={symbol}
-        timeframe={timeframe}
-        precision={instrument.pricePrecision}
-        locale={locale}
-        pinned={pinned}
-        onPick={(source) => setSource(symbol, source)}
-      />
-      {error && (
-        <div className="border-b border-stamp/40 bg-sheet px-4 py-2 text-xs text-stamp md:px-6">
-          {error} · {locale === "ar" ? "تأكد من تشغيل الـ API على" : "make sure the API is running at"} {apiOrigin()}
-        </div>
-      )}
-      {toast && (
-        <div role="status" className="border-b border-hair bg-raised px-4 py-2 text-xs md:px-6">
-          <Icon name="bell" size={13} className="me-1 inline" />
-          {toast}
-        </div>
-      )}
-
-      {/* field + legend */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_300px]">
-        <div ref={hostRef} className="relative min-h-[360px]">
-          <TradingChart
-            candles={candles}
-            liveCandle={live}
-            analysis={mode === "ai" ? analysis : undefined}
-            precision={instrument.pricePrecision}
-            selectedZoneId={selected?.id}
-            onSelectZone={setSelected}
-            calloutAnchor={anchor}
-            trades={trades}
-            drawings={sketch.drawings}
-            tool={tool}
-            stepSeconds={TIMEFRAME_SECONDS[timeframe]}
-            selectedDrawingId={selDrawing}
-            onSelectDrawing={setSelDrawing}
-            onCreateDrawing={(kind, points) => {
-              void sketch.add(kind, points).then((d) => d && setSelDrawing(d.id));
-            }}
-            onUpdateDrawing={(id, points) => void sketch.update(id, points)}
-            onToolDone={() => setTool("select")}
-          />
-          {/* the wrapper spans the palette's height and the hint's width: it must not swallow chart clicks */}
-          <div
-            className="pointer-events-none absolute left-2 top-2 z-[6] flex items-start gap-2 [&>*]:pointer-events-auto"
-            style={{ direction: "ltr" }}
+        <TimeframeBar value={frameId} onChange={setFrame} />
+        <span className="flex-1" />
+        <div className="relative flex items-center gap-0.5">
+          <button
+            type="button"
+            aria-pressed={mode === "ai"}
+            onClick={() => setMode(mode === "ai" ? "manual" : "ai")}
+            className={`chip !min-h-[34px] ${mode === "ai" ? "sel" : ""}`}
           >
-            <DrawingToolbar
-              tool={tool}
-              setTool={setTool}
-              selected={!!selDrawing}
-              count={sketch.drawings.length}
-              locale={locale}
-              onDelete={() => {
-                if (selDrawing) {
-                  void sketch.remove(selDrawing);
-                  setSelDrawing(undefined);
-                }
-              }}
-              onClear={() => {
-                if (window.confirm(locale === "ar" ? `مسح كل الرسوم على ${symbol}؟` : `Clear all drawings on ${symbol}?`)) {
-                  void sketch.clear();
-                  setSelDrawing(undefined);
-                }
-              }}
-            />
-            {(tool !== "select" || sketch.error) && (
-              <span
-                role="status"
-                className="sheet px-2 py-1 text-2xs text-ink-2 shadow-sheet"
-                style={{ direction: locale === "ar" ? "rtl" : "ltr" }}
-              >
-                {sketch.error ? (
-                  <span className="text-stamp">
-                    {sketch.error === "TOO_MANY_DRAWINGS"
-                      ? locale === "ar"
-                        ? "بلغت الحد الأقصى للرسوم على هذا الأصل"
-                        : "Drawing limit reached for this instrument"
-                      : sketch.error}
-                  </span>
-                ) : tool === "hline" ? (
-                  locale === "ar" ? (
-                    "انقر على السعر · Esc للإلغاء"
-                  ) : (
-                    "Click a price · Esc to cancel"
-                  )
-                ) : locale === "ar" ? (
-                  "انقر النقطة الأولى ثم الثانية · Esc للإلغاء"
-                ) : (
-                  "Click the first point, then the second · Esc to cancel"
-                )}
-              </span>
-            )}
-          </div>
-          {selected && mode === "ai" && (
-            <div ref={calloutRef} className="absolute bottom-3 end-3 z-10 w-[min(440px,calc(100%-1.5rem))]">
-              <ZoneDetails
-                zone={selected}
-                precision={instrument.pricePrecision}
-                onClose={() => setSelected(undefined)}
-                track={
-                  analysis
-                    ? {
-                        symbol: analysis.symbol,
-                        timeframe: analysis.timeframe,
-                        engineVersion: analysis.engineVersion,
-                        scoringVersion: analysis.scoringVersion,
-                      }
-                    : undefined
-                }
-              />
+            <Icon name="spark" size={14} />
+            {mode === "ai" ? L("تحليل آلي", "Auto analysis") : L("يدوي", "Manual")}
+          </button>
+          {act("layers", L("الطبقات", "Layers"), () => setMenu(menu === "layers" ? undefined : "layers"), menu === "layers")}
+          {act(
+            "grid",
+            L("عدد الشارتات", "Charts on screen"),
+            () => setMenu(menu === "layout" ? undefined : "layout"),
+            panes.length > 0 || menu === "layout",
+          )}
+          {act("bell", L("تنبيه عند مستوى", "Alert at a level"), () => setDialog("alert"), false, true)}
+          {act("monitor", L("صفقة تجريبية", "Demo trade"), () => setDialog("demo"), false, true)}
+          {act("camera", L("لقطة", "Snapshot"), () => setDialog("snapshot"))}
+          {act("bookmark", L("حفظ التحليل", "Save analysis"), () => setDialog("save"), false, true)}
+          {act(
+            "fullscreen",
+            full ? L("إنهاء ملء الشاشة", "Exit full screen") : L("ملء الشاشة", "Full screen"),
+            () => void (full ? document.exitFullscreen() : root.current?.requestFullscreen()),
+            full,
+          )}
+          {act("menu", side ? L("إخفاء اللوحة", "Hide the panel") : L("إظهار اللوحة", "Show the panel"), () => setSide(!side), side)}
+          {menu && (
+            <div className="card absolute end-0 top-full z-40 mt-1 w-64 space-y-2 p-3 text-sm shadow-sheet">
+              {menu === "layers" ? (
+                LAYERS.map(([k, a, e]) => (
+                  <label key={k} className="flex min-h-[32px] cursor-pointer items-center gap-2.5">
+                    <input type="checkbox" checked={layers[k]} onChange={() => setPrefs({ layers: { ...layers, [k]: !layers[k] } })} />
+                    {L(a, e)}
+                  </label>
+                ))
+              ) : (
+                <>
+                  <div className="flex gap-1.5">
+                    {[1, 2, 3, 4].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={`btn-line num flex-1 ${panes.length + 1 === n ? "sel" : ""}`}
+                        onClick={() => setPanes(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="pt-1 text-xs text-ink-3">{L("مزامنة الشارتات", "Keep charts in step")}</p>
+                  {(
+                    [
+                      ["symbol", "الأصل", "Instrument"],
+                      ["frame", "الفريم", "Timeframe"],
+                      ["time", "الوقت والمؤشر", "Time and crosshair"],
+                    ] as const
+                  ).map(([k, a, e]) => (
+                    <label key={k} className="flex min-h-[32px] cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={paneSync[k]}
+                        onChange={() => setPrefs({ paneSync: { ...paneSync, [k]: !paneSync[k] } })}
+                      />
+                      {L(a, e)}
+                    </label>
+                  ))}
+                </>
+              )}
             </div>
           )}
         </div>
-        <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_230px]">
-          <SidePanel
-            analysis={mode === "ai" ? analysis : undefined}
-            precision={instrument.pricePrecision}
-            selected={selected?.id}
-            onSelect={setSelected}
-            provider={provider && { ...provider, state: feed?.state ?? provider.state }}
-          />
-          <AiChat zoneId={selected?.id} />
-        </div>
       </div>
-      <TitleBlock analysis={mode === "ai" ? analysis : undefined} provider={provider} feed={feed} symbol={symbol} timeframe={timeframe} />
+      <SourceBar
+        symbol={symbol}
+        timeframe={data.frame.base}
+        precision={p}
+        locale={app.locale}
+        pinned={pinned}
+        onPick={(source) => setSource(symbol, source)}
+      />
+      {data.error && data.error !== "SOURCE_UNAVAILABLE" && (
+        <div role="alert" className="flex items-center gap-3 border-b border-hair px-4 py-2 text-sm text-down-ink">
+          <Icon name="warning" size={16} />
+          <span className="flex-1">{errorText(new Error(data.error), ar)}</span>
+          <button className="btn-line" onClick={() => void data.load()}>
+            {L("إعادة المحاولة", "Try again")}
+          </button>
+        </div>
+      )}
+      {at && (
+        <div className="flex items-center gap-3 border-b border-hair bg-accent-wash px-4 py-1.5 text-sm">
+          <Icon name="history" size={15} />
+          <span className="flex-1">
+            {L("تعرض لحظة سابقة", "Showing a past moment")}: {d.full(at * 1000)}
+          </span>
+          <button className="btn-ghost" onClick={() => setAt(undefined)}>
+            {L("العودة للسعر الآن", "Back to now")}
+          </button>
+        </div>
+      )}
+      {rec && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair bg-accent-wash px-4 py-1.5 text-sm">
+          <Icon name="bookmark" size={15} />
+          <b>{rec.data.title}</b>
+          <span className="text-ink-2">{d.full(rec.createdAt)}</span>
+          {rec.data.price && price !== undefined && (
+            <span>
+              {L("منذ الحفظ", "Since saved")}:{" "}
+              <span className={`num ${signClass(price - rec.data.price)}`}>
+                {signed(price - rec.data.price, p)} ({signed(((price - rec.data.price) / rec.data.price) * 100, 2)}%)
+              </span>
+            </span>
+          )}
+          <span className="flex-1" />
+          <button className="btn-ghost" onClick={() => setSavedId(undefined)}>
+            {L("إخفاء", "Hide")}
+          </button>
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <DrawingToolbar
+          className="overflow-x-auto border-b border-hair p-1 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-e"
+          tool={tool}
+          setTool={setTool}
+          selected={!!selDrawing}
+          count={sketch.drawings.length}
+          visible={layers.drawings}
+          onVisible={() => setPrefs({ layers: { ...layers, drawings: !layers.drawings } })}
+          onDelete={() => {
+            if (selDrawing) void sketch.remove(selDrawing);
+            setSelDrawing(undefined);
+          }}
+          onClear={() =>
+            void confirm({
+              title: L(`مسح كل رسوماتك على ${symbol}؟`, `Clear all your drawings on ${symbol}?`),
+              text: L("لا يمكن التراجع. التحليلات المحفوظة لا تتأثر.", "This can't be undone. Saved analyses aren't affected."),
+              yes: L("مسح", "Clear"),
+              danger: true,
+            }).then((ok) => {
+              if (ok === false) return;
+              void sketch.clear();
+              setSelDrawing(undefined);
+            })
+          }
+        />
+        <div className={`grid min-w-0 flex-1 gap-px bg-hair ${grid}`}>
+          <div ref={hostRef} className="relative h-[62vh] min-h-[300px] min-w-0 bg-field lg:h-auto">
+            <TradingChart
+              handle={handle}
+              candles={data.candles}
+              liveCandle={data.live}
+              analysis={read}
+              precision={p}
+              selectedZoneId={selected?.id}
+              onSelectZone={setSelected}
+              calloutAnchor={anchor}
+              showZones={layers.zones}
+              showStructure={layers.structure}
+              showLevels={layers.levels}
+              trades={layers.trades ? trades : []}
+              drawings={layers.drawings ? sketch.drawings : []}
+              tool={tool}
+              stepSeconds={data.frame.step}
+              selectedDrawingId={selDrawing}
+              onSelectDrawing={setSelDrawing}
+              onCreateDrawing={place}
+              onUpdateDrawing={(id, pts) => void sketch.update(id, pts)}
+              onToolDone={() => setTool("select")}
+              steps={ai.steps}
+              activeStep={ai.active}
+              notes={ai.notes}
+              saved={overlay}
+              at={at}
+              link={paneSync.time && panes.length ? link : undefined}
+              locale={app.locale}
+            />
+            {tool !== "select" && (
+              <span role="status" className="card absolute start-3 top-3 z-[6] px-3 py-1.5 text-xs">
+                {HINT[tool] ? L(...HINT[tool]!) : L("انقر النقطة الأولى ثم الثانية", "Click the first point, then the second")} · Esc
+              </span>
+            )}
+            {!data.loading && !data.error && !data.candles.length && (
+              <div className="absolute inset-0 grid place-items-center text-sm text-ink-3">
+                {L("لا شموع لهذا الأصل على هذا الفريم.", "No bars for this instrument on this timeframe.")}
+              </div>
+            )}
+            {selected && mode === "ai" && (
+              <div ref={calloutRef} className="absolute bottom-3 end-3 z-10 w-[min(440px,calc(100%-1.5rem))]">
+                <ZoneDetails
+                  zone={selected}
+                  precision={p}
+                  onClose={() => setSelected(undefined)}
+                  track={
+                    analysis && {
+                      symbol: analysis.symbol,
+                      timeframe: analysis.timeframe,
+                      engineVersion: analysis.engineVersion,
+                      scoringVersion: analysis.scoringVersion,
+                    }
+                  }
+                />
+              </div>
+            )}
+          </div>
+          {panes.map((x, i) => {
+            const s = paneSync.symbol ? symbol : x.symbol;
+            const set = (c: Partial<typeof x>) => setPrefs({ panes: panes.map((y, j) => (j === i ? { ...y, ...c } : y)) });
+            return (
+              <ChartPane
+                key={i}
+                symbol={s}
+                frame={paneSync.frame ? frameId : x.frame}
+                shared={s === symbol ? sketch : undefined}
+                link={paneSync.time ? link : undefined}
+                tool={tool}
+                onToolDone={() => setTool("select")}
+                onText={(put) => setTextFor({ place: put, text: "" })}
+                onChange={(c) => {
+                  // choosing another instrument here means this chart should stop following the main one
+                  if (c.symbol && paneSync.symbol) setPrefs({ paneSync: { ...paneSync, symbol: false } });
+                  if (c.frame && paneSync.frame) setPrefs({ paneSync: { ...paneSync, frame: false } });
+                  set(c);
+                }}
+                onClose={() => setPrefs({ panes: panes.filter((_, j) => j !== i) })}
+              />
+            );
+          })}
+        </div>
+        {side && (
+          <aside className="flex min-h-0 flex-col border-t border-hair lg:w-[330px] lg:flex-none lg:border-s lg:border-t-0">
+            <Tabs
+              value={tab}
+              onChange={(v) => setPanel(v === "zones" ? undefined : v)}
+              items={[
+                { id: "zones", label: L("القراءة", "Reading") },
+                { id: "ai", label: L("المساعد", "Assistant") },
+                { id: "saved", label: L("المحفوظ", "Saved") },
+              ]}
+            />
+            {tab === "zones" && (
+              <SidePanel
+                analysis={read}
+                precision={p}
+                selected={selected?.id}
+                onSelect={setSelected}
+                empty={
+                  mode !== "ai"
+                    ? L("أنت في الوضع اليدوي: الشارت ورسوماتك فقط.", "Manual mode: only the chart and your drawings.")
+                    : at
+                      ? L("القراءة الآلية تعمل على السعر الحالي.", "The automatic reading works on current prices.")
+                      : engine
+                        ? L("جارٍ قراءة الشارت…", "Reading the chart…")
+                        : L(
+                            "القراءة الآلية متاحة على الفريمات القياسية. الشارت المخصص يعمل للرسم والمتابعة.",
+                            "The automatic reading covers standard timeframes. A custom one is for watching and drawing.",
+                          )
+                }
+              />
+            )}
+            {tab === "ai" && (
+              <AssistPanel
+                a={ai}
+                symbol={symbol}
+                frame={frameId}
+                drawings={sketch.drawings}
+                signedIn={!!token}
+                supported={engine && !at}
+                zoneId={selected?.id}
+                onSelectDrawing={setSelDrawing}
+              />
+            )}
+            {tab === "saved" && <SavedPanel symbol={symbol} current={savedId} onOpen={setSavedId} onSave={() => setDialog("save")} />}
+          </aside>
+        )}
+      </div>
+      <StatusLine feed={data.feed} last={now.barTime} analysis={read} />
+
+      {dialog === "save" && <SaveAnalysisDialog now={now} onClose={() => setDialog(undefined)} onSaved={() => setPanel("saved")} />}
+      {dialog === "snapshot" && <SnapshotDialog now={now} signedIn={!!token} onClose={() => setDialog(undefined)} />}
+      {dialog === "alert" && (
+        <AlertDialog symbol={symbol} price={levelAt && Number(levelAt.toFixed(p))} onClose={() => setDialog(undefined)} />
+      )}
+      {dialog === "demo" && <DemoDialog start={{ symbol, price: price?.toFixed(p) }} onClose={() => setDialog(undefined)} />}
+      {textFor && (
+        <Dialog
+          icon="text"
+          title={L("نص على الشارت", "Text on the chart")}
+          onClose={() => setTextFor(undefined)}
+          footer={
+            <button
+              className="btn"
+              disabled={!textFor.text.trim()}
+              onClick={() => {
+                textFor.place(textFor.text.trim());
+                setTextFor(undefined);
+              }}
+            >
+              {L("إضافة", "Add")}
+            </button>
+          }
+        >
+          <Field label={L("النص", "Text")}>
+            <input
+              className="input"
+              maxLength={200}
+              value={textFor.text}
+              onChange={(e) => setTextFor({ ...textFor, text: e.target.value })}
+            />
+          </Field>
+          {!token && (
+            <Note className="mt-3">
+              {L("بدون دخول تُحفظ رسوماتك على هذا المتصفح فقط.", "Signed out, drawings are kept in this browser only.")}
+            </Note>
+          )}
+        </Dialog>
+      )}
     </div>
   );
 }

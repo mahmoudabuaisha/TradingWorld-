@@ -1,6 +1,6 @@
 /**
  * Dimension line: stop, entry and target drawn like an engineering dimension.
- * The risk span (1R) is amber-washed, the reward span verdigris-washed; the current price is a chalk marker.
+ * The risk span (1R) is washed in the loss colour, the reward span in the gain colour; the current price is a marker.
  */
 export function Dimension({
   entry,
@@ -10,6 +10,7 @@ export function Dimension({
   direction,
   precision = 2,
   height = 92,
+  ar = false,
 }: {
   entry: number;
   stop: number;
@@ -18,6 +19,8 @@ export function Dimension({
   direction: "long" | "short";
   precision?: number;
   height?: number;
+  /** words in Arabic */
+  ar?: boolean;
 }) {
   const W = 360;
   const risk = Math.abs(entry - stop) || 1;
@@ -71,13 +74,13 @@ export function Dimension({
       </g>
       <g fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--ink-3)" textAnchor="middle">
         <text x={xStop} y={y + 42}>
-          SL {fmt(stop)}
+          {ar ? "الوقف" : "SL"} {fmt(stop)}
         </text>
         <text x={xEntry} y={y + 42}>
-          ENTRY {fmt(entry)}
+          {ar ? "الدخول" : "Entry"} {fmt(entry)}
         </text>
         <text x={xTarget} y={y + 42}>
-          {target !== undefined ? `TP ${fmt(target)}` : "2R"}
+          {target !== undefined ? `${ar ? "الهدف" : "TP"} ${fmt(target)}` : "2R"}
         </text>
       </g>
       {xNow !== undefined && rNow !== undefined && (
@@ -92,7 +95,7 @@ export function Dimension({
             fill={rNow >= 0 ? "var(--up)" : "var(--down)"}
             textAnchor="middle"
           >
-            NOW {rNow >= 0 ? "+" : ""}
+            {ar ? "الآن" : "Now"} {rNow >= 0 ? "+" : ""}
             {rNow.toFixed(2)}R
           </text>
         </g>

@@ -13,7 +13,7 @@ import {
   type AdminOps,
 } from "@/lib/api";
 import { useApp } from "@/store/useApp";
-import { FeedMark } from "../marks/FeedMark";
+import { FeedBadge } from "../markets/MarketsView";
 import { BackupPanel } from "./BackupPanel";
 import { OpsPanel } from "./OpsPanel";
 
@@ -169,16 +169,7 @@ export function SystemHealth() {
                   · {p.licensed ? "LICENSED" : "UNLICENSED"}
                   {p.message ? <span className="block truncate text-ink-3">{p.message}</span> : null}
                 </span>
-                <FeedMark
-                  feed={{
-                    provider: p.id,
-                    state: p.state,
-                    transport: p.transport,
-                    delaySeconds: p.pollSeconds,
-                    ageSeconds: p.lastUpdate ? Math.max(0, Math.floor((Date.now() - p.lastUpdate) / 1000)) : undefined,
-                  }}
-                  className="text-xs"
-                />
+                <FeedBadge state={p.state} provider={p.transport === "synthetic" ? "demo" : undefined} />
               </li>
             ))}
           </ul>
@@ -206,7 +197,7 @@ export function SystemHealth() {
                       </span>
                     ) : null}
                   </span>
-                  <FeedMark feed={f} className="text-2xs" />
+                  <FeedBadge state={f.state} provider={f.provider} />
                 </div>
               ))}
             </div>
@@ -308,20 +299,20 @@ export function SystemHealth() {
           )}
         </section>
         {weights.length > 0 && (
-        <section className="sheet p-4">
-          <span className="eyebrow">SCORING WEIGHTS · {o.engine.scoring}</span>
-          <ul className="mt-2 space-y-1 text-xs">
-            {weights.map(([k, v]) => (
-              <li key={k} className="grid grid-cols-[150px_1fr_36px] items-center gap-2">
-                <span className="mono text-ink-2">{k}</span>
-                <span className="h-2 bg-raised">
-                  <span className="block h-2 hatch-up" style={{ width: `${(v / 18) * 100}%` }} />
-                </span>
-                <span className="mono text-end">{v}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <section className="sheet p-4">
+            <span className="eyebrow">SCORING WEIGHTS · {o.engine.scoring}</span>
+            <ul className="mt-2 space-y-1 text-xs">
+              {weights.map(([k, v]) => (
+                <li key={k} className="grid grid-cols-[150px_1fr_36px] items-center gap-2">
+                  <span className="mono text-ink-2">{k}</span>
+                  <span className="h-2 bg-raised">
+                    <span className="block h-2 hatch-up" style={{ width: `${(v / 18) * 100}%` }} />
+                  </span>
+                  <span className="mono text-end">{v}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <section className="sheet p-4">
           <span className="eyebrow">RESEARCH · FACTOR FREQUENCY · SAMPLE {factors?.sample ?? 0}</span>

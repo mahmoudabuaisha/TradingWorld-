@@ -31,8 +31,34 @@ describe("custom timeframes", () => {
 describe("drawing geometry", () => {
   it("extends a ray to the plot's edge and hits it there", () => {
     expect(rayEnd({ x: 0, y: 0 }, { x: 10, y: 5 }, 100)).toEqual({ x: 100, y: 50 });
-    expect(hitTest({ kind: "ray", pts: [{ x: 0, y: 0 }, { x: 10, y: 5 }] }, 80, 41, 100)).toEqual({ part: "body" });
-    expect(hitTest({ kind: "trendline", pts: [{ x: 0, y: 0 }, { x: 10, y: 5 }] }, 80, 41, 100)).toBeUndefined();
+    expect(
+      hitTest(
+        {
+          kind: "ray",
+          pts: [
+            { x: 0, y: 0 },
+            { x: 10, y: 5 },
+          ],
+        },
+        80,
+        41,
+        100,
+      ),
+    ).toEqual({ part: "body" });
+    expect(
+      hitTest(
+        {
+          kind: "trendline",
+          pts: [
+            { x: 0, y: 0 },
+            { x: 10, y: 5 },
+          ],
+        },
+        80,
+        41,
+        100,
+      ),
+    ).toBeUndefined();
   });
   it("measures price, percent, bars and time", () => {
     expect(measure({ time: 0, price: 100 }, { time: 3000, price: 102 }, 300)).toEqual({ change: 2, percent: 2, bars: 10, seconds: 3000 });

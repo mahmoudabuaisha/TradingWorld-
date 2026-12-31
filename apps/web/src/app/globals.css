@@ -99,13 +99,6 @@
     --warn-ink: #7d5606;
     --warn-wash: rgba(154, 106, 6, 0.1);
     --assist: #14608f;
-    --hover: #f1ead9;
-    --card: linear-gradient(158deg, #ffffff 0%, #fbf8f0 100%);
-    --card-line: rgba(138, 106, 18, 0.28);
-    --warn: #9a6a06;
-    --warn-ink: #7d5606;
-    --warn-wash: rgba(154, 106, 6, 0.1);
-    --assist: #14608f;
     --glow: radial-gradient(1100px 420px at 88% -120px, rgba(212, 175, 55, 0.16), transparent 70%);
     color-scheme: light;
   }

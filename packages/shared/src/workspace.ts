@@ -15,7 +15,10 @@ const need = (max: number) => z.string().trim().min(1).max(max);
 const id = z.string().min(1).max(80);
 const tf = z.enum(TIMEFRAMES);
 /** any timeframe a chart can show, custom ones included */
-const frame = z.string().max(8).refine((v) => chartFrame(v) !== undefined, "unknown timeframe");
+const frame = z
+  .string()
+  .max(8)
+  .refine((v) => chartFrame(v) !== undefined, "unknown timeframe");
 const symbol = z.string().min(3).max(20);
 const list = (max: number, n = 40) => z.array(text(max)).max(n).default([]);
 const score = z.number().int().min(1).max(5);

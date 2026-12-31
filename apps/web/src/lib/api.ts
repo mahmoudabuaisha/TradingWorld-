@@ -73,7 +73,14 @@ export const api = {
   overview: (symbols: string[]) => request<{ rows: OverviewRow[]; generatedAt: number }>(`/overview?symbols=${symbols.join(",")}`),
   register: (b: { email: string; password: string; displayName: string }) =>
     request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(b) }),
-  login: (b: { email: string; password: string }) => request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(b) }),
+  /** a session, or a ticket to answer with a code when the account has two-step sign-in */
+  login: (b: { email: string; password: string }) =>
+    request<AuthResponse | { twoFactor: true; ticket: string }>("/auth/login", { method: "POST", body: JSON.stringify(b) }),
+  twoFactor: (b: { ticket: string; code: string }) => request<AuthResponse>("/auth/2fa", { method: "POST", body: JSON.stringify(b) }),
+  authMethods: () => request<{ password: boolean; reset: boolean; google: boolean }>("/auth/methods"),
+  forgotPassword: (b: { email: string }) => request<{ ok: true }>("/auth/forgot", { method: "POST", body: JSON.stringify(b) }),
+  resetPassword: (b: { token: string; password: string }) =>
+    request<{ ok: true }>("/auth/reset", { method: "POST", body: JSON.stringify(b) }),
   alerts: (token: string) => request<{ alerts: Alert[] }>("/alerts", {}, token),
   createAlert: (
     token: string,

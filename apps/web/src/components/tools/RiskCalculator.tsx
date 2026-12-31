@@ -6,7 +6,7 @@ import { useApi } from "@/hooks/useApi";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { api } from "@/lib/api";
-import { Dimension } from "../marks/Dimension";
+import { Dimension } from "./Dimension";
 import { Icon } from "../Icon";
 import {
   Bar,
@@ -317,6 +317,7 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
                       target={r.targets.at(-1)?.price}
                       direction={side}
                       precision={inst.pricePrecision}
+                      ar={ar}
                     />
                   </div>
                   {rules?.perTradePercent && (

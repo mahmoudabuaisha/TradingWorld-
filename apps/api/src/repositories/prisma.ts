@@ -846,7 +846,9 @@ export function createPrismaRepositories(databaseUrl: string, opts: { client?: P
         return d ? toDrawing(d) : undefined;
       },
       async create(userId, d) {
-        return toDrawing(await db.drawing.create({ data: { userId, symbol: d.symbol, kind: d.kind, text: d.text ?? null, points: json(d.points) } }));
+        return toDrawing(
+          await db.drawing.create({ data: { userId, symbol: d.symbol, kind: d.kind, text: d.text ?? null, points: json(d.points) } }),
+        );
       },
       async update(id, userId, points) {
         const res = await db.drawing.updateMany({ where: { id, userId }, data: { points: json(points) } });

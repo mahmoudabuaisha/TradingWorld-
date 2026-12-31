@@ -24,6 +24,8 @@ const FEED: Partial<Record<FeedState, [string, string, Tone | undefined]>> = {
   DELAYED: ["متأخر", "Delayed", "warn"],
   CLOSED: ["مغلق", "Closed", undefined],
 };
+/** A feed state in words */
+export const feedText = (state: string | undefined, ar: boolean) => FEED[state as FeedState]?.[ar ? 0 : 1] ?? state ?? "";
 export function FeedBadge({ state, provider }: { state?: string; provider?: string }) {
   const { L } = useL();
   const f = FEED[state as FeedState] ?? [state ?? "…", state ?? "…", "down" as Tone];
