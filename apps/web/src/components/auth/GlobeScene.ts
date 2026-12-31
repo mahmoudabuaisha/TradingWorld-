@@ -4,8 +4,9 @@
  * - The Earth from NASA imagery (public/earth: Blue Marble terrain, Black Marble city lights, clouds), graded to the
  *   brand's black and gold, on the night side of a sun that sits behind the limb on the hero's side. It turns slowly,
  *   the clouds drift over it at their own pace and the sun's flare breathes.
- * - Candles of polished metal climbing across the front of the planet: real solids lit by a small studio, the newest
- *   one forming at the head while the series steps back down the slope.
+ * - A chart drawn in light: slim amber candles that start beyond the planet's edge and climb across its face, soft
+ *   out-of-focus ones behind them, and a gold trend line with points of light. The newest candle forms at the head
+ *   while the series steps back down the slope.
  * - Lights on the financial centres; the ones whose trading session is open right now are brighter and send out a ring.
  * - Arcs of light between the centres, gold dust around.
  *
@@ -15,27 +16,21 @@
  * frame is drawn per change.
  */
 import {
-  ACESFilmicToneMapping,
   AdditiveBlending,
   BackSide,
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
-  CylinderGeometry,
-  DirectionalLight,
+  DoubleSide,
   Group,
-  InstancedMesh,
-  Matrix4,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
-  PMREMGenerator,
   Points,
-  Quaternion,
   RepeatWrapping,
   RingGeometry,
   Scene,
@@ -46,9 +41,7 @@ import {
   Vector3,
   WebGLRenderer,
   type Texture,
-  type WebGLRenderTarget,
 } from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export interface GlobePose {
   /** centre of the globe, as a fraction of the viewport from its centre: -0.5 (left/bottom edge) to 0.5 */
@@ -98,20 +91,33 @@ const ARCS: [number, number][] = [
   [6, 3],
 ];
 
-const GOLD = new Color("#f3b13c");
-const BRONZE = new Color("#5a3212");
-const GREEN = new Color("#34d399");
-const RED = new Color("#ef4444");
+/** a colour as the screen shows it: these shaders write their own output */
+const lit = (hex: string) => new Color(hex).convertLinearToSRGB();
+const AMBER = lit("#ffa53a");
+const EMBER = lit("#b3621a");
+const GREEN = lit("#34d399");
+const RED = lit("#ef4444");
+const RED_TINT = new Color("#ef4444");
 
 const FOV = 28;
 const CAM_Z = 10;
-/** the candles stand on a slope that winds round the front of the planet: its radius, in globe radii */
-const PATH_R = 1.24;
-const CANDLES = 50;
-const CANDLE_STEP = (2.35 * Math.PI) / 180;
-/** where the newest candle forms (90° = straight in front of the viewer) */
-const HEAD_ANGLE = (80 * Math.PI) / 180;
-const BAND = 0.25;
+// the chart, in globe radii: from behind the card (HEAD_X) out past the planet's edge on the hero's side
+const CANDLES = 64;
+const STEP = 0.0375;
+const HEAD_X = -0.32;
+/** soft candles out of focus behind the series */
+const GHOSTS = 16;
+/** points of light on the trend line, one every NODE_GAP candles */
+const NODES = 7;
+const NODE_GAP = 10;
+/** thin rays that fall from the line, `back` candles behind the head, down to a spark */
+const RAYS = [
+  { back: 34, foot: -0.8, k: 0.6 },
+  { back: 53, foot: -0.88, k: 0.32 },
+];
+const LINE_STEPS = 140;
+/** height of one unit of the series */
+const BAND = 0.215;
 const CANDLE_SECONDS = 1.5;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -120,8 +126,12 @@ const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
-/** height of the slope `back` candles behind the head */
-const slope = (back: number) => 0.1 - 0.95 * Math.pow(back / CANDLES, 0.78);
+/** height of the chart `back` candles behind the head */
+const slope = (back: number) => -0.14 - 0.7 * Math.pow(clamp(back / CANDLES, 0, 1), 0.8);
+/** the trend line runs through the older candles and pulls ahead of the newer ones */
+const trend = (back: number) => slope(back) + 0.5 * smooth(CANDLES * 0.64, 0, back);
+/** in front of the planet's face, and level with its edge once past it */
+const depth = (back: number) => 1.1 * (1 - smooth(CANDLES * 0.2, CANDLES * 0.75, back));
 
 interface Candle {
   o: number;
@@ -147,15 +157,14 @@ export class GlobeScene {
   private flareMat: ShaderMaterial;
   private dustMat: ShaderMaterial;
   private arcMats: ShaderMaterial[] = [];
-  private bodies: InstancedMesh;
-  private wicks: InstancedMesh;
+  private bars: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  private lineMat: ShaderMaterial;
   private glows: Points;
   private glowMat: ShaderMaterial;
   private cityLights: Points;
   private cityMat: ShaderMaterial;
   private shock: Mesh;
   private shockMat: MeshBasicMaterial;
-  private studio: WebGLRenderTarget;
   private disposables: { dispose(): void }[] = [];
 
   private w = 1;
@@ -180,7 +189,10 @@ export class GlobeScene {
   private parallax = { x: 0, y: 0 };
 
   private candles: Candle[] = [];
+  private ghosts: { back: number; up: number; tall: number; k: number }[] = [];
   private frac = 0;
+  /** candles that have stepped back since the start */
+  private shifts = 0;
   private liveTarget = 0;
   private kick = 0;
   /** >0 while a reaction colours the newest candles: seconds left */
@@ -201,7 +213,6 @@ export class GlobeScene {
     // opaque, in the page's own black: additive glow then never has to be composited over the page
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x080808, 1);
-    this.renderer.toneMapping = ACESFilmicToneMapping; // for the candles; the Earth's shaders write their own colours
     this.camera.position.set(0, 0, CAM_Z);
 
     this.scene.add(this.anchor);
@@ -427,55 +438,100 @@ export class GlobeScene {
       this.disposables.push(geo, mat);
     });
 
-    // ── the candles ──
-    // what the metal mirrors: a dark room with a few warm soft boxes
-    const room = new Scene();
-    const wall = new BoxGeometry(1, 1, 1);
-    const panel = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: string, k: number, inside = false) => {
-      const m = new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), side: inside ? BackSide : 0 });
-      const b = new Mesh(wall, m);
-      b.position.set(x, y, z);
-      b.scale.set(sx, sy, sz);
-      room.add(b);
-      this.disposables.push(m);
-    };
-    panel(0, 0, 0, 20, 20, 20, "#1a120a", 1, true);
-    panel(this.side * 8, 3, 1, 0.3, 9, 5, "#ffc56b", 9);
-    panel(-this.side * 8, 1, 4, 0.3, 7, 2, "#ffe7bd", 4);
-    panel(0, 9, 2, 9, 0.3, 4, "#fff0d2", 5);
-    panel(this.side * 2.5, 0, 9, 1.4, 9, 0.3, "#ffdca0", 5);
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.studio = pmrem.fromScene(room, 0.03);
-    pmrem.dispose();
-    this.disposables.push(wall);
-
+    // ── the chart ──
     this.anchor.add(this.path);
-    const key = new DirectionalLight(0xffd08a, 2.4);
-    key.position.set(this.side * 4, 3, 5);
-    this.scene.add(key, key.target);
-    const metal = new MeshStandardMaterial({
-      color: 0xffffff,
-      metalness: 1,
-      roughness: 0.3,
-      envMap: this.studio.texture,
-      envMapIntensity: 1.15,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.17,
+    // one quad per bar, facing the viewer: a body with a soft edge, a wick that fades at its ends, a little bloom
+    const quad = new PlaneGeometry(2, 2);
+    const barGeo = new InstancedBufferGeometry();
+    barGeo.index = quad.index;
+    barGeo.setAttribute("position", quad.getAttribute("position"));
+    const bars = CANDLES + GHOSTS + RAYS.length;
+    barGeo.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(bars * 3), 3));
+    barGeo.setAttribute("aBox", new InstancedBufferAttribute(new Float32Array(bars * 4), 4));
+    barGeo.setAttribute("aTone", new InstancedBufferAttribute(new Float32Array(bars * 4), 4));
+    barGeo.instanceCount = bars;
+    const barMat = new ShaderMaterial({
+      blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute vec3 aAt; attribute vec4 aBox; attribute vec4 aTone;
+        varying vec2 vP; varying vec4 vBox; varying vec4 vTone;
+        void main() {
+          vBox = aBox; vTone = aTone;
+          vec2 reach = vec2(aBox.x, max(aBox.y + abs(aBox.z), aBox.w)) + 0.045 + aTone.w * 2.0;
+          vP = position.xy * reach;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(aAt + vec3(vP, 0.0), 1.0);
+        }`,
+      // aBox: half width, half height and centre of the body, half length of the wick; aTone: colour and softness
+      fragmentShader: `
+        varying vec2 vP; varying vec4 vBox; varying vec4 vTone;
+        void main() {
+          float soft = 0.0022 + vTone.w;
+          vec2 q = vec2(vP.x, vP.y - vBox.z);
+          vec2 e = abs(q) - vBox.xy;
+          float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
+          float body = vBox.y > 0.0 ? smoothstep(soft, -soft, d) : 0.0;
+          float rise = clamp(q.y / max(vBox.y, 1e-4) * 0.5 + 0.5, 0.0, 1.0);
+          float round = 1.0 - 0.3 * pow(clamp(abs(q.x) / vBox.x, 0.0, 1.0), 2.0);
+          float wick = exp(-pow(vP.x / (0.0022 + vTone.w * 0.5), 2.0)) * smoothstep(1.0, 0.55, abs(vP.y) / max(vBox.w, 1e-4));
+          float bloom = vBox.y > 0.0 ? exp(-max(d, 0.0) * 55.0) * 0.27 * smoothstep(0.045 + vTone.w * 2.0, 0.0, max(d, 0.0)) : 0.0;
+          vec3 c = vTone.rgb * (body * round * mix(0.58, 1.0, rise) + wick * 0.55 * (1.0 - body) + bloom);
+          c += vec3(1.0, 0.8, 0.46) * body * pow(rise, 3.0) * dot(vTone.rgb, vec3(0.17));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
     });
-    // the glow takes each candle's own colour
-    metal.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= vColor;");
-    };
-    const bodyGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.1);
-    const wickGeo = new CylinderGeometry(0.5, 0.5, 1, 10);
-    this.bodies = new InstancedMesh(bodyGeo, metal, CANDLES);
-    this.wicks = new InstancedMesh(wickGeo, metal, CANDLES);
-    this.bodies.frustumCulled = this.wicks.frustumCulled = false;
-    this.path.add(this.bodies, this.wicks);
-    this.disposables.push(metal, bodyGeo, wickGeo);
+    this.bars = new Mesh(barGeo, barMat);
+    this.bars.frustumCulled = false;
+    this.path.add(this.bars);
+    this.disposables.push(quad, barGeo, barMat);
+
+    // the trend line: a ribbon with a bright core, and a pulse that runs up it
+    const linePos = new Float32Array((LINE_STEPS + 1) * 6);
+    const lineUv = new Float32Array((LINE_STEPS + 1) * 4);
+    const lineIndex: number[] = [];
+    for (let i = 0; i <= LINE_STEPS; i++) {
+      const back = (i / LINE_STEPS) * CANDLES;
+      const dx = this.side * STEP * 0.2;
+      const dy = trend(back + 0.1) - trend(back - 0.1);
+      const len = Math.hypot(dx, dy);
+      for (const e of [0, 1]) {
+        const o = (e ? 0.034 : -0.034) / len;
+        linePos.set([this.chartX(back) - dy * o, trend(back) + dx * o, depth(back) + 0.01], (i * 2 + e) * 3);
+        lineUv.set([i / LINE_STEPS, e * 2 - 1], (i * 2 + e) * 2);
+      }
+      if (i < LINE_STEPS) lineIndex.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
+    const lineGeo = new BufferGeometry();
+    lineGeo.setAttribute("position", new BufferAttribute(linePos, 3));
+    lineGeo.setAttribute("uv", new BufferAttribute(lineUv, 2));
+    lineGeo.setIndex(lineIndex);
+    this.lineMat = new ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uGlow: { value: 1 }, uColor: { value: AMBER.clone() } },
+      blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime, uGlow; uniform vec3 uColor; varying vec2 vUv;
+        void main() {
+          float v2 = vUv.y * vUv.y;
+          float ends = smoothstep(1.0, 0.72, vUv.x) * smoothstep(0.0, 0.05, vUv.x);
+          float at = 1.15 - fract(uTime * 0.13) * 1.3;
+          float pulse = exp(-pow((vUv.x - at) * 13.0, 2.0));
+          float core = exp(-v2 * 190.0); float bloom = exp(-v2 * 9.0) * smoothstep(1.0, 0.6, abs(vUv.y));
+          vec3 c = mix(uColor, vec3(1.0, 0.9, 0.68), core * 0.45) * (core * (0.62 + 0.7 * pulse) + bloom * (0.09 + 0.22 * pulse));
+          gl_FragColor = vec4(c * ends * uGlow, 1.0);
+        }`,
+    });
+    const line = new Mesh(lineGeo, this.lineMat);
+    line.frustumCulled = false;
+    this.path.add(line);
+    this.disposables.push(lineGeo, this.lineMat);
 
     this.glowMat = new ShaderMaterial({
-      uniforms: { uSize: { value: 60 }, uGlow: { value: 1 } },
+      uniforms: { uSize: { value: 60 } },
       blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
@@ -483,18 +539,30 @@ export class GlobeScene {
         attribute vec3 aColor; attribute float aSize; uniform float uSize; varying vec3 vC;
         void main() { vC = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = uSize * aSize * (${CAM_Z.toFixed(1)} / -mv.z); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `
-        uniform float uGlow; varying vec3 vC;
-        void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vC * pow(smoothstep(0.5, 0.0, d), 2.4) * uGlow, 1.0); }`,
+        varying vec3 vC;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          float halo = pow(smoothstep(1.0, 0.0, d), 3.0);
+          gl_FragColor = vec4(vC * halo * 0.6 + mix(vC, vec3(dot(vC, vec3(0.5))), 0.5) * smoothstep(0.2, 0.04, d), 1.0);
+        }`,
     });
+    const lights = NODES + RAYS.length + 1;
     const glowGeo = new BufferGeometry();
-    glowGeo.setAttribute("position", new BufferAttribute(new Float32Array(CANDLES * 3), 3));
-    glowGeo.setAttribute("aColor", new BufferAttribute(new Float32Array(CANDLES * 3), 3));
-    glowGeo.setAttribute("aSize", new BufferAttribute(new Float32Array(CANDLES), 1));
+    glowGeo.setAttribute("position", new BufferAttribute(new Float32Array(lights * 3), 3));
+    glowGeo.setAttribute("aColor", new BufferAttribute(new Float32Array(lights * 3), 3));
+    glowGeo.setAttribute("aSize", new BufferAttribute(new Float32Array(lights), 1));
     this.glows = new Points(glowGeo, this.glowMat);
     this.glows.frustumCulled = false;
     this.path.add(this.glows);
     this.disposables.push(glowGeo, this.glowMat);
 
+    for (let i = 0; i < GHOSTS; i++)
+      this.ghosts.push({
+        back: ((i + Math.random() * 0.7) / GHOSTS) * CANDLES,
+        up: Math.random() * 0.3 - 0.02,
+        tall: 0.05 + Math.random() * 0.1,
+        k: 0.4 + Math.random() * 0.6,
+      });
     let c = 0;
     for (let i = 0; i < CANDLES; i++) {
       const o = c;
@@ -640,9 +708,6 @@ export class GlobeScene {
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     for (const d of this.disposables) d.dispose();
-    this.bodies.dispose();
-    this.wicks.dispose();
-    this.studio.dispose();
     this.renderer.dispose();
   }
 
@@ -703,6 +768,7 @@ export class GlobeScene {
     live.l = Math.min(live.l, live.c, live.o);
     if (this.frac >= 1) {
       this.frac -= 1;
+      this.shifts++;
       this.candles.shift();
       this.candles.push({ o: live.c, h: live.c, l: live.c, c: live.c });
       this.newLive();
@@ -715,18 +781,12 @@ export class GlobeScene {
     else this.liveTarget = clamp(o + (Math.random() - 0.46) * 0.8 - o * 0.16, -1, 1);
   }
 
-  /** The slope is laid out for a card on the right; with the card on the left it runs the other way round. */
-  private pathAngle(back: number) {
-    const a = HEAD_ANGLE + back * CANDLE_STEP;
-    return this.opts.mirrored ? Math.PI - a : a;
+  /** The chart climbs toward the card, whichever side it is on. */
+  private chartX(back: number) {
+    return this.side * (HEAD_X + back * STEP);
   }
 
-  private m = new Matrix4();
-  private q = new Quaternion();
-  private v = new Vector3();
-  private s = new Vector3();
   private col = new Color();
-  private up = new Vector3(0, 1, 0);
 
   private draw() {
     if (this.gone) return;
@@ -755,7 +815,7 @@ export class GlobeScene {
     const sunAt = 0.7 + 0.09 * Math.sin(t * 0.09);
     const sun = this.earthMat.uniforms.uSun!.value as Vector3;
     sun.set(this.side * Math.cos(sunAt), Math.sin(sunAt), -0.42).normalize();
-    (this.earthMat.uniforms.uTint!.value as Color).set("#ffa842").lerp(RED, error ? moodK * 0.75 : 0);
+    (this.earthMat.uniforms.uTint!.value as Color).set("#ffa842").lerp(RED_TINT, error ? moodK * 0.75 : 0);
     const lift = glow * (1 + (this.mood?.kind === "success" ? moodK * 0.45 : 0));
     this.earthMat.uniforms.uGlow!.value = lift;
     this.earthMat.uniforms.uTime!.value = t;
@@ -784,49 +844,88 @@ export class GlobeScene {
     this.cityMat.uniforms.uSize!.value = clamp(radiusPx / 9, 14, 56) * this.dpr;
     this.cityMat.uniforms.uGlow!.value = glow;
 
-    // the candles
-    const width = PATH_R * CANDLE_STEP * 0.56;
+    // the chart
     const frac = Math.min(1, this.frac);
-    const at = this.glows.geometry.getAttribute("position") as BufferAttribute;
-    const tone = this.glows.geometry.getAttribute("aColor") as BufferAttribute;
-    const size = this.glows.geometry.getAttribute("aSize") as BufferAttribute;
+    const scroll = this.shifts + frac;
+    const geo = this.bars.geometry;
+    const at = geo.getAttribute("aAt") as InstancedBufferAttribute;
+    const box = geo.getAttribute("aBox") as InstancedBufferAttribute;
+    const tone = geo.getAttribute("aTone") as InstancedBufferAttribute;
+    const half = STEP * 0.31;
+    /** the foot of the slope fades out, and so does a bar that has just appeared */
+    const seen = (back: number) => smooth(CANDLES - 1, CANDLES - 13, back);
     for (let i = 0; i < CANDLES; i++) {
       const c = this.candles[i]!;
       const young = CANDLES - 1 - i;
       const back = young + frac;
-      const a = this.pathAngle(back);
-      const cx = PATH_R * Math.cos(a);
-      const cz = PATH_R * Math.sin(a);
-      const y = slope(back);
-      const fade = smooth(CANDLES - 1, CANDLES - 20, back);
       const grow = young === 0 ? smooth(0, 0.25, frac) : 1;
       const isUp = c.c >= c.o;
-      if (this.mood && young < 6) this.col.copy(this.mood.kind === "success" ? GREEN : RED);
-      else this.col.copy(isUp ? GOLD : BRONZE);
-      this.col.multiplyScalar((0.12 + 0.88 * fade) * glow);
-      const thin = (0.35 + 0.65 * fade) * grow;
-      this.q.setFromAxisAngle(this.up, Math.PI / 2 - a + 0.35 * this.side);
-      this.v.set(cx, y + ((c.o + c.c) / 2) * BAND, cz);
-      this.s.set(width * thin, Math.max(Math.abs(c.c - c.o) * BAND, 0.008) * (0.4 + 0.6 * fade), width * 0.8 * thin);
-      this.m.compose(this.v, this.q, this.s);
-      this.bodies.setMatrixAt(i, this.m);
-      this.bodies.setColorAt(i, this.col);
-      at.setXYZ(i, this.v.x, this.v.y, this.v.z);
-      const shine = (isUp ? 0.2 : 0.1) + (young === 0 ? 0.35 * (0.75 + 0.25 * Math.sin(t * 5)) + this.kick * 0.2 : 0);
-      tone.setXYZ(i, this.col.r * shine * fade, this.col.g * shine * fade, this.col.b * shine * fade);
-      size.setX(i, 0.7 + Math.abs(c.c - c.o) * 0.9);
-      this.v.y = y + ((c.h + c.l) / 2) * BAND;
-      this.s.set(width * 0.11 * thin, Math.max((c.h - c.l) * BAND, 0.008) * (0.4 + 0.6 * fade), width * 0.11 * thin);
-      this.m.compose(this.v, this.q, this.s);
-      this.wicks.setMatrixAt(i, this.m);
-      this.wicks.setColorAt(i, this.col);
+      if (this.mood && young < 14) this.col.copy(this.mood.kind === "success" ? GREEN : RED);
+      else this.col.copy(isUp ? AMBER : EMBER);
+      const live = young === 0 ? 1.15 + 0.15 * Math.sin(t * 5) + this.kick * 0.25 : 1;
+      this.col.multiplyScalar((isUp ? 0.92 : 0.8) * live * seen(back) * grow * glow);
+      const mid = (c.h + c.l) / 2;
+      at.setXYZ(i, this.chartX(back), slope(back) + mid * BAND, depth(back));
+      box.setXYZW(
+        i,
+        half * grow,
+        Math.max(Math.abs(c.c - c.o) * BAND * 0.5, 0.005),
+        ((c.o + c.c) / 2 - mid) * BAND,
+        Math.max((c.h - c.l) * BAND * 0.5, 0.006),
+      );
+      tone.setXYZW(i, this.col.r, this.col.g, this.col.b, 0);
     }
-    this.bodies.instanceMatrix.needsUpdate = this.wicks.instanceMatrix.needsUpdate = true;
-    if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
-    if (this.wicks.instanceColor) this.wicks.instanceColor.needsUpdate = true;
-    at.needsUpdate = tone.needsUpdate = size.needsUpdate = true;
-    this.glowMat.uniforms.uSize!.value = radiusPx * 0.3 * this.dpr;
-    this.glowMat.uniforms.uGlow!.value = 1;
+    this.ghosts.forEach((g, k) => {
+      const i = CANDLES + k;
+      const back = (g.back + scroll * 0.55) % CANDLES;
+      const a = 0.15 * g.k * seen(back) * smooth(0, 5, back) * (0.8 + 0.2 * Math.sin(t * 0.7 + k * 2.1)) * glow;
+      at.setXYZ(i, this.chartX(back), slope(back) + g.up, depth(back) - 0.02);
+      box.setXYZW(i, half * 1.25, g.tall, 0, g.tall * 1.5);
+      tone.setXYZW(i, AMBER.r * a, AMBER.g * a, AMBER.b * a, 0.012);
+    });
+    RAYS.forEach((r, k) => {
+      const i = CANDLES + GHOSTS + k;
+      const top = trend(r.back);
+      const a = r.k * (0.8 + 0.2 * Math.sin(t * 0.9 + k * 3)) * glow;
+      at.setXYZ(i, this.chartX(r.back), (top + r.foot) / 2, depth(r.back));
+      box.setXYZW(i, 0.001, 0, 0, ((top - r.foot) / 2) * 1.25);
+      tone.setXYZW(i, AMBER.r * a, AMBER.g * a, AMBER.b * a, 0);
+    });
+    at.needsUpdate = box.needsUpdate = tone.needsUpdate = true;
+
+    const lineColor = this.lineMat.uniforms.uColor!.value as Color;
+    lineColor.copy(AMBER);
+    if (this.mood) lineColor.lerp(error ? RED : GREEN, moodK);
+    this.lineMat.uniforms.uTime!.value = t;
+    this.lineMat.uniforms.uGlow!.value = glow;
+
+    const spot = this.glows.geometry.getAttribute("position") as BufferAttribute;
+    const shade = this.glows.geometry.getAttribute("aColor") as BufferAttribute;
+    const size = this.glows.geometry.getAttribute("aSize") as BufferAttribute;
+    const light = (i: number, x: number, y: number, z: number, k: number, d: number) => {
+      spot.setXYZ(i, x, y, z);
+      shade.setXYZ(i, lineColor.r * k, lineColor.g * k, lineColor.b * k);
+      size.setX(i, d);
+    };
+    for (let k = 0; k < NODES; k++) {
+      const back = (k * NODE_GAP + scroll) % (NODES * NODE_GAP);
+      const twinkle = 0.75 + 0.25 * Math.sin(t * 1.7 + k * 1.9);
+      light(
+        k,
+        this.chartX(back),
+        trend(back),
+        depth(back) + 0.02,
+        seen(back) * smooth(0, 3, back) * twinkle * glow,
+        0.8 + 0.35 * ((k * 5) % 3),
+      );
+    }
+    RAYS.forEach((r, k) =>
+      light(NODES + k, this.chartX(r.back), r.foot, depth(r.back), 1.7 * r.k * (0.8 + 0.2 * Math.sin(t * 1.3 + k)) * glow, 1.9),
+    );
+    const now = this.candles[CANDLES - 1]!;
+    light(NODES + RAYS.length, this.chartX(frac), slope(frac) + now.c * BAND, depth(frac) + 0.02, (0.35 + this.kick * 0.4) * glow, 1.6);
+    spot.needsUpdate = shade.needsUpdate = size.needsUpdate = true;
+    this.glowMat.uniforms.uSize!.value = radiusPx * 0.085 * this.dpr;
 
     if (this.shockT >= 0) {
       this.shock.visible = true;
