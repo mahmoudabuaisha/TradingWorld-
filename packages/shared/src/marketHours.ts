@@ -1,8 +1,9 @@
 import type { Instrument } from "./instruments.js";
+import { dateKey, fxOpen, usMarketHolidays } from "./zones.js";
 
 export interface MarketState {
   open: boolean;
-  reason?: "weekend" | "after_hours" | "always_open";
+  reason?: "weekend" | "holiday" | "after_hours" | "always_open";
 }
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -22,7 +23,7 @@ export function localClock(ms: number, timeZone: string): { weekday: number; min
 }
 
 /**
- * Coarse market calendar — enough to tell "closed" from "stale". Exchange holidays are not modelled (documented).
+ * Coarse market calendar — enough to tell "closed" from "stale". US exchange holidays are computed; other venues' are not modelled.
  * - crypto: 24/7
  * - forex, metals, commodities (spot / CFD): Sunday 17:00 → Friday 17:00 New York time
  * - indices, stocks: the regular session 09:30–16:00 in the instrument's exchange time zone, Monday–Friday
@@ -34,16 +35,14 @@ export function marketState(instrument: Pick<Instrument, "assetClass" | "session
     case "forex":
     case "metal":
     case "commodity": {
-      const { weekday, minutes } = localClock(nowMs, "America/New_York");
-      const rollover = 17 * 60;
-      if (weekday === 6 || (weekday === 0 && minutes < rollover) || (weekday === 5 && minutes >= rollover))
-        return { open: false, reason: "weekend" };
-      return { open: true };
+      return fxOpen(nowMs);
     }
     default: {
       const tz = instrument.sessionTimezone && instrument.sessionTimezone !== "UTC" ? instrument.sessionTimezone : "America/New_York";
       const { weekday, minutes } = localClock(nowMs, tz);
       if (weekday === 0 || weekday === 6) return { open: false, reason: "weekend" };
+      if (tz === "America/New_York" && usMarketHolidays(Number(dateKey(nowMs, tz).slice(0, 4))).some((h) => h.date === dateKey(nowMs, tz)))
+        return { open: false, reason: "holiday" };
       if (minutes < 9 * 60 + 30 || minutes >= 16 * 60) return { open: false, reason: "after_hours" };
       return { open: true };
     }

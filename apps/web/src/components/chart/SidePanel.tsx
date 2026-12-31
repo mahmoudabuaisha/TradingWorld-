@@ -1,163 +1,134 @@
 "use client";
 import type { AnalysisResult, Zone } from "@tradingworld/analysis-engine";
-import { describeRegime, biasLabel } from "@tradingworld/analysis-engine";
+import { biasLabel, describeRegime, levelName } from "@tradingworld/analysis-engine";
 import { useApp } from "@/store/useApp";
-import { t } from "@/i18n/dictionary";
-import { BiasCompass } from "../marks/BiasCompass";
+import { Badge, Note, useL } from "../ui/kit";
 
-function ZoneItem({
-  z,
-  precision,
-  locale,
-  selected,
-  onSelect,
-}: {
-  z: Zone;
-  precision: number;
-  locale: "ar" | "en";
-  selected?: string;
-  onSelect: (z: Zone) => void;
-}) {
+export const ZONE_STATUS: Record<Zone["status"], [string, string]> = {
+  DETECTED: ["مكتشفة", "Detected"],
+  CONFIRMED: ["مؤكدة", "Confirmed"],
+  ACTIVE: ["نشطة", "Active"],
+  TESTED: ["مختبرة", "Tested"],
+  REACTED: ["تفاعلت", "Reacted"],
+  WEAKENED: ["ضعفت", "Weakened"],
+  INVALIDATED: ["ملغاة", "Invalidated"],
+};
+function ZoneItem({ z, precision, selected, onSelect }: { z: Zone; precision: number; selected?: string; onSelect: (z: Zone) => void }) {
+  const { L } = useL();
   const dead = z.status === "INVALIDATED";
   return (
     <li>
       <button
         onClick={() => onSelect(z)}
-        className={`grid w-full grid-cols-[12px_1fr_auto] items-start gap-2 rounded border px-2 py-1.5 text-start text-xs transition ${selected === z.id ? "border-accent-line bg-raised" : "border-hair hover:bg-raised"} ${dead ? "opacity-70" : ""}`}
+        aria-pressed={selected === z.id}
+        className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-start transition-colors ${selected === z.id ? "border-accent bg-accent-wash" : "border-hair hover:bg-hover"} ${dead ? "opacity-60" : ""}`}
       >
-        <span className={`sw mt-0.5 h-8 ${z.direction === "bullish" ? "hatch-up" : "hatch-down"} ${dead ? "opacity-40" : ""}`} />
-        <span className="min-w-0">
-          <span className={`block leading-snug ${dead ? "line-through decoration-stamp/70" : ""}`}>
-            {locale === "ar" ? z.nameAr : z.name}
-          </span>
-          <span className="mono block text-2xs text-ink-3">
-            {z.status}
-            {z.tests ? ` · TESTED x${z.tests}` : ""} · {z.bottom.toFixed(precision)} – {z.top.toFixed(precision)}
+        <span className={`h-9 w-1 flex-none rounded ${z.direction === "bullish" ? "bg-up" : "bg-down"}`} />
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm ${dead ? "line-through" : ""}`}>{L(z.nameAr, z.name)}</span>
+          <span className="block text-xs text-ink-3">
+            {L(...ZONE_STATUS[z.status])} · <bdi className="num">{`${z.bottom.toFixed(precision)} – ${z.top.toFixed(precision)}`}</bdi>
           </span>
         </span>
-        {dead ? <span className="stamp !px-1.5 !py-0 text-[9px]">INV</span> : <span className="mono text-sm font-semibold">{z.score}</span>}
+        {!dead && <span className="num text-base font-semibold">{z.score}</span>}
       </button>
     </li>
   );
 }
-
-/** The legend column of the map sheet: context rows, the bias compass, the zone index, key levels. */
+/** What the engine reads on this chart: context, higher timeframes, zones, key levels. */
 export function SidePanel({
   analysis,
   precision,
   selected,
   onSelect,
-  provider,
+  empty,
 }: {
   analysis?: AnalysisResult;
   precision: number;
   selected?: string;
   onSelect: (z: Zone) => void;
-  provider?: { id: string; live: boolean; message?: string; state?: string };
+  empty: string;
 }) {
-  const { locale, showLowQuality, toggleLowQuality, showInvalidated, toggleInvalidated } = useApp();
-  if (!analysis) return <div className="sheet p-4 text-sm text-ink-3">{t(locale, "common", "loading")}</div>;
-  const r = analysis.base.regime;
-  const lastSweep = analysis.base.sweeps.filter((s) => s.reclaimed).slice(-1)[0];
-  const lastEvent = analysis.base.structure.events.slice(-1)[0];
-  const live = analysis.zones.filter((z) => z.status !== "INVALIDATED");
-  const dead = analysis.zones.filter((z) => z.status === "INVALIDATED");
+  const { L, T, ar } = useL();
+  const { showLowQuality, toggleLowQuality, showInvalidated, toggleInvalidated } = useApp();
+  if (!analysis)
+    return (
+      <div className="p-3">
+        <Note icon="info">{empty}</Note>
+      </div>
+    );
+  const sweep = analysis.base.sweeps.filter((s) => s.reclaimed).at(-1);
+  const event = analysis.base.structure.events.at(-1);
+  const zones = [...analysis.zones].sort(
+    (a, b) => Number(a.status === "INVALIDATED") - Number(b.status === "INVALIDATED") || b.score - a.score,
+  );
   const rows: [string, string][] = [
-    [t(locale, "chart", "marketRegime"), describeRegime(r)[locale]],
-    [t(locale, "chart", "structure"), biasLabel(analysis.base.bias)[locale] + (lastEvent ? ` · ${lastEvent.kind}` : "")],
+    [L("حالة السوق", "Market state"), T(describeRegime(analysis.base.regime))],
+    [L("الهيكل", "Structure"), T(biasLabel(analysis.base.bias)) + (event ? ` · ${event.kind}` : "")],
     [
-      t(locale, "chart", "liquidity"),
-      lastSweep
-        ? locale === "ar"
-          ? `سحب ${lastSweep.side === "sell-side" ? "سيولة البيع" : "سيولة الشراء"} عند ${lastSweep.level.toFixed(precision)}`
-          : `${lastSweep.side} sweep at ${lastSweep.level.toFixed(precision)}`
+      L("آخر سحب سيولة", "Last liquidity sweep"),
+      sweep
+        ? `${sweep.side === "sell-side" ? L("سيولة البيع", "Sell-side") : L("سيولة الشراء", "Buy-side")} ${sweep.level.toFixed(precision)}`
         : "—",
     ],
-    [t(locale, "chart", "session"), `${analysis.session.current}${analysis.session.overlap ? " · LDN/NY" : ""}`],
   ];
+  const head = "mb-2 text-sm font-semibold";
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto border-s border-hair">
-      <div className="border-b border-hair px-3 py-2.5">
-        <div className="flex items-center justify-between">
-          <span className="eyebrow">CONTEXT</span>
-          <span className={`chip ${provider?.live ? "text-up-ink" : "text-down-ink"}`} title={provider?.message}>
-            {provider?.id ?? "?"} · {provider?.state ?? (provider?.live ? "LIVE" : "STALE")}
-          </span>
-        </div>
-        <dl className="mt-2 space-y-1 text-xs">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-2 border-b border-dashed border-hair pb-1">
-              <dt className="text-ink-3">{k}</dt>
-              <dd className="text-end">{v}</dd>
-            </div>
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
+      <dl className="space-y-1.5 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-ink-3">{k}</dt>
+            <dd className="text-end">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <section>
+        <h3 className={head}>{L("الفريمات الأعلى", "Higher timeframes")}</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {analysis.htf.map((h) => (
+            <Badge key={h.timeframe} tone={h.bias === "bullish" ? "up" : h.bias === "bearish" ? "down" : undefined}>
+              <span className="num">{h.timeframe}</span> {T(biasLabel(h.bias))}
+            </Badge>
           ))}
-        </dl>
-      </div>
-      <div className="border-b border-hair px-3 py-2.5">
-        <div className="flex items-center justify-between">
-          <span className="eyebrow">BIAS COMPASS</span>
-          <span
-            className={`chip ${analysis.htfBias === "bullish" ? "text-up-ink" : analysis.htfBias === "bearish" ? "text-down-ink" : ""}`}
-          >
-            {t(locale, "chart", "dominant")} · {biasLabel(analysis.htfBias)[locale]}
-          </span>
         </div>
-        <div className="mt-2">
-          <BiasCompass frames={analysis.htf.map((h) => ({ timeframe: h.timeframe, bias: h.bias }))} size={50} />
-        </div>
-      </div>
-      <div className="border-b border-hair px-3 py-2.5">
-        <div className="flex items-center justify-between">
-          <span className="eyebrow">ZONES</span>
-          <span className="mono text-2xs text-ink-3">
-            v{analysis.engineVersion} · {analysis.scoringVersion}
-          </span>
-        </div>
-        <ul className="mt-2 space-y-1.5">
-          {live.map((z) => (
-            <ZoneItem key={z.id} z={z} precision={precision} locale={locale} selected={selected} onSelect={onSelect} />
+      </section>
+      <section>
+        <h3 className={head}>
+          {L("المناطق", "Zones")} <span className="num text-ink-3">{analysis.zones.length}</span>
+        </h3>
+        <ul className="space-y-1.5">
+          {zones.map((z) => (
+            <ZoneItem key={z.id} z={z} precision={precision} selected={selected} onSelect={onSelect} />
           ))}
-          {live.length === 0 && (
-            <li className="text-xs text-ink-3">
-              {locale === "ar" ? "لم يجد المحرك منطقة تتجاوز حد الجودة." : "The engine found no zone above the quality threshold."}
-            </li>
-          )}
         </ul>
-        {dead.length > 0 && (
-          <>
-            <div className="mt-3 flex items-center justify-between">
-              <span className="eyebrow text-stamp">{t(locale, "chart", "recentlyInvalidated")}</span>
-              <span className="mono text-2xs text-ink-3">{dead.length}</span>
-            </div>
-            <ul className="mt-1.5 space-y-1.5">
-              {dead.map((z) => (
-                <ZoneItem key={z.id} z={z} precision={precision} locale={locale} selected={selected} onSelect={onSelect} />
-              ))}
-            </ul>
-          </>
+        {!zones.length && (
+          <p className="text-sm text-ink-3">{L("لا منطقة تتجاوز حد الجودة الآن.", "No zone is above the quality threshold now.")}</p>
         )}
-        <div className="mt-2 space-y-1 text-[11px] text-ink-3">
+        <div className="mt-3 space-y-1.5 text-xs text-ink-2">
           <label className="flex items-center gap-2">
-            <input type="checkbox" id="show-low-quality" checked={showLowQuality} onChange={toggleLowQuality} className="accent-ink" />
-            {t(locale, "chart", "showLow")} · {analysis.hiddenLowQuality}
+            <input type="checkbox" checked={showLowQuality} onChange={toggleLowQuality} />
+            {L("أظهر المناطق منخفضة الجودة", "Show low-quality zones")} (<span className="num">{analysis.hiddenLowQuality}</span>)
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" id="show-invalidated" checked={showInvalidated} onChange={toggleInvalidated} className="accent-ink" />
-            {t(locale, "chart", "showInvalidated")}
+            <input type="checkbox" checked={showInvalidated} onChange={toggleInvalidated} />
+            {L("أظهر الملغاة حديثًا", "Show recently invalidated")}
           </label>
         </div>
-      </div>
-      <div className="px-3 py-2.5">
-        <span className="eyebrow">KEY LEVELS</span>
-        <ul className="mt-2 space-y-1 text-xs">
+      </section>
+      <section>
+        <h3 className={head}>{L("مستويات مهمة", "Key levels")}</h3>
+        <ul className="space-y-1.5 text-sm">
           {analysis.keyLevels.slice(0, 6).map((k) => (
             <li key={k.id} className="flex justify-between gap-2">
-              <span className="truncate text-ink-2">{k.label}</span>
-              <span className="mono">{k.price.toFixed(precision)}</span>
+              <span className="truncate text-ink-2" dir={ar ? undefined : "ltr"}>
+                {levelName(k.label, ar)}
+              </span>
+              <span className="num">{k.price.toFixed(precision)}</span>
             </li>
           ))}
         </ul>
-      </div>
+      </section>
     </div>
   );
 }

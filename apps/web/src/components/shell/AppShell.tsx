@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp, applyTheme, applyPalette } from "@/store/useApp";
 import { DISCLAIMER } from "@tradingworld/shared";
@@ -7,15 +7,17 @@ import { Rail } from "./Rail";
 import { SheetBar } from "./SheetBar";
 import { MobileBar } from "./MobileBar";
 import { CommandBar } from "../CommandBar";
+import { ConfirmHost, Loading, Toasts } from "../ui/kit";
+import { ConflictHost } from "../ui/ConflictHost";
+import { TimerHost } from "../tools/TimerHost";
+import { usePrefsSync } from "@/hooks/usePrefsSync";
 
-/**
- * Kharita shell: a map sheet. The rail of atlases on the start side, the sheet bar across the top,
- * the field in the middle, the disclaimer as the sheet's footer rule.
- */
+/** The frame of every page: the menu on the start side, the bar on top, the page, the disclaimer under it. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { locale, theme, palette } = useApp();
   const pathname = usePathname();
   const [cmdOpen, setCmdOpen] = useState(false);
+  usePrefsSync();
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -41,8 +43,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setCmdOpen(false);
   }, [pathname]);
 
-  // the sign-in screen is its own full-bleed stage, outside the sheet
-  if (pathname === "/login") return <>{children}</>;
+  // the sign-in screen is its own full-bleed stage
+  if (pathname === "/login") return <Suspense>{children}</Suspense>;
 
   return (
     <div className="flex min-h-screen">
@@ -52,16 +54,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
         <SheetBar onSearch={() => setCmdOpen(true)} />
-        <main id="main" className="flex-1 px-4 py-4 md:px-6 md:py-5">
-          {children}
+        <main id="main" key={pathname} className="page-in mx-auto w-full max-w-[1680px] flex-1 px-3 py-4 md:px-6 md:py-6">
+          <Suspense fallback={<Loading />}>{children}</Suspense>
         </main>
-        <footer className="hidden border-t border-hair px-6 py-2.5 text-[11px] text-ink-3 md:flex md:items-center md:justify-between md:gap-4">
-          <span>{DISCLAIMER[locale]}</span>
-          <span className="eyebrow shrink-0">Analysis, not advice</span>
-        </footer>
+        <footer className="hidden border-t border-hair px-6 py-2.5 text-xs text-ink-3 md:block">{DISCLAIMER[locale]}</footer>
         <MobileBar />
       </div>
       {cmdOpen && <CommandBar onClose={() => setCmdOpen(false)} />}
+      <ConfirmHost />
+      <ConflictHost />
+      <TimerHost />
+      <Toasts />
     </div>
   );
 }

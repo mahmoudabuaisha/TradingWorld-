@@ -57,9 +57,9 @@ export const api = {
     request<{ ok: boolean; engineVersion: string; providers: ProviderStatus[]; routes: Routes; warnings: string[]; ai: string }>("/health"),
   feeds: () => request<FeedsResponse>("/feeds"),
   /** `source` pins the request to one price source (DATA-03); without it the instrument's default answers */
-  candles: (symbol: string, timeframe: Timeframe, limit = 500, source?: ProviderId) =>
+  candles: (symbol: string, timeframe: Timeframe, limit = 500, source?: ProviderId, to?: number) =>
     request<{ candles: Candle[]; provider: string; status: ProviderStatus; feed: FeedStatus }>(
-      `/candles?symbol=${symbol}&timeframe=${timeframe}&limit=${limit}${source ? `&source=${source}` : ""}`,
+      `/candles?symbol=${symbol}&timeframe=${timeframe}&limit=${limit}${source ? `&source=${source}` : ""}${to ? `&to=${to}` : ""}`,
     ),
   analysis: (symbol: string, timeframe: Timeframe, includeLowQuality = false, includeInvalidated = false, source?: ProviderId) =>
     request<AnalysisResult>(
@@ -73,7 +73,14 @@ export const api = {
   overview: (symbols: string[]) => request<{ rows: OverviewRow[]; generatedAt: number }>(`/overview?symbols=${symbols.join(",")}`),
   register: (b: { email: string; password: string; displayName: string }) =>
     request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(b) }),
-  login: (b: { email: string; password: string }) => request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(b) }),
+  /** a session, or a ticket to answer with a code when the account has two-step sign-in */
+  login: (b: { email: string; password: string }) =>
+    request<AuthResponse | { twoFactor: true; ticket: string }>("/auth/login", { method: "POST", body: JSON.stringify(b) }),
+  twoFactor: (b: { ticket: string; code: string }) => request<AuthResponse>("/auth/2fa", { method: "POST", body: JSON.stringify(b) }),
+  authMethods: () => request<{ password: boolean; reset: boolean; google: boolean }>("/auth/methods"),
+  forgotPassword: (b: { email: string }) => request<{ ok: true }>("/auth/forgot", { method: "POST", body: JSON.stringify(b) }),
+  resetPassword: (b: { token: string; password: string }) =>
+    request<{ ok: true }>("/auth/reset", { method: "POST", body: JSON.stringify(b) }),
   alerts: (token: string) => request<{ alerts: Alert[] }>("/alerts", {}, token),
   createAlert: (
     token: string,
@@ -107,7 +114,7 @@ export const api = {
     request<AdminFeedback>(`/admin/feedback${includeDemo ? "?includeDemo=1" : ""}`, {}, token),
   drawings: (token: string, symbol: string) =>
     request<{ drawings: Drawing[] }>(`/drawings?symbol=${encodeURIComponent(symbol)}`, {}, token),
-  createDrawing: (token: string, b: { symbol: string; kind: DrawingKind; points: DrawingPoint[] }) =>
+  createDrawing: (token: string, b: { symbol: string; kind: DrawingKind; points: DrawingPoint[]; text?: string }) =>
     request<{ drawing: Drawing }>("/drawings", { method: "POST", body: JSON.stringify(b) }, token),
   updateDrawing: (token: string, id: string, points: DrawingPoint[]) =>
     request<{ drawing: Drawing }>(`/drawings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ points }) }, token),
@@ -378,7 +385,7 @@ export interface AdminOverview {
   users: number;
   zonesLogged: number;
   providers: ProviderStatus[];
-  engine: { version: string; scoring: string; weights: Record<string, number> };
+  engine: { version: string; scoring: string; weights?: Record<string, number> };
   ai: string;
   modules: { id: string; status: string; phase: string }[];
   memory: number;

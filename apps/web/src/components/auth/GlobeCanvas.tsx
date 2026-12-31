@@ -62,7 +62,7 @@ export function GlobeCanvas({
     let cleanup = () => {};
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     void import("./GlobeScene")
-      .then(({ GlobeScene }) => {
+      .then(async ({ GlobeScene }) => {
         if (disposed) return;
         const s = new GlobeScene(el, { reducedMotion, mirrored, sessions: () => sessionsRef.current() });
         scene.current = s;
@@ -75,7 +75,6 @@ export function GlobeCanvas({
         if (pending.current) s.go(pending.current.pose, pending.current.ms);
         pending.current = undefined;
         s.start();
-        setState("ready");
 
         const onMove = (e: PointerEvent) => s.point((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
         let dragging: { x: number; y: number } | undefined;
@@ -105,6 +104,8 @@ export function GlobeCanvas({
           scene.current = undefined;
           base.current = last.current; // a rebuilt scene starts where this one stood
         };
+        await s.ready;
+        if (!disposed) setState("ready");
       })
       .catch(() => {
         // no WebGL (or the chunk did not load): the still globe stays

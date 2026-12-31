@@ -5,6 +5,7 @@ import type { Zone } from "@tradingworld/analysis-engine";
 import { FEEDBACK_COMMENT_MAX, zoneTrackKey } from "@tradingworld/shared";
 import { api, type ZoneFeedback as Feedback } from "@/lib/api";
 import { useApp } from "@/store/useApp";
+import { useDates } from "../ui/kit";
 
 export interface TrackContext {
   symbol: string;
@@ -20,6 +21,7 @@ export interface TrackContext {
 export function ZoneFeedback({ zone, ctx }: { zone: Zone; ctx: TrackContext }) {
   const { locale, token } = useApp();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const dates = useDates();
   const key = zoneTrackKey(ctx, zone);
   const [saved, setSaved] = useState<Feedback | null>();
   const [useful, setUseful] = useState<boolean>();
@@ -103,9 +105,11 @@ export function ZoneFeedback({ zone, ctx }: { zone: Zone; ctx: TrackContext }) {
   return (
     <div className="border-t border-hair pt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="eyebrow">FIELD NOTE · {L("رأيك", "Your note")}</span>
+        <h4 className="font-semibold">{L("رأيك في المنطقة", "Your view of this zone")}</h4>
         {saved && (
-          <span className="mono text-2xs text-ink-3">SAVED {new Date(saved.updatedAt).toISOString().slice(5, 16).replace("T", " ")}Z</span>
+          <span className="text-xs text-ink-3">
+            {L("حُفظ", "Saved")} {dates.full(saved.updatedAt)}
+          </span>
         )}
       </div>
       <p className="mt-1 text-xs text-ink-2">{L("هل كان هذا التحليل مفيدًا لك؟", "Was this analysis useful to you?")}</p>

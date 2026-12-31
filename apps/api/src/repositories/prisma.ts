@@ -1,7 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { PrismaClient, Prisma } from "@tradingworld/db";
 import { DEFAULT_INSTRUMENTS, type Role, type Drawing, type DrawingKind, type DrawingPoint, type Delivery } from "@tradingworld/shared";
 import type { Zone, OutcomeLabel } from "@tradingworld/analysis-engine";
+import { KeyTakenError } from "./memory.js";
 import type {
+  Doc,
+  DocQuery,
+  DeviceSession,
+  StoredFile,
+  TradeMeta,
   Repositories,
   User,
   Alert,
@@ -74,6 +81,7 @@ const toDrawing = (d: DbDrawing): Drawing => ({
   symbol: d.symbol,
   kind: d.kind as DrawingKind,
   points: d.points as unknown as DrawingPoint[],
+  text: d.text ?? undefined,
   createdAt: ms(d.createdAt),
   updatedAt: ms(d.updatedAt),
 });
@@ -105,7 +113,66 @@ const toUser = (u: DbUser): User => ({
   role: u.role as Role,
   createdAt: ms(u.createdAt),
   settings: (u.settings ?? {}) as Record<string, unknown>,
+  status: u.status as User["status"],
+  plan: u.plan as User["plan"],
+  username: opt(u.username),
+  memberNo: u.memberNo,
+  twoFactorSecret: opt(u.twoFactorSecret),
+  security: (u.security ?? {}) as User["security"],
 });
+type DbDoc = Prisma.DocGetPayload<object>;
+const toDoc = (d: DbDoc): Doc => ({
+  id: d.id,
+  collection: d.collection,
+  ownerId: opt(d.ownerId),
+  scopeId: opt(d.scopeId),
+  key: opt(d.key),
+  status: opt(d.status),
+  data: d.data as Record<string, unknown>,
+  version: d.version,
+  createdAt: ms(d.createdAt),
+  updatedAt: ms(d.updatedAt),
+  deletedAt: optMs(d.deletedAt),
+});
+const toSession = (s: Prisma.SessionGetPayload<object>): DeviceSession => ({
+  id: s.id,
+  userId: s.userId,
+  device: opt(s.device),
+  ip: opt(s.ip),
+  createdAt: ms(s.createdAt),
+  lastSeenAt: ms(s.lastSeenAt),
+  expiresAt: ms(s.expiresAt),
+});
+const FILE_INFO = {
+  id: true,
+  ownerId: true,
+  scopeId: true,
+  visibility: true,
+  mime: true,
+  name: true,
+  size: true,
+  createdAt: true,
+} as const;
+const toFile = (f: Prisma.FileGetPayload<{ select: typeof FILE_INFO }>): StoredFile => ({
+  id: f.id,
+  ownerId: f.ownerId,
+  scopeId: opt(f.scopeId),
+  visibility: f.visibility as StoredFile["visibility"],
+  mime: f.mime,
+  name: f.name,
+  size: f.size,
+  createdAt: ms(f.createdAt),
+});
+const oneOf = (v: string | string[] | undefined) => (v === undefined ? undefined : Array.isArray(v) ? { in: v } : v);
+const docWhere = (q: Omit<DocQuery, "limit" | "order">): Prisma.DocWhereInput => ({
+  collection: oneOf(q.collection),
+  ownerId: q.ownerId,
+  scopeId: oneOf(q.scopeId),
+  status: oneOf(q.status),
+  ...(q.since === undefined ? { deletedAt: null } : { updatedAt: { gt: new Date(q.since) } }),
+  ...(q.before === undefined ? {} : { createdAt: { lt: new Date(q.before) } }),
+});
+const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 const toAlert = (a: DbAlert): Alert => ({
   id: a.id,
   userId: a.userId,
@@ -165,6 +232,15 @@ const toTrade = (t: DbTrade): JournalTrade => ({
   emotion: opt(t.emotion),
   notes: opt(t.notes),
   zoneId: opt(t.zoneId),
+  mode: t.mode as JournalTrade["mode"],
+  status: t.status as JournalTrade["status"],
+  accountId: opt(t.accountId),
+  timeframe: opt(t.timeframe),
+  currency: opt(t.currency),
+  gross: opt(t.gross),
+  fees: opt(t.fees),
+  net: opt(t.net),
+  meta: (t.meta ?? {}) as TradeMeta,
   createdAt: ms(t.createdAt),
 });
 
@@ -184,6 +260,15 @@ const TRADE_FIELDS = [
   "emotion",
   "notes",
   "zoneId",
+  "mode",
+  "status",
+  "accountId",
+  "timeframe",
+  "currency",
+  "gross",
+  "fees",
+  "net",
+  "meta",
 ] as const;
 
 export interface PrismaRepositories extends Repositories {
@@ -240,6 +325,9 @@ export function createPrismaRepositories(databaseUrl: string, opts: { client?: P
               passwordHash: u.passwordHash,
               role: u.role,
               settings: json(u.settings ?? {}),
+              status: u.status,
+              plan: u.plan,
+              username: u.username,
             },
           }),
         );
@@ -262,12 +350,189 @@ export function createPrismaRepositories(databaseUrl: string, opts: { client?: P
         if (patch.passwordHash !== undefined) data.passwordHash = patch.passwordHash;
         if (patch.role !== undefined) data.role = patch.role;
         if (patch.settings !== undefined) data.settings = json(patch.settings);
+        if (patch.status !== undefined) data.status = patch.status;
+        if (patch.plan !== undefined) data.plan = patch.plan;
+        if (patch.username !== undefined) data.username = patch.username;
+        if ("twoFactorSecret" in patch) data.twoFactorSecret = patch.twoFactorSecret ?? null;
+        if (patch.security !== undefined) data.security = json(patch.security);
         try {
           return toUser(await db.user.update({ where: { id }, data }));
         } catch (e) {
           if (isNotFound(e)) return undefined;
+          if (isUnique(e)) throw new KeyTakenError(patch.username ?? patch.email ?? "");
           throw e;
         }
+      },
+      async byUsername(name) {
+        const u = await db.user.findUnique({ where: { username: name.toLowerCase() } });
+        return u ? toUser(u) : undefined;
+      },
+      async remove(id) {
+        // every table that belongs to a user cascades from this row; audit entries stay, without the actor
+        return (await db.user.deleteMany({ where: { id } })).count > 0;
+      },
+    },
+
+    sessions: {
+      async create(s) {
+        const id = randomUUID();
+        return toSession(
+          await db.session.create({
+            data: { id, tokenHash: id, userId: s.userId, device: s.device, ip: s.ip, expiresAt: new Date(s.expiresAt) },
+          }),
+        );
+      },
+      async get(id) {
+        const s = await db.session.findUnique({ where: { id } });
+        return s && s.expiresAt > new Date() ? toSession(s) : undefined;
+      },
+      async list(userId) {
+        return (await db.session.findMany({ where: { userId, expiresAt: { gt: new Date() } }, orderBy: { lastSeenAt: "desc" } })).map(
+          toSession,
+        );
+      },
+      async touch(id, at) {
+        await db.session.updateMany({ where: { id }, data: { lastSeenAt: new Date(at) } });
+      },
+      async remove(id, userId) {
+        return (await db.session.deleteMany({ where: { id, userId } })).count > 0;
+      },
+      async removeAll(userId, except) {
+        return (await db.session.deleteMany({ where: { userId, ...(except ? { id: { not: except } } : {}) } })).count;
+      },
+    },
+
+    docs: {
+      async create({ keep, ...d }) {
+        try {
+          return toDoc(
+            await db.doc.create({
+              data: {
+                id: d.id,
+                collection: d.collection,
+                ownerId: d.ownerId,
+                scopeId: d.scopeId,
+                key: d.key,
+                status: d.status,
+                data: json(d.data),
+                ...(keep ? { versions: { create: { version: 1, data: json(d.data), actorId: d.ownerId } } } : {}),
+              },
+            }),
+          );
+        } catch (e) {
+          if (isUnique(e)) throw new KeyTakenError(d.key ?? d.id ?? "");
+          throw e;
+        }
+      },
+      async get(collection, id) {
+        const d = await db.doc.findFirst({ where: { id, collection, deletedAt: null } });
+        return d ? toDoc(d) : undefined;
+      },
+      async byKey(collection, key) {
+        const d = await db.doc.findUnique({ where: { collection_key: { collection, key } } });
+        return d ? toDoc(d) : undefined;
+      },
+      async list(q) {
+        const where = docWhere(q);
+        if (q.text) {
+          // the words of the document, not its field names, would need a search index; the text of the JSON is enough here
+          const like = `%${q.text.replace(/[\\%_]/g, "\\$&")}%`;
+          const ids = await db.$queryRaw<{ id: string }[]>`
+            SELECT id FROM "Doc" WHERE "deletedAt" IS NULL AND data::text ILIKE ${like}
+              AND collection = ANY(${Array.isArray(q.collection) ? q.collection : [q.collection]})
+              ${q.ownerId ? Prisma.sql`AND "ownerId" = ${q.ownerId}` : Prisma.empty}
+            ORDER BY "updatedAt" DESC LIMIT 2000`;
+          where.id = { in: ids.map((x) => x.id) };
+        }
+        return (
+          await db.doc.findMany({
+            where,
+            orderBy: q.order === "created" ? { createdAt: "desc" } : { updatedAt: "desc" },
+            take: q.limit ?? 1000,
+          })
+        ).map(toDoc);
+      },
+      async count(q) {
+        return db.doc.count({ where: docWhere(q) });
+      },
+      async update(id, patch, opts = {}) {
+        const data: Prisma.DocUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: new Date() };
+        if (patch.data !== undefined) data.data = json(patch.data);
+        if (patch.status !== undefined) data.status = patch.status;
+        if (patch.scopeId !== undefined) data.scopeId = patch.scopeId;
+        if (patch.ownerId !== undefined) data.ownerId = patch.ownerId;
+        return db.$transaction(async (tx) => {
+          const n = await tx.doc.updateMany({
+            where: { id, deletedAt: null, ...(opts.expect === undefined ? {} : { version: opts.expect }) },
+            data,
+          });
+          const d = await tx.doc.findUnique({ where: { id } });
+          if (!d || d.deletedAt) return undefined;
+          if (!n.count) return { conflict: toDoc(d) };
+          if (opts.keep)
+            await tx.docVersion.create({
+              data: { docId: id, version: d.version, data: d.data as Prisma.InputJsonValue, actorId: opts.actorId },
+            });
+          return { doc: toDoc(d) };
+        });
+      },
+      async remove(id) {
+        const now = new Date();
+        const [n] = await db.$transaction([
+          db.doc.updateMany({
+            where: { id, deletedAt: null },
+            data: { data: {}, key: null, version: { increment: 1 }, updatedAt: now, deletedAt: now },
+          }),
+          db.docVersion.deleteMany({ where: { docId: id } }),
+        ]);
+        return n.count > 0;
+      },
+      async versions(id) {
+        return (await db.docVersion.findMany({ where: { docId: id }, orderBy: { version: "desc" } })).map((v) => ({
+          version: v.version,
+          at: ms(v.at),
+          actorId: opt(v.actorId),
+          data: v.data as Record<string, unknown>,
+        }));
+      },
+    },
+
+    files: {
+      async put(f) {
+        return toFile(
+          await db.file.create({
+            data: {
+              ownerId: f.ownerId,
+              scopeId: f.scopeId,
+              visibility: f.visibility,
+              mime: f.mime,
+              name: f.name,
+              size: f.data.byteLength,
+              data: Buffer.from(f.data),
+            },
+            select: FILE_INFO,
+          }),
+        );
+      },
+      async get(id) {
+        const f = await db.file.findUnique({ where: { id } });
+        return f ? { ...toFile(f), data: f.data } : undefined;
+      },
+      async info(id) {
+        const f = await db.file.findUnique({ where: { id }, select: FILE_INFO });
+        return f ? toFile(f) : undefined;
+      },
+      async list(ownerId) {
+        return (await db.file.findMany({ where: { ownerId }, select: FILE_INFO, orderBy: { createdAt: "desc" } })).map(toFile);
+      },
+      async usage(ownerId) {
+        return (await db.file.aggregate({ where: { ownerId }, _sum: { size: true } }))._sum.size ?? 0;
+      },
+      async setVisibility(id, visibility) {
+        await db.file.updateMany({ where: { id }, data: { visibility } });
+      },
+      async remove(id, ownerId) {
+        return (await db.file.deleteMany({ where: { id, ownerId } })).count > 0;
       },
     },
 
@@ -413,9 +678,22 @@ export function createPrismaRepositories(databaseUrl: string, opts: { client?: P
               emotion: t.emotion,
               notes: t.notes,
               zoneId: t.zoneId,
+              mode: t.mode,
+              status: t.status,
+              accountId: t.accountId,
+              timeframe: t.timeframe,
+              currency: t.currency,
+              gross: t.gross,
+              fees: t.fees,
+              net: t.net,
+              meta: json(t.meta),
             },
           }),
         );
+      },
+      async get(id, userId) {
+        const t = await db.trade.findFirst({ where: { id, userId } });
+        return t ? toTrade(t) : undefined;
       },
       async list(userId) {
         return (await db.trade.findMany({ where: { userId }, orderBy: { openedAt: "desc" } })).map(toTrade);
@@ -568,7 +846,9 @@ export function createPrismaRepositories(databaseUrl: string, opts: { client?: P
         return d ? toDrawing(d) : undefined;
       },
       async create(userId, d) {
-        return toDrawing(await db.drawing.create({ data: { userId, symbol: d.symbol, kind: d.kind, points: json(d.points) } }));
+        return toDrawing(
+          await db.drawing.create({ data: { userId, symbol: d.symbol, kind: d.kind, text: d.text ?? null, points: json(d.points) } }),
+        );
       },
       async update(id, userId, points) {
         const res = await db.drawing.updateMany({ where: { id, userId }, data: { points: json(points) } });

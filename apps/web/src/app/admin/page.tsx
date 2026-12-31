@@ -1,4 +1,10 @@
+import { Suspense } from "react";
 import { AdminView } from "@/components/admin/AdminView";
+
 export default function Page() {
-  return <AdminView />;
+  return (
+    <Suspense>
+      <AdminView />
+    </Suspense>
+  );
 }

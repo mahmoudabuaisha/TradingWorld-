@@ -1,4 +1,10 @@
+import { Suspense } from "react";
 import { RiskCalculator } from "@/components/tools/RiskCalculator";
+
 export default function Page() {
-  return <RiskCalculator mode="risk" />;
+  return (
+    <Suspense>
+      <RiskCalculator mode="risk" />
+    </Suspense>
+  );
 }

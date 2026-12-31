@@ -158,7 +158,7 @@ jobs:
         run: |
           B=https://localhost/api/v1
           login=$(curl -sk -X POST $B/auth/login -H 'content-type: application/json' -d '{"email":"admin@example.test","password":"ci-admin-password-123"}')
-          echo "$login" | grep -q '"role":"admin"' || { echo "admin login failed: $login"; exit 1; }
+          echo "$login" | grep -q '"role":"owner"' || { echo "admin login failed: $login"; exit 1; }
           reg=$(curl -sk -X POST $B/auth/register -H 'content-type: application/json' -d '{"email":"first@visitor.test","password":"visitor-pass-1","displayName":"Visitor"}')
           echo "$reg" | grep -q '"role":"user"' || { echo "first registration must not be admin: $reg"; exit 1; }
           echo "admin from ADMIN_EMAIL, first visitor is a user"
@@ -378,7 +378,7 @@ jobs:
           sudo -E env "PATH=$PATH" BACKUP_KEY="$(cat "$RUNNER_TEMP/saved-key")" deploy/restore.sh --latest --yes
           wait_api
           [[ "$(login first@visitor.test visitor-pass-1)" == *'"role":"user"'* ]]
-          [[ "$(login admin@example.test ci-admin-password-123)" == *'"role":"admin"'* ]]
+          [[ "$(login admin@example.test ci-admin-password-123)" == *'"role":"owner"'* ]]
           [[ "$(login admin@example.test new-server-password-456)" == *INVALID_CREDENTIALS* ]]
           diff <(sudo grep '^AGE-SECRET-KEY-' deploy/secrets/age-identity.txt) "$RUNNER_TEMP/saved-key"
           deploy/smoke-test.sh localhost

@@ -3,6 +3,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* a column never grows past the screen because of what is inside it */
+:where(.grid) > :where(*) {
+  min-width: 0;
+}
+
 /* ─────────────────────────────────────────────────────────────
    Design tokens — docs/12-design-system-kharita.md ("the gold skin").
    Black and gold: night is the default, day is ivory paper with the same gold.
@@ -14,37 +19,49 @@
    marks (hatch, candles, arcs) use --up/--down.
    ───────────────────────────────────────────────────────────── */
 :root {
+  /* TRADERWORLD interior design system: obsidian, surface, gold, white, muted, border, hover */
   --field: #0b0b0b;
-  --sheet: #131313;
-  --raised: #1c1c1c;
-  --hair: #272420;
-  --rule: #3b362c;
-  --ink: #f6f3ec;
-  --ink-2: #a8a39a;
-  --ink-3: #8c877d;
+  --sheet: #141414;
+  --raised: #1a1a1a;
+  --hover: #242424;
+  --hair: #2b3036;
+  --rule: #3b424b;
+  --ink: #ffffff;
+  --ink-2: #b4b4b4;
+  --ink-3: #959aa1;
   --accent: #d4af37;
-  --accent-hi: #f6dc8c;
-  --accent-lo: #8e6b1f;
+  --accent-hi: #e6c36c;
+  --accent-lo: #b8862b;
   --accent-ink: #dcb94a;
   --on-accent: #0b0b0b;
   --accent-wash: rgba(212, 175, 55, 0.12);
   --accent-line: rgba(212, 175, 55, 0.45);
+  --card-line: rgba(212, 175, 55, 0.3);
+  --card: linear-gradient(158deg, #1b1b1b 0%, #131313 46%, #0e0e0e 100%);
   --up: #10b981;
   --down: #ef4444;
   --up-ink: #19c08a;
   --down-ink: #f87171;
-  --stamp: #e879a6;
-  --up-wash: rgba(16, 185, 129, 0.16);
-  --down-wash: rgba(239, 68, 68, 0.16);
-  --flag: #f6f3ec;
-  --glow: radial-gradient(1100px 420px at 88% -120px, rgba(212, 175, 55, 0.09), transparent 70%);
-  --font-ui: "Space Grotesk", "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, "Segoe UI", Tahoma, sans-serif;
-  /* Arabic inside mono labels comes from the UI face, not from whatever monospace the system has */
-  --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --rail-w: 72px;
-  --bar-h: 48px;
+  --warn: #e0a52e;
+  --warn-ink: #e9b949;
+  --stamp: #f87171;
+  --up-wash: rgba(16, 185, 129, 0.14);
+  --down-wash: rgba(239, 68, 68, 0.14);
+  --warn-wash: rgba(224, 165, 46, 0.12);
+  --flag: #ffffff;
+  --assist: #7cc4ff;
+  --glow: radial-gradient(1100px 420px at 88% -120px, rgba(212, 175, 55, 0.08), transparent 70%);
+  --font-ui: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif;
+  /* numbers and labels: the same face with fixed-width digits */
+  --font-mono: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --rail-w: 232px;
+  --bar-h: 60px;
+  --text: 1;
   color-scheme: dark;
   accent-color: var(--accent);
+}
+:root[data-rail="mini"] {
+  --rail-w: 72px;
 }
 /* the previous engine pair, kept as an option: verdigris demand, amber supply (colourblind-safe) */
 :root[data-palette="kharita"] {
@@ -80,6 +97,13 @@
     --up-wash: rgba(15, 154, 107, 0.14);
     --down-wash: rgba(214, 61, 61, 0.14);
     --flag: #17130b;
+    --hover: #f1ead9;
+    --card: linear-gradient(158deg, #ffffff 0%, #fbf8f0 100%);
+    --card-line: rgba(138, 106, 18, 0.28);
+    --warn: #9a6a06;
+    --warn-ink: #7d5606;
+    --warn-wash: rgba(154, 106, 6, 0.1);
+    --assist: #14608f;
     --glow: radial-gradient(1100px 420px at 88% -120px, rgba(212, 175, 55, 0.16), transparent 70%);
     color-scheme: light;
   }
@@ -116,6 +140,13 @@
   --up-wash: rgba(15, 154, 107, 0.14);
   --down-wash: rgba(214, 61, 61, 0.14);
   --flag: #17130b;
+  --hover: #f1ead9;
+  --card: linear-gradient(158deg, #ffffff 0%, #fbf8f0 100%);
+  --card-line: rgba(138, 106, 18, 0.28);
+  --warn: #9a6a06;
+  --warn-ink: #7d5606;
+  --warn-wash: rgba(154, 106, 6, 0.1);
+  --assist: #14608f;
   --glow: radial-gradient(1100px 420px at 88% -120px, rgba(212, 175, 55, 0.16), transparent 70%);
   color-scheme: light;
 }
@@ -138,7 +169,7 @@ body {
     var(--field);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--text));
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
@@ -172,12 +203,39 @@ h3 {
     @apply not-sr-only fixed start-3 top-3 z-50 rounded border border-accent bg-accent px-3 py-2 text-sm text-on-accent;
   }
   /* surfaces */
+  .card,
   .sheet {
+    @apply rounded-lg;
+    border: 1px solid var(--card-line);
+    background: var(--card);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  }
+  /* tables, charts and long reading: matte, no gloss */
+  .matte {
     @apply rounded-lg border border-hair bg-sheet;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
   }
   .raised {
     @apply rounded border border-hair bg-raised;
+  }
+  .card-head {
+    @apply flex min-h-[46px] flex-wrap items-center justify-between gap-2 border-b border-hair px-4 py-2.5;
+  }
+  .card-title {
+    @apply flex items-center gap-2 text-[0.95rem] font-semibold text-ink;
+  }
+  .card-title > svg {
+    color: var(--accent);
+    flex: none;
+  }
+  .tile {
+    @apply rounded-lg border border-hair bg-raised p-3 transition;
+  }
+  a.tile:hover,
+  button.tile:hover {
+    border-color: var(--accent-line);
+    background: var(--hover);
   }
 
   /* type roles */
@@ -188,13 +246,9 @@ h3 {
     unicode-bidi: isolate;
   }
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: color-mix(in srgb, var(--accent-ink) 78%, var(--ink-3));
-    direction: ltr;
-    unicode-bidi: isolate;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--accent-ink) 82%, var(--ink-3));
     display: inline-block;
   }
   .label {
@@ -207,47 +261,249 @@ h3 {
 
   /* controls: gold is the interface. The primary button is the gold bar of the sign-in screen */
   .btn {
-    @apply inline-flex items-center gap-2 rounded px-3.5 py-1.5 text-sm font-semibold text-on-accent transition disabled:opacity-40;
-    border: 1px solid color-mix(in srgb, var(--accent-lo) 70%, transparent);
-    background: linear-gradient(100deg, #b8892b 0%, #e9c766 36%, #f6dc8c 52%, #dfb650 70%, #b07f24 100%);
-    box-shadow:
-      0 6px 18px rgba(212, 175, 55, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded px-4 py-1.5 text-sm font-semibold text-on-accent transition;
+    border: 1px solid color-mix(in srgb, var(--accent-hi) 55%, transparent);
+    background: linear-gradient(100deg, #b8862b 0%, #d9ae4a 45%, #e6c36c 100%);
+    box-shadow: 0 6px 18px rgba(212, 175, 55, 0.14);
+    transition-duration: 150ms;
   }
   .btn:hover:not(:disabled) {
-    filter: brightness(1.06);
-    box-shadow:
-      0 8px 24px rgba(212, 175, 55, 0.26),
-      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    background: linear-gradient(100deg, #cb9a3a 0%, #e6c36c 45%, #f1d68c 100%);
+    box-shadow: 0 8px 24px rgba(212, 175, 55, 0.28);
+    transform: translateY(-1px);
+  }
+  .btn:active:not(:disabled) {
+    background: linear-gradient(100deg, #8f6720 0%, #b8862b 60%, #c79a3d 100%);
+    transform: none;
+  }
+  .btn:disabled,
+  .btn-ghost:disabled,
+  .btn-line:disabled {
+    cursor: not-allowed;
+    color: var(--ink-3);
+    background: var(--hover);
+    border-color: var(--hair);
+    box-shadow: none;
+  }
+  .btn-line {
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded px-4 py-1.5 text-sm font-semibold transition;
+    color: var(--accent-ink);
+    border: 1px solid var(--accent-line);
+    background: transparent;
+  }
+  .btn-line:hover:not(:disabled) {
+    background: var(--accent-wash);
+    border-color: var(--accent);
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-2 rounded border border-hair bg-transparent px-3 py-1.5 text-sm text-ink-2 transition hover:text-ink;
+    @apply inline-flex min-h-[34px] items-center justify-center gap-2 rounded border border-hair bg-transparent px-3 py-1 text-sm text-ink-2 transition hover:text-ink;
   }
-  .btn-ghost:hover {
+  .btn-ghost:hover:not(:disabled) {
     border-color: var(--accent-line);
     background: var(--accent-wash);
   }
+  .btn-danger {
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded px-4 py-1.5 text-sm font-semibold transition;
+    color: var(--down-ink);
+    border: 1px solid color-mix(in srgb, var(--down) 50%, transparent);
+    background: var(--down-wash);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--down) 26%, transparent);
+  }
+  .btn-icon {
+    @apply grid h-9 w-9 flex-none place-items-center rounded border border-hair bg-raised text-ink-2 transition hover:text-ink;
+  }
+  .btn-icon:hover {
+    border-color: var(--accent-line);
+    background: var(--hover);
+  }
   .input {
-    @apply w-full rounded border border-hair bg-raised px-3 py-2 text-sm text-ink outline-none transition;
+    @apply min-h-[38px] w-full rounded border border-hair bg-raised px-3 py-1.5 text-sm text-ink outline-none transition;
+  }
+  .input::placeholder {
+    color: var(--ink-3);
+  }
+  .input:hover {
+    border-color: var(--rule);
   }
   .input:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-wash);
   }
-  /* the selected item of a set: an atlas in the rail, a timeframe, a tool */
+  .input[aria-invalid="true"] {
+    border-color: var(--down);
+    background: var(--down-wash);
+  }
+  .input:disabled {
+    opacity: 0.55;
+  }
+  select.input {
+    appearance: none;
+    padding-inline-end: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23d4af37' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+  [dir="rtl"] select.input {
+    background-position: left 10px center;
+  }
+  /* the selected item of a set: a section in the menu, a timeframe, a tool */
   .sel {
-    background: linear-gradient(180deg, var(--accent-wash), transparent 140%), var(--raised);
+    background: linear-gradient(270deg, rgba(212, 175, 55, 0.24), rgba(212, 175, 55, 0.07));
     color: var(--accent-ink);
     box-shadow: inset 0 0 0 1px var(--accent-line);
   }
   .chip {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-hair bg-raised px-1.5 py-0.5 text-[11px] text-ink-2;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold;
+    border: 1px solid var(--hair);
+    color: var(--ink-2);
+  }
+  .badge[data-tone="up"] {
+    color: var(--up-ink);
+    border-color: color-mix(in srgb, var(--up) 50%, transparent);
+    background: var(--up-wash);
+  }
+  .badge[data-tone="down"] {
+    color: var(--down-ink);
+    border-color: color-mix(in srgb, var(--down) 50%, transparent);
+    background: var(--down-wash);
+  }
+  .badge[data-tone="gold"] {
+    color: var(--accent-ink);
+    border-color: var(--accent-line);
+    background: var(--accent-wash);
+  }
+  .badge[data-tone="warn"] {
+    color: var(--warn-ink);
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+    background: var(--warn-wash);
+  }
+  /* feedback: success, warning, error, note */
+  .note-box {
+    @apply flex items-start gap-3 rounded-lg px-3.5 py-2.5 text-sm;
+    border: 1px solid var(--hair);
+    background: var(--raised);
+    color: var(--ink);
+  }
+  .note-box > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--ink-3);
+  }
+  .note-box[data-tone="up"] {
+    border-color: color-mix(in srgb, var(--up) 45%, transparent);
+    background: var(--up-wash);
+  }
+  .note-box[data-tone="up"] > svg {
+    color: var(--up-ink);
+  }
+  .note-box[data-tone="warn"] {
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+    background: var(--warn-wash);
+  }
+  .note-box[data-tone="warn"] > svg {
+    color: var(--warn-ink);
+  }
+  .note-box[data-tone="down"] {
+    border-color: color-mix(in srgb, var(--down) 45%, transparent);
+    background: var(--down-wash);
+  }
+  .note-box[data-tone="down"] > svg {
+    color: var(--down-ink);
+  }
+  /* tables */
+  .table {
+    @apply w-full border-collapse text-sm;
+  }
+  .table th {
+    @apply whitespace-nowrap border-b border-hair px-3 py-2 text-start text-xs font-medium text-ink-3;
+  }
+  .table td {
+    @apply border-b border-hair px-3 py-2.5 align-middle;
+  }
+  .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .table tbody tr:hover {
+    background: color-mix(in srgb, var(--hover) 55%, transparent);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
     direction: ltr;
     unicode-bidi: isolate;
-    @apply inline-flex items-center gap-1 rounded-sm border border-hair bg-raised px-1.5 py-0.5 text-ink-2;
+    display: inline-block;
+  }
+  /* a number that is its own line stays one, on the reading side; a number cell stays a cell */
+  p.num:not(.flex, .grid),
+  div.num:not(.flex, .grid),
+  span.num.block {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+  td.num,
+  th.num {
+    display: table-cell;
+  }
+  :where([dir="rtl"]) td.num,
+  :where([dir="rtl"]) th.num {
+    text-align: right;
+  }
+  /* progress */
+  .bar {
+    @apply h-2 w-full overflow-hidden rounded-full;
+    background: var(--hover);
+    border: 1px solid var(--hair);
+  }
+  .bar > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #b8862b, #e6c36c);
+    transition: width 220ms ease;
+  }
+  [dir="rtl"] .bar > i {
+    background: linear-gradient(270deg, #b8862b, #e6c36c);
+  }
+  .skeleton {
+    border-radius: 8px;
+    background: var(--hover);
+    animation: tw-pulse 1.4s ease-in-out infinite;
+  }
+  .spinner {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2.5px solid var(--hover);
+    border-top-color: var(--accent);
+    animation: tw-spin 0.9s linear infinite;
+  }
+  .prose-tw {
+    @apply max-w-[72ch] leading-8 text-ink;
+  }
+  .prose-tw h2,
+  .prose-tw h3 {
+    @apply mb-1 mt-6 font-semibold text-accent-ink;
+    font-size: 1.12em;
+  }
+  .prose-tw p {
+    @apply my-3;
+  }
+  .prose-tw ul {
+    @apply my-3 list-disc ps-6;
+  }
+  .prose-tw li {
+    @apply my-1;
+  }
+  .prose-tw a {
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .kbd {
     font-family: var(--font-mono);
@@ -336,11 +592,114 @@ h3 {
   letter-spacing: 0;
 }
 
+@keyframes tw-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes tw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tw-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* a page and its panels arrive with a short fade and slide */
+.page-in {
+  animation: tw-in 210ms ease-out both;
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+@media print {
+  .no-print,
+  aside,
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* the small globe of the menu */
+.globe-mark {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #05070a;
+  box-shadow:
+    0 0 0 1px rgba(230, 195, 108, 0.35),
+    0 0 22px rgba(212, 175, 55, 0.22);
+}
+.globe-map {
+  position: absolute;
+  inset: 0;
+  background: url("/earth/earth-strip.jpg") 0 50% / auto 100%;
+  animation: tw-globe 48s linear infinite;
+}
+.globe-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 236, 180, 0.32), transparent 42%),
+    radial-gradient(circle at 34% 32%, transparent 40%, rgba(3, 4, 8, 0.62) 74%, rgba(0, 0, 0, 0.92) 100%);
+  box-shadow: inset 0 0 6px rgba(230, 195, 108, 0.55);
+}
+@keyframes tw-globe {
+  to {
+    background-position-x: 200%;
+  }
+}
+/* profile cover: the Earth at the edge of the card */
+.earth-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 85% 50%, #17130a, #0b0b0b 65%);
+}
+.earth-cover-globe {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 4%;
+  width: min(420px, 60%);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: url("/earth/earth-strip.jpg") 30% 50% / auto 100%;
+  box-shadow:
+    inset -40px -20px 90px rgba(0, 0, 0, 0.9),
+    inset 14px 10px 40px rgba(230, 195, 108, 0.28),
+    0 0 60px rgba(212, 175, 55, 0.25);
+}
+/* on a phone the text sits under the picture: keep the globe beside the picture, clear of the text */
+@media (max-width: 639px) {
+  .earth-cover-globe {
+    top: 0;
+    inset-inline-end: -12%;
+    width: 56%;
+    transform: translateY(-22%);
   }
 }

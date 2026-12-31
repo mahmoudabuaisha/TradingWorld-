@@ -17,6 +17,7 @@ export interface Tokens {
   stamp: string;
   upWash: string;
   downWash: string;
+  accent: string;
 }
 
 const NAMES: [keyof Tokens, string][] = [
@@ -35,6 +36,7 @@ const NAMES: [keyof Tokens, string][] = [
   ["stamp", "--stamp"],
   ["upWash", "--up-wash"],
   ["downWash", "--down-wash"],
+  ["accent", "--accent"],
 ];
 
 export function readTokens(): Tokens {

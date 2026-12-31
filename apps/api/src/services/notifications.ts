@@ -62,6 +62,15 @@ export class NotificationService {
     return this.cfg.vapidPublicKey;
   }
 
+  /** a message to one address outside the notification flow (password reset). Throws when it cannot be sent. */
+  async sendMail(m: { to: string; subject: string; text: string }): Promise<void> {
+    if (!this.senders.email) throw new Error("email is not configured");
+    await this.senders.email({
+      ...m,
+      html: `<pre style="font-family:system-ui,sans-serif;white-space:pre-wrap;font-size:15px">${esc(m.text)}</pre>`,
+    });
+  }
+
   /** set by the app (OPS-01): every delivery attempt, for the deliveries counter */
   onDeliveries?: (d: Delivery[]) => void;
 

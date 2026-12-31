@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DISCLAIMER, SESSION_WINDOWS, sessionsAt } from "@tradingworld/shared";
-import { api } from "@/lib/api";
+import { api, type AuthResponse } from "@/lib/api";
 import { useApp } from "@/store/useApp";
 import { BRAND, BrandMark } from "./BrandMark";
 import { GlobeCanvas, type GlobeHandle } from "./GlobeCanvas";
 import type { GlobePose, SessionId } from "./GlobeScene";
 
-type View = "login" | "signup" | "forgot";
+type View = "login" | "signup" | "forgot" | "sent" | "reset" | "code";
 type Layout = "desktop" | "mobile";
 type Phase = "idle" | "leaving";
 type L = "ar" | "en";
@@ -18,24 +18,22 @@ const TEXT = {
   headline: { ar: ["رحلتك في التداول،", "في مكان واحد"], en: ["Your Trading Journey,", "In One Place"] },
   sub: { ar: ["حلّل الأسواق", "أدر المخاطر", "تابع أداءك"], en: ["Analyze markets", "Manage risk", "Track performance"] },
   edge: { ar: "ابنِ أفضليتك.", en: "Build your edge." },
-  features: {
-    ar: [
-      { title: "أسواق عالمية", items: ["فوركس", "كريبتو", "مؤشرات", "معادن", "طاقة"] },
-      { title: "أدوات احترافية", items: ["تحليل", "سجل صفقات", "اختبار خلفي"] },
-      { title: "تطوّرك", items: ["انضباط", "استمرارية", "مراجعة"] },
-    ],
-    en: [
-      { title: "Global Markets", items: ["Forex", "Crypto", "Indices", "Metals", "Energy"] },
-      { title: "Professional Tools", items: ["Analysis", "Journal", "Backtesting"] },
-      { title: "Your Growth", items: ["Discipline", "Consistency", "Review"] },
-    ],
+  title: {
+    login: { ar: "تسجيل الدخول", en: "Log In" },
+    signup: { ar: "إنشاء حساب", en: "Create Account" },
+    forgot: { ar: "استعادة كلمة المرور", en: "Reset Password" },
+    sent: { ar: "تحقق من بريدك", en: "Check your email" },
+    reset: { ar: "كلمة مرور جديدة", en: "Choose a new password" },
+    code: { ar: "رمز التحقق", en: "Verification code" },
   },
-  tabLogin: { ar: "تسجيل الدخول", en: "Log In" },
-  tabSignup: { ar: "حساب جديد", en: "Sign Up" },
-  welcome: { ar: "مرحبًا بعودتك", en: "Welcome back" },
-  welcomeSub: { ar: "سجّل الدخول إلى حسابك للمتابعة", en: "Sign in to your account to continue" },
-  create: { ar: "أنشئ حسابك", en: "Create Your Account" },
-  createSub: { ar: `انضم إلى ${BRAND} وابدأ رحلتك في التداول.`, en: `Join ${BRAND} and start your trading journey.` },
+  lead: {
+    login: { ar: "مرحبًا بعودتك. سجّل الدخول للمتابعة.", en: "Welcome back. Sign in to continue." },
+    signup: { ar: "ابدأ رحلتك في التداول من مكان واحد.", en: "Start your trading journey in one place." },
+    forgot: { ar: "اكتب بريدك ونرسل لك رابطًا لاختيار كلمة جديدة.", en: "Enter your email and we'll send you a link to choose a new one." },
+    sent: { ar: "", en: "" },
+    reset: { ar: "بعد الحفظ تُغلق كل الجلسات المفتوحة على حسابك.", en: "Saving it closes every open session on your account." },
+    code: { ar: "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.", en: "Enter the 6-digit code from your authenticator app." },
+  },
   name: { ar: "الاسم الكامل", en: "Full name" },
   email: { ar: "البريد الإلكتروني", en: "Email address" },
   password: { ar: "كلمة المرور", en: "Password" },
@@ -54,15 +52,28 @@ const TEXT = {
   loginLink: { ar: "سجّل الدخول", en: "Log In" },
   strength: { ar: ["قصيرة", "ضعيفة", "مقبولة", "جيدة", "قوية"], en: ["Too short", "Weak", "Fair", "Good", "Strong"] },
   strengthLabel: { ar: "قوة كلمة المرور", en: "Password strength" },
-  forgotTitle: { ar: "نسيت كلمة المرور", en: "Forgot Password" },
-  forgotBody: {
-    ar: "استعادة كلمة المرور بالبريد لم تُفعَّل بعد. اطلب من مشرف المنصة إعادة تعيينها، ويستطيع إصدار كلمة جديدة لك خلال دقيقة.",
-    en: "Password reset by email is not switched on yet. Ask the platform admin to reset it: they can issue you a new one in a minute.",
+  confirm: { ar: "تأكيد كلمة المرور", en: "Confirm password" },
+  newPassword: { ar: "كلمة المرور الجديدة", en: "New password" },
+  send: { ar: "إرسال رابط إعادة التعيين", en: "Send Reset Link" },
+  save: { ar: "حفظ كلمة المرور", en: "Save Password" },
+  verify: { ar: "تحقق وادخل", en: "Verify and Log In" },
+  code: { ar: "رمز التحقق", en: "Verification code" },
+  recovery: { ar: "رمز الاسترداد", en: "Recovery code" },
+  useRecovery: { ar: "استخدم رمز استرداد", en: "Use a recovery code" },
+  useApp: { ar: "استخدم تطبيق المصادقة", en: "Use the authenticator app" },
+  noMail: {
+    ar: "إرسال البريد غير مفعّل على هذا الخادم بعد. اطلب من إدارة المنصة إعادة تعيين كلمة المرور.",
+    en: "Email is not switched on for this server yet. Ask the platform's administration to reset your password.",
+  },
+  sent: {
+    ar: "إن كان لهذا البريد حساب فقد أرسلنا إليه رابطًا صالحًا لساعة واحدة. راجع البريد غير المرغوب إن لم تجده.",
+    en: "If this address has an account, a link valid for one hour is on its way. Check the spam folder if you don't see it.",
   },
   back: { ar: "العودة لتسجيل الدخول", en: "Back to login" },
   okLogin: { ar: ["تم تسجيل الدخول", `مرحبًا بعودتك إلى ${BRAND}`], en: ["Login successful", `Welcome back to ${BRAND}!`] },
   okSignup: { ar: ["تم إنشاء الحساب", `أهلًا بك في ${BRAND}`], en: ["Account created", `Welcome to ${BRAND}!`] },
   out: { ar: ["تم تسجيل الخروج", "نراك في الجلسة القادمة."], en: ["Signed out", "See you at the next session."] },
+  okReset: { ar: ["حُفظت كلمة المرور", "سجّل الدخول بها الآن."], en: ["Password saved", "Log in with it now."] },
   close: { ar: "إغلاق", en: "Dismiss" },
   openNow: { ar: "مفتوح الآن", en: "Open now" },
   weekend: { ar: "عطلة نهاية الأسبوع · الفوركس مغلق والكريبتو يعمل", en: "Weekend · forex is closed, crypto trades" },
@@ -71,6 +82,12 @@ const TEXT = {
   errors: {
     INVALID_CREDENTIALS: { ar: "البريد أو كلمة المرور غير صحيحة.", en: "Wrong email or password." },
     EMAIL_TAKEN: { ar: "هذا البريد مسجّل من قبل. سجّل الدخول به.", en: "This email already has an account. Log in instead." },
+    ACCOUNT_SUSPENDED: { ar: "هذا الحساب موقوف. تواصل مع إدارة المنصة.", en: "This account is suspended. Contact the administration." },
+    INVALID_CODE: { ar: "الرمز غير صحيح أو انتهى وقته.", en: "The code is wrong or has expired." },
+    TICKET_EXPIRED: { ar: "انتهت مهلة التحقق. سجّل الدخول من جديد.", en: "The verification timed out. Log in again." },
+    LINK_EXPIRED: { ar: "الرابط منتهٍ أو مستخدم. اطلب رابطًا جديدًا.", en: "This link has expired or was used. Ask for a new one." },
+    EMAIL_NOT_CONFIGURED: { ar: "إرسال البريد غير مفعّل على هذا الخادم.", en: "Email is not switched on for this server." },
+    MISMATCH: { ar: "كلمتا المرور غير متطابقتين.", en: "The two passwords don't match." },
     VALIDATION: {
       ar: "تحقق من البريد، واستخدم كلمة مرور من 8 أحرف على الأقل.",
       en: "Check the email, and use a password of at least 8 characters.",
@@ -80,6 +97,8 @@ const TEXT = {
     other: { ar: "حدث خطأ. حاول من جديد.", en: "Something went wrong. Try again." },
   },
 } as const;
+
+type ErrorCode = keyof typeof TEXT.errors;
 
 /** Forex sessions open at this moment (none at the weekend). */
 function openSessions(now = new Date()): SessionId[] {
@@ -91,15 +110,14 @@ function openSessions(now = new Date()): SessionId[] {
 /** Where the globe sits for each view. x is toward the card's side; `sx` flips it for right-to-left. */
 function poseFor(view: View, layout: Layout, sx: 1 | -1): GlobePose {
   if (layout === "mobile") {
-    if (view === "signup") return { x: 0, y: 0.34, r: 0.15, lon: -78 };
-    if (view === "forgot") return { x: 0, y: 0.3, r: 0.16, lon: -30, glow: 0.75 };
-    return { x: 0, y: 0.29, r: 0.19, lon: 35 };
+    if (view === "signup") return { x: 0, y: 0.35, r: 0.2, lon: -70 };
+    if (view !== "login") return { x: 0, y: 0.31, r: 0.21, lon: 20, glow: 0.85 };
+    return { x: 0, y: 0.31, r: 0.22, lon: 42 };
   }
-  // a new account: the globe turns to the New World
-  if (view === "signup") return { x: 0.07 * sx, y: 0.01, r: 0.38, lon: -78 + 20 * sx };
-  if (view === "forgot") return { x: 0.1 * sx, y: 0.05, r: 0.29, lon: -30, glow: 0.7 };
   // the card covers the globe's near side: turn the Gulf and Africa toward the open side
-  return { x: 0.085 * sx, y: 0.03, r: 0.35, lon: 40 + 22 * sx };
+  if (view === "signup") return { x: 0.05 * sx, y: -0.02, r: 0.5, lon: -78 + 24 * sx };
+  if (view !== "login") return { x: 0.07 * sx, y: 0.02, r: 0.43, lon: 6 + 22 * sx, glow: 0.85 };
+  return { x: 0.055 * sx, y: 0.0, r: 0.48, lon: 36 + 24 * sx };
 }
 
 /** 0 (too short) to 4 (strong): length, then variety. */
@@ -124,11 +142,16 @@ export function AuthExperience() {
   const [view, setView] = useState<View>("login");
   const [layout, setLayout] = useState<Layout>("desktop");
   const [phase, setPhase] = useState<Phase>("idle");
-  const [f, setF] = useState({ displayName: "", email: "", password: "" });
+  const [f, setF] = useState({ displayName: "", email: "", password: "", confirm: "", code: "" });
+  /** two-step sign-in: the ticket the password earned */
+  const [ticket, setTicket] = useState("");
+  const [recovery, setRecovery] = useState(false);
+  const [resetToken, setResetToken] = useState("");
+  const [mail, setMail] = useState<boolean>();
   const [remember, setRemember] = useState(true);
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<keyof typeof TEXT.errors>();
+  const [error, setError] = useState<ErrorCode>();
   const [errorN, setErrorN] = useState(0);
   const [toast, setToast] = useState<{ title: string; body: string }>();
   const [open, setOpen] = useState<SessionId[]>([]);
@@ -147,6 +170,17 @@ export function AuthExperience() {
     };
     clock();
     const timer = setInterval(clock, 30_000);
+    const token = new URLSearchParams(window.location.search).get("reset");
+    if (token) {
+      setResetToken(token);
+      setView("reset");
+      // the token opens the account: keep it out of the address bar and the history
+      window.history.replaceState(null, "", "/login");
+    }
+    api
+      .authMethods()
+      .then((m) => setMail(m.reset))
+      .catch(() => undefined);
     setMounted(true);
     return () => {
       mq.removeEventListener("change", apply);
@@ -201,40 +235,72 @@ export function AuthExperience() {
     if (busy || phase === "leaving") return;
     setError(undefined);
     setReveal(false);
+    setRecovery(false);
+    setF((prev) => ({ ...prev, password: "", confirm: "", code: "" }));
     setView(next);
+  };
+
+  const enter = (token: string, user: AuthResponse["user"], keep: boolean, words: readonly string[]) => {
+    setAuth(token, user, keep);
+    setToast({ title: words[0]!, body: words[1]! });
+    setPhase("leaving");
+    globe.current?.react("success");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const here = poseFor(view, layout, sx);
+    globe.current?.go(layout === "mobile" ? { ...here, y: 0.05, r: 0.62, lon: here.lon + 220, glow: 0.2 } : exitPose(here, sx), 1350);
+    setTimeout(() => router.replace("/"), reduced ? 300 : 1450);
+  };
+
+  const fail = (code: ErrorCode) => {
+    setError(code);
+    setErrorN((n) => n + 1);
+    globe.current?.react("error");
+    setBusy(false);
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || phase === "leaving" || view === "forgot") return;
+    if (busy || phase === "leaving") return;
+    if ((view === "signup" || view === "reset") && f.password !== f.confirm) return fail("MISMATCH");
     setBusy(true);
     setError(undefined);
+    const email = f.email.trim();
     try {
-      const r =
-        view === "login"
-          ? await api.login({ email: f.email.trim(), password: f.password })
-          : await api.register({ email: f.email.trim(), password: f.password, displayName: f.displayName.trim() });
-      setAuth(r.token, r.user, view === "login" ? remember : true);
-      const words = view === "login" ? TEXT.okLogin[locale] : TEXT.okSignup[locale];
-      setToast({ title: words[0], body: words[1] });
-      setPhase("leaving");
-      globe.current?.react("success");
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const here = poseFor(view, layout, sx);
-      globe.current?.go(layout === "mobile" ? { ...here, y: 0.05, r: 0.62, lon: here.lon + 220, glow: 0.2 } : exitPose(here, sx), 1350);
-      setTimeout(() => router.replace("/"), reduced ? 300 : 1450);
+      if (view === "login") {
+        const r = await api.login({ email, password: f.password });
+        if ("ticket" in r) {
+          setBusy(false);
+          setTicket(r.ticket);
+          go("code");
+        } else enter(r.token, r.user, remember, TEXT.okLogin[locale]);
+      } else if (view === "code") {
+        const r = await api.twoFactor({ ticket, code: f.code.trim() });
+        enter(r.token, r.user, remember, TEXT.okLogin[locale]);
+      } else if (view === "signup") {
+        const r = await api.register({ email, password: f.password, displayName: f.displayName.trim() });
+        enter(r.token, r.user, true, TEXT.okSignup[locale]);
+      } else if (view === "forgot") {
+        await api.forgotPassword({ email });
+        setBusy(false);
+        setView("sent");
+      } else if (view === "reset") {
+        await api.resetPassword({ token: resetToken, password: f.password });
+        setBusy(false);
+        setToast({ title: TEXT.okReset[locale][0], body: TEXT.okReset[locale][1] });
+        go("login");
+      }
     } catch (x) {
       const code = (x as Error).message;
-      setError(code in TEXT.errors ? (code as keyof typeof TEXT.errors) : x instanceof TypeError ? "network" : "other");
-      setErrorN((n) => n + 1);
-      globe.current?.react("error");
-      setBusy(false);
+      if (code === "TICKET_EXPIRED") setView("login");
+      if (code === "LINK_EXPIRED") setView("forgot");
+      if (code === "INVALID_CODE") setF((prev) => ({ ...prev, code: "" }));
+      fail(code in TEXT.errors ? (code as ErrorCode) : x instanceof TypeError ? "network" : "other");
     }
   };
 
   const strength = strengthOf(f.password);
   const names = open.map((s) => SESSION_WINDOWS.find((w) => w.name === s)!).map((w) => (locale === "ar" ? w.labelAr : w.label));
-  const ids = { name: `${uid}-name`, email: `${uid}-email`, pw: `${uid}-pw`, err: `${uid}-err`, panel: `${uid}-panel` };
+  const ids = { name: `${uid}-name`, email: `${uid}-email`, pw: `${uid}-pw`, pw2: `${uid}-pw2`, code: `${uid}-code`, err: `${uid}-err` };
 
   return (
     <div className="au" data-ready={mounted} data-view={view} data-phase={phase} data-layout={layout}>
@@ -289,17 +355,6 @@ export function AuthExperience() {
               tx(weekend ? TEXT.weekend : TEXT.between)
             )}
           </p>
-          <ul className="au-features">
-            {tx(TEXT.features).map((feat, i) => (
-              <li key={feat.title}>
-                <FeatureIcon i={i} />
-                <div>
-                  <b>{feat.title}</b>
-                  <span>{feat.items.join(" · ")}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
 
         <section className="au-card" data-shake={errorN % 2 === 1 ? "a" : errorN ? "b" : undefined}>
@@ -308,36 +363,22 @@ export function AuthExperience() {
             <span className="au-brand-word">{BRAND}</span>
           </div>
 
-          {view !== "forgot" && (
-            <div className="au-tabs" role="tablist" aria-label={`${tx(TEXT.tabLogin)} / ${tx(TEXT.tabSignup)}`} data-active={view}>
-              <button type="button" role="tab" aria-selected={view === "login"} aria-controls={ids.panel} onClick={() => go("login")}>
-                {tx(TEXT.tabLogin)}
-              </button>
-              <button type="button" role="tab" aria-selected={view === "signup"} aria-controls={ids.panel} onClick={() => go("signup")}>
-                {tx(TEXT.tabSignup)}
-              </button>
-            </div>
-          )}
+          <div className="au-panel" key={view}>
+            <h2>{tx(TEXT.title[view])}</h2>
+            {TEXT.lead[view][locale] && <p className="au-lead">{tx(TEXT.lead[view])}</p>}
 
-          <div className="au-panel" id={ids.panel} role="tabpanel" key={view}>
-            {view === "forgot" ? (
-              <>
-                <h2>{tx(TEXT.forgotTitle)}</h2>
-                <p className="au-note">{tx(TEXT.forgotBody)}</p>
-                <button type="button" className="au-back" onClick={() => go("login")}>
-                  <Arrow back />
-                  {tx(TEXT.back)}
-                </button>
-              </>
-            ) : (
+            {error && (
+              <Alert tone="error" id={ids.err} onClose={() => setError(undefined)} close={tx(TEXT.close)}>
+                {tx(TEXT.errors[error])}
+              </Alert>
+            )}
+            {view === "sent" && <Alert tone="mail">{tx(TEXT.sent)}</Alert>}
+            {view === "forgot" && mail === false && <Alert tone="mail">{tx(TEXT.noMail)}</Alert>}
+
+            {view !== "sent" && (
               <form onSubmit={submit}>
-                <h2>{tx(view === "login" ? TEXT.welcome : TEXT.create)}</h2>
-                <p className="au-lead">{tx(view === "login" ? TEXT.welcomeSub : TEXT.createSub)}</p>
-
                 {view === "signup" && (
-                  <div className="au-field">
-                    <label htmlFor={ids.name}>{tx(TEXT.name)}</label>
-                    <IconUser />
+                  <Field id={ids.name} label={tx(TEXT.name)} icon={<IconUser />}>
                     <input
                       id={ids.name}
                       autoComplete="name"
@@ -348,52 +389,79 @@ export function AuthExperience() {
                       value={f.displayName}
                       onChange={change("displayName")}
                     />
-                  </div>
+                  </Field>
                 )}
-                <div className="au-field">
-                  <label htmlFor={ids.email}>{tx(TEXT.email)}</label>
-                  <IconMail />
-                  <input
+                {(view === "login" || view === "signup" || view === "forgot") && (
+                  <Field
                     id={ids.email}
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    dir="ltr"
-                    required
-                    placeholder={tx(TEXT.email)}
-                    value={f.email}
-                    onChange={change("email")}
-                    aria-describedby={error ? ids.err : undefined}
-                  />
-                </div>
-                <div className="au-field">
-                  <label htmlFor={ids.pw}>{tx(TEXT.password)}</label>
-                  <IconLock />
-                  <input
-                    id={ids.pw}
-                    type={reveal ? "text" : "password"}
-                    autoComplete={view === "login" ? "current-password" : "new-password"}
-                    dir="ltr"
-                    required
-                    minLength={view === "signup" ? 8 : 1}
-                    maxLength={128}
-                    placeholder={tx(TEXT.password)}
-                    value={f.password}
-                    onChange={change("password")}
-                    aria-describedby={error ? ids.err : undefined}
-                  />
-                  <button
-                    type="button"
-                    className="au-eye"
-                    onClick={() => setReveal((r) => !r)}
-                    aria-label={tx(reveal ? TEXT.hide : TEXT.show)}
-                    aria-pressed={reveal}
+                    label={tx(TEXT.email)}
+                    icon={<IconMail />}
+                    bad={error === "INVALID_CREDENTIALS" || error === "EMAIL_TAKEN"}
                   >
-                    <IconEye off={reveal} />
-                  </button>
-                </div>
+                    <input
+                      id={ids.email}
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      dir="ltr"
+                      required
+                      placeholder={tx(TEXT.email)}
+                      value={f.email}
+                      onChange={change("email")}
+                      aria-describedby={error ? ids.err : undefined}
+                      disabled={view === "forgot" && mail === false}
+                    />
+                  </Field>
+                )}
+                {(view === "login" || view === "signup" || view === "reset") && (
+                  <Field
+                    id={ids.pw}
+                    label={tx(view === "reset" ? TEXT.newPassword : TEXT.password)}
+                    icon={<IconLock />}
+                    bad={error === "INVALID_CREDENTIALS" || error === "MISMATCH"}
+                  >
+                    <input
+                      id={ids.pw}
+                      type={reveal ? "text" : "password"}
+                      autoComplete={view === "login" ? "current-password" : "new-password"}
+                      dir="ltr"
+                      required
+                      minLength={view === "login" ? 1 : 8}
+                      maxLength={128}
+                      placeholder={tx(view === "reset" ? TEXT.newPassword : TEXT.password)}
+                      value={f.password}
+                      onChange={change("password")}
+                      aria-describedby={error ? ids.err : undefined}
+                    />
+                    <button
+                      type="button"
+                      className="au-eye"
+                      onClick={() => setReveal((v) => !v)}
+                      aria-label={tx(reveal ? TEXT.hide : TEXT.show)}
+                      aria-pressed={reveal}
+                    >
+                      <IconEye off={reveal} />
+                    </button>
+                  </Field>
+                )}
+                {(view === "signup" || view === "reset") && (
+                  <Field id={ids.pw2} label={tx(TEXT.confirm)} icon={<IconLock />} bad={error === "MISMATCH"}>
+                    <input
+                      id={ids.pw2}
+                      type={reveal ? "text" : "password"}
+                      autoComplete="new-password"
+                      dir="ltr"
+                      required
+                      maxLength={128}
+                      placeholder={tx(TEXT.confirm)}
+                      value={f.confirm}
+                      onChange={change("confirm")}
+                      aria-describedby={error ? ids.err : undefined}
+                    />
+                  </Field>
+                )}
 
-                {view === "signup" && f.password.length > 0 && (
+                {(view === "signup" || view === "reset") && f.password.length > 0 && (
                   <p className="au-strength" data-score={strength}>
                     <span className="au-strength-candles" aria-hidden="true">
                       {[1, 2, 3, 4].map((n) => (
@@ -406,29 +474,106 @@ export function AuthExperience() {
                   </p>
                 )}
 
-                {view === "login" && (
+                {view === "code" &&
+                  (recovery ? (
+                    <Field id={ids.code} label={tx(TEXT.recovery)} icon={<IconLock />} bad={error === "INVALID_CODE"}>
+                      <input
+                        id={ids.code}
+                        dir="ltr"
+                        autoComplete="off"
+                        required
+                        minLength={6}
+                        maxLength={20}
+                        placeholder={tx(TEXT.recovery)}
+                        value={f.code}
+                        onChange={change("code")}
+                      />
+                    </Field>
+                  ) : (
+                    <div className="au-code" data-bad={error === "INVALID_CODE"}>
+                      <label htmlFor={ids.code}>{tx(TEXT.code)}</label>
+                      <input
+                        id={ids.code}
+                        dir="ltr"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        required
+                        maxLength={6}
+                        value={f.code}
+                        onChange={(e) => {
+                          const code = latinDigits(e.target.value).replace(/\D/g, "").slice(0, 6);
+                          setF((prev) => ({ ...prev, code }));
+                          if (error) setError(undefined);
+                          globe.current?.react("key");
+                          if (code.length === 6) {
+                            const form = e.target.form;
+                            requestAnimationFrame(() => form?.requestSubmit());
+                          }
+                        }}
+                        // eslint-disable-next-line jsx-a11y/no-autofocus -- the code is the only thing to do on this step
+                        autoFocus
+                      />
+                      <div aria-hidden="true" dir="ltr">
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                          <span key={i} data-at={f.code.length === i || (i === 5 && f.code.length === 6)}>
+                            {f.code[i] ?? ""}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                {(view === "login" || view === "code") && (
                   <div className="au-row">
-                    <label className="au-check">
-                      <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                      <span aria-hidden="true" />
-                      {tx(TEXT.remember)}
-                    </label>
-                    <button type="button" className="au-link" onClick={() => go("forgot")}>
-                      {tx(TEXT.forgot)}
-                    </button>
+                    {view === "login" ? (
+                      <label className="au-check">
+                        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                        <span aria-hidden="true" />
+                        {tx(TEXT.remember)}
+                      </label>
+                    ) : (
+                      <button
+                        type="button"
+                        className="au-link"
+                        onClick={() => {
+                          setRecovery((v) => !v);
+                          setF((prev) => ({ ...prev, code: "" }));
+                          setError(undefined);
+                        }}
+                      >
+                        {tx(recovery ? TEXT.useApp : TEXT.useRecovery)}
+                      </button>
+                    )}
+                    {view === "login" && (
+                      <button type="button" className="au-link" onClick={() => go("forgot")}>
+                        {tx(TEXT.forgot)}
+                      </button>
+                    )}
                   </div>
                 )}
 
-                <p className="au-error" id={ids.err} role="alert">
-                  {error ? tx(TEXT.errors[error]) : ""}
-                </p>
-
-                <button type="submit" className="au-submit" disabled={busy} data-busy={busy}>
-                  <span>{tx(view === "login" ? TEXT.login : TEXT.signup)}</span>
-                  <Arrow />
-                  <i aria-hidden="true" />
+                <button type="submit" className="au-submit" disabled={busy || (view === "forgot" && mail === false)} data-busy={busy}>
+                  <span>
+                    {tx(
+                      view === "login"
+                        ? TEXT.login
+                        : view === "signup"
+                          ? TEXT.signup
+                          : view === "forgot"
+                            ? TEXT.send
+                            : view === "reset"
+                              ? TEXT.save
+                              : TEXT.verify,
+                    )}
+                  </span>
+                  {busy ? <b className="au-spin" aria-hidden="true" /> : <Arrow />}
                 </button>
+              </form>
+            )}
 
+            {view === "login" && (
+              <>
                 <p className="au-or">
                   <span>{tx(TEXT.or)}</span>
                 </p>
@@ -437,21 +582,27 @@ export function AuthExperience() {
                   <span>{tx(TEXT.google)}</span>
                   <em>{tx(TEXT.soon)}</em>
                 </button>
-
-                <p className="au-switch">
-                  {tx(view === "login" ? TEXT.noAccount : TEXT.haveAccount)}{" "}
-                  <button type="button" className="au-link" onClick={() => go(view === "login" ? "signup" : "login")}>
-                    {tx(view === "login" ? TEXT.signupLink : TEXT.loginLink)}
-                  </button>
-                </p>
-                {process.env.NODE_ENV === "development" && view === "signup" && (
-                  <p className="au-dev">
-                    {locale === "ar"
-                      ? "بيئة التطوير: أول حساب يُسجَّل يصبح مشرفًا."
-                      : "Development: the first account registered becomes the admin."}
-                  </p>
-                )}
-              </form>
+              </>
+            )}
+            {view === "login" || view === "signup" ? (
+              <p className="au-switch">
+                {tx(view === "login" ? TEXT.noAccount : TEXT.haveAccount)}{" "}
+                <button type="button" className="au-link" onClick={() => go(view === "login" ? "signup" : "login")}>
+                  {tx(view === "login" ? TEXT.signupLink : TEXT.loginLink)}
+                </button>
+              </p>
+            ) : (
+              <button type="button" className="au-back" onClick={() => go("login")}>
+                <Arrow back />
+                {tx(TEXT.back)}
+              </button>
+            )}
+            {process.env.NODE_ENV === "development" && view === "signup" && (
+              <p className="au-dev">
+                {locale === "ar"
+                  ? "بيئة التطوير: أول حساب يُسجَّل يصبح مالك المنصة."
+                  : "Development: the first account registered becomes the platform's owner."}
+              </p>
             )}
           </div>
         </section>
@@ -491,6 +642,57 @@ export function AuthExperience() {
 function exitPose(from: GlobePose, sx: 1 | -1): GlobePose {
   return { x: -0.72 * sx, y: 0.04, r: 0.95, lon: from.lon + 230, glow: 0.22 };
 }
+
+function Field({
+  id,
+  label,
+  icon,
+  bad,
+  children,
+}: {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  bad?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="au-field" data-bad={bad}>
+      <label htmlFor={id}>{label}</label>
+      {icon}
+      {children}
+    </div>
+  );
+}
+
+function Alert({
+  tone,
+  id,
+  children,
+  onClose,
+  close,
+}: {
+  tone: "error" | "mail";
+  id?: string;
+  children: React.ReactNode;
+  onClose?: () => void;
+  close?: string;
+}) {
+  return (
+    <div className="au-alert" data-tone={tone} id={id} role={tone === "error" ? "alert" : "status"}>
+      {tone === "error" ? <IconAlert /> : <IconMail />}
+      <p>{children}</p>
+      {onClose && (
+        <button type="button" onClick={onClose} aria-label={close}>
+          <IconX />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Arabic-Indic and Persian digits as 0-9: phones with an Arabic keyboard type them */
+const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15));
 
 // ── icons (20px, currentColor) ──
 
@@ -545,6 +747,14 @@ function IconCheck() {
     </svg>
   );
 }
+function IconAlert() {
+  return (
+    <svg {...svg} {...round}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.8v5M12 16v.2" />
+    </svg>
+  );
+}
 function IconX() {
   return (
     <svg {...svg} {...round}>
@@ -557,22 +767,6 @@ function Arrow({ back }: { back?: boolean }) {
     <svg {...svg} {...round} className="au-arrow" data-back={back}>
       <path d="M5 12h14m-5.500-5.500L19 12l-5.500 5.500" />
     </svg>
-  );
-}
-function FeatureIcon({ i }: { i: number }) {
-  return (
-    <span className="au-feature-icon" aria-hidden="true">
-      <svg {...svg} {...round} width={18} height={18}>
-        {i === 0 && (
-          <>
-            <circle cx="12" cy="12" r="8.500" />
-            <path d="M3.500 12h17M12 3.500c2.600 2.600 3.800 5.400 3.800 8.500s-1.200 5.900-3.800 8.500c-2.600-2.600-3.800-5.400-3.800-8.500s1.200-5.900 3.800-8.500Z" />
-          </>
-        )}
-        {i === 1 && <path d="M7 3.500v3m0 8.500v3.500M4.500 6.500h5V15h-5zM17 5.500V9m0 7v3.500M14.500 9h5v7h-5z" />}
-        {i === 2 && <path d="M4 18.500 9.500 13l3.500 3.500L20 9.500m0 0h-4.500m4.500 0V14" />}
-      </svg>
-    </span>
   );
 }
 function GoogleG() {

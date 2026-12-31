@@ -110,6 +110,8 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
     return { ...answer, engineVersion: result.engineVersion, generatedAt: result.generatedAt };
   });
 
+  /** 24 hours of trading in 15 minute bars: the market map measures the day the same way */
+  const DAY_BARS = 96;
   /** Watchlist overview for the Daily Sheet: regime, bias, zones, last liquidity event, narrative and a terrain spark per symbol. */
   app.get("/overview", async (req) => {
     const symbols = String((req.query as { symbols?: string }).symbols ?? "XAUUSD,EURUSD,BTCUSD,US100")
@@ -120,10 +122,12 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
         try {
           const r = await ctx.analysis.run(s, "15m");
           const instrument = findInstrument(s);
-          const spark = instrument ? (await ctx.providers.for(instrument).getCandles(instrument, "15m", 48)).map((c) => c.close) : [];
+          const day = instrument
+            ? (await ctx.providers.for(instrument).getCandles(instrument, "15m", DAY_BARS + 1)).map((c) => c.close)
+            : [];
           const feed = instrument ? ctx.providers.feed(instrument) : undefined;
           const sweep = r.base.sweeps.filter((x) => x.reclaimed).slice(-1)[0];
-          const first = spark[0] ?? r.lastPrice;
+          const first = day[0] ?? r.lastPrice;
           return {
             symbol: r.symbol,
             price: r.lastPrice,
@@ -157,7 +161,7 @@ export default async function marketRoutes(app: FastifyInstance, ctx: AppContext
                 }
               : null,
             narrative: r.narrative,
-            spark,
+            spark: day.slice(-48),
             feed: feed ? { provider: feed.provider, state: feed.state, licensed: feed.licensed } : undefined,
           };
         } catch (e) {

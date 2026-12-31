@@ -224,7 +224,7 @@ JWT + scrypt · RBAC بست أدوار · Rate limiting (عام + حساس) · H
 ---
 
 ## 11. الوحدات الستون
-السجل الرسمي في [`packages/shared/src/modules.ts`](./packages/shared/src/modules.ts) ويُعرض في `/modules` داخل المنصة. الكتالوج مع وصف كل وحدة ومرحلتها: [`docs/10-modules-catalog.md`](./docs/10-modules-catalog.md).
+السجل الرسمي في [`packages/shared/src/modules.ts`](./packages/shared/src/modules.ts) ويُعرض في `/modules` داخل المنصة. الكتالوج مع وصف كل وحدة ومرحلتها: [`docs/10-modules-catalog.md`](./docs/10-modules-catalog.md). ما يعمل في كل قسم والمحركات الموحدة وما ينتظر قرارًا: [`docs/17-platform.md`](./docs/17-platform.md).
 
 ## 12. نظام التصميم: «خريطة» (Kharita)
 الشارت خريطة والمحرك مسّاح. خمسة ألوان فقط (ميدان/حبر، زنجار للطلب، كهرمان للعرض، ختم للإبطال)، IBM Plex Sans Arabic + Plex Mono، ليلي افتراضي ونهاري ورقي بارد، سكة أطالس بدل الشريط الجانبي، كتلة عنوان تحت كل شارت، ورقة ميدان يومية بدل لوحة البطاقات، مناطق مهشّرة باتجاه يحدد الطلب/العرض. ➡ [`docs/12-design-system-kharita.md`](./docs/12-design-system-kharita.md) · صفحة المفهوم: [`docs/design/kharita-proposal-01.html`](./docs/design/kharita-proposal-01.html)

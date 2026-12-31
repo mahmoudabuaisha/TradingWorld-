@@ -1,4 +1,10 @@
+import { Suspense } from "react";
 import { TradingClock } from "@/components/tools/TradingClock";
+
 export default function Page() {
-  return <TradingClock full />;
+  return (
+    <Suspense>
+      <TradingClock />
+    </Suspense>
+  );
 }

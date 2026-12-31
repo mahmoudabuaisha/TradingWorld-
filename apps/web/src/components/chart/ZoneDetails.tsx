@@ -5,11 +5,12 @@ import { useApp } from "@/store/useApp";
 import { t, type Dict } from "@/i18n/dictionary";
 import { api } from "@/lib/api";
 import { Icon } from "../Icon";
-import { ConfluenceStack } from "../marks/ConfluenceStack";
+import { ConfluenceStack } from "./ConfluenceStack";
+import { ZONE_STATUS } from "./SidePanel";
 import { ZoneFeedback, type TrackContext } from "./ZoneFeedback";
 import { zoneTrackKey } from "@tradingworld/shared";
 
-/** Survey callout: pinned to the zone by the overlay's leader line. Reasons, the confluence stack, weaknesses, invalidation. */
+/** The card of a chosen zone, tied to it on the chart by a line: reasons, the score's make-up, weaknesses, invalidation. */
 export function ZoneDetails({
   zone,
   precision,
@@ -24,25 +25,26 @@ export function ZoneDetails({
   const { locale, token, symbol } = useApp();
   const [alertState, setAlertState] = useState<"idle" | "ok" | "err">("idle");
   const L = (k: keyof Dict["chart"]) => t(locale, "chart", k);
-  const dir = zone.direction === "bullish" ? "DEMAND" : "SUPPLY";
+  const ar = locale === "ar";
+  const dir = zone.direction === "bullish" ? (ar ? "طلب" : "Demand") : ar ? "عرض" : "Supply";
   const dead = zone.status === "INVALIDATED";
   return (
     <div className="sheet flex max-h-[56vh] flex-col overflow-hidden shadow-sheet">
       <div className="flex items-start justify-between gap-3 border-b border-hair px-4 py-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="eyebrow">
-              {dir} · {zone.timeframe} · {zone.origin}
-            </span>
-            {dead && <span className="stamp">INVALIDATED</span>}
+            <span className={`chip ${zone.direction === "bullish" ? "text-up-ink" : "text-down-ink"}`}>{dir}</span>
+            <span className="num text-xs text-ink-3">{zone.timeframe}</span>
+            {dead && <span className="stamp">{ar ? "ملغاة" : "Invalidated"}</span>}
           </div>
           <div className={`font-semibold leading-snug ${dead ? "text-ink-2" : ""}`}>{locale === "ar" ? zone.nameAr : zone.name}</div>
-          <div className="mono text-xs text-ink-3">
-            {zone.score} / 100 · {zone.status}
-            {zone.tests ? ` · TESTED x${zone.tests}` : ""} · {zone.bottom.toFixed(precision)} – {zone.top.toFixed(precision)}
+          <div className="text-xs text-ink-3">
+            <bdi className="num">{zone.score} / 100</bdi> · {ZONE_STATUS[zone.status][ar ? 0 : 1]}
+            {zone.tests ? ` · ${ar ? "اختبارات" : "tests"} ${zone.tests}` : ""} ·{" "}
+            <bdi className="num">{`${zone.bottom.toFixed(precision)} – ${zone.top.toFixed(precision)}`}</bdi>
           </div>
         </div>
-        <button onClick={onClose} className="btn-ghost px-2" aria-label="close">
+        <button onClick={onClose} className="btn-ghost px-2" aria-label={ar ? "إغلاق" : "Close"}>
           <Icon name="close" size={16} />
         </button>
       </div>
@@ -56,7 +58,7 @@ export function ZoneDetails({
         )}
         <p className="text-ink-2">{zone.explanation.summary[locale]}</p>
         <div>
-          <span className="eyebrow">{L("why")}</span>
+          <h4 className="font-semibold">{L("why")}</h4>
           <ol className="mt-1 list-decimal space-y-1 ps-5">
             {zone.explanation.reasons.map((r, i) => (
               <li key={i}>{r[locale]}</li>
@@ -64,7 +66,7 @@ export function ZoneDetails({
           </ol>
         </div>
         <div>
-          <span className="eyebrow">CONFLUENCE STACK</span>
+          <h4 className="font-semibold">{ar ? "مكوّنات الدرجة" : "What makes the score"}</h4>
           <div className="mt-2">
             <ConfluenceStack
               factors={zone.factors}
@@ -79,7 +81,7 @@ export function ZoneDetails({
         </div>
         {zone.explanation.weaknesses.length > 0 && (
           <div>
-            <span className="eyebrow">{L("weakens")}</span>
+            <h4 className="font-semibold">{L("weakens")}</h4>
             <ul className="mt-1 list-disc space-y-1 ps-5 text-ink-2">
               {zone.explanation.weaknesses.map((w, i) => (
                 <li key={i}>{w[locale]}</li>
@@ -88,10 +90,14 @@ export function ZoneDetails({
           </div>
         )}
         <div>
-          <span className="eyebrow text-stamp">{L("invalidation")}</span>
+          <h4 className="font-semibold text-stamp">{L("invalidation")}</h4>
           <p className="text-stamp">{zone.explanation.invalidation[locale]}</p>
         </div>
-        <div className="mono text-2xs text-ink-3">HTF {zone.htfContext.join(" · ")}</div>
+        {zone.htfContext.length > 0 && (
+          <p className="text-xs text-ink-3">
+            {ar ? "الفريمات الأعلى" : "Higher timeframes"}: <bdi className="num">{zone.htfContext.join(" · ")}</bdi>
+          </p>
+        )}
         {!dead && (
           <div className="flex flex-wrap items-center gap-2">
             <button

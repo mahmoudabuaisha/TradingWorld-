@@ -1,4 +1,10 @@
-import { SettingsView } from "@/components/SettingsView";
+import { Suspense } from "react";
+import { SettingsView } from "@/components/account/SettingsView";
+
 export default function Page() {
-  return <SettingsView />;
+  return (
+    <Suspense>
+      <SettingsView />
+    </Suspense>
+  );
 }

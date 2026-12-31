@@ -1,108 +1,75 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ATLASES, atlasForRoute, modulesOfAtlas, type AtlasId } from "@tradingworld/shared";
+import { ATLASES, atlasForRoute, isStaff } from "@tradingworld/shared";
 import { useApp } from "@/store/useApp";
-import { t } from "@/i18n/dictionary";
+import { useMounted } from "@/hooks/useApi";
 import { Icon, type IconName } from "../Icon";
+import { Dialog, useL } from "../ui/kit";
+import { AREA_ICONS, visibleModules } from "./nav";
 
-const ICONS: Record<AtlasId, IconName> = {
-  home: "home",
-  analysis: "analysis",
-  markets: "markets",
-  tools: "tools",
-  lab: "lab",
-  journal: "journal",
-  learn: "learn",
-  community: "community",
-};
-
-/** Phone navigation: four primary atlases plus "more", which opens the full atlas index as a bottom sheet. */
+/** Phone navigation: four areas, and "more" with every section. */
 export function MobileBar() {
-  const { locale } = useApp();
+  const { ar, L } = useL();
+  const user = useApp((s) => s.user);
   const pathname = usePathname();
+  const mounted = useMounted();
   const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
   const active = atlasForRoute(pathname)?.id;
-  const primary = ATLASES.filter((a) => ["home", "analysis", "markets", "journal"].includes(a.id));
+  const primary = ATLASES.filter((a) => ["home", "analysis", "journal", "learn"].includes(a.id));
+  const role = mounted ? user?.role : undefined;
   return (
     <>
       <nav
-        className="sticky bottom-0 z-20 grid grid-cols-5 border-t border-hair bg-sheet md:hidden"
+        className="no-print sticky bottom-0 z-20 grid grid-cols-5 border-t border-hair bg-sheet md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        aria-label={L("التنقل", "Navigation")}
       >
         {primary.map((a) => (
           <Link
             key={a.id}
             href={a.route}
-            className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${active === a.id ? "text-accent-ink" : "text-ink-3"}`}
+            aria-current={active === a.id ? "page" : undefined}
+            className={`flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] ${active === a.id ? "text-accent-ink" : "text-ink-2"}`}
           >
-            <Icon name={ICONS[a.id]} />
-            <span>{locale === "ar" ? a.nameAr : a.nameEn}</span>
+            <Icon name={AREA_ICONS[a.id]} size={20} />
+            {ar ? a.nameAr : a.nameEn}
           </Link>
         ))}
-        <button onClick={() => setOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[10px] text-ink-3">
-          <Icon name="menu" />
-          <span>{t(locale, "shell", "more")}</span>
+        <button
+          onClick={() => setOpen(true)}
+          className="flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] text-ink-2"
+        >
+          <Icon name="menu" size={20} />
+          {L("المزيد", "More")}
         </button>
       </nav>
       {open && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="ATLASES"
-            className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-lg border-t border-hair bg-sheet p-4"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <span className="eyebrow">ATLASES</span>
-              <button className="btn-ghost px-2" onClick={() => setOpen(false)} aria-label="close">
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-            {ATLASES.filter((a) => a.id !== "home").map((a) => (
-              <div key={a.id} className="mb-4">
-                <div className="mb-1 flex items-center gap-2 text-sm font-semibold">
-                  <Icon name={ICONS[a.id]} size={16} />
-                  {locale === "ar" ? a.nameAr : a.nameEn}
-                  <span className="eyebrow">{a.code}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-1">
-                  {modulesOfAtlas(a.id).map((m) => (
-                    <Link
-                      key={m.id}
-                      href={m.route}
-                      onClick={() => setOpen(false)}
-                      className="flex items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-raised"
-                    >
-                      <span className="mono text-ink-3">{String(m.order).padStart(2, "0")}</span>
-                      <span className="truncate">{locale === "ar" ? m.nameAr : m.nameEn}</span>
-                    </Link>
-                  ))}
-                </div>
+        <Dialog title={L("كل الأقسام", "All sections")} icon="grid" onClose={() => setOpen(false)}>
+          {ATLASES.filter((a) => a.id !== "admin" || isStaff(role)).map((a) => (
+            <div key={a.id} className="mb-4">
+              <h3 className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-accent-ink">
+                <Icon name={AREA_ICONS[a.id]} size={16} />
+                {ar ? a.nameAr : a.nameEn}
+              </h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {visibleModules(a.id, role).map((m) => (
+                  <Link
+                    key={m.id}
+                    href={m.route}
+                    onClick={() => setOpen(false)}
+                    className="tile flex min-h-[42px] items-center gap-2 !p-2.5 text-[13px]"
+                  >
+                    <Icon name={m.icon as IconName} size={16} className="text-accent" />
+                    <span className="truncate">{ar ? m.nameAr : m.nameEn}</span>
+                  </Link>
+                ))}
               </div>
-            ))}
-            <div className="grid grid-cols-2 gap-1 border-t border-hair pt-3">
-              <Link href="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs">
-                <Icon name="settings" size={16} />
-                {t(locale, "nav", "settings")}
-              </Link>
-              <Link href="/admin" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded px-2 py-1.5 text-xs">
-                <Icon name="admin" size={16} />
-                {t(locale, "shell", "admin")}
-              </Link>
             </div>
-          </div>
-        </div>
+          ))}
+        </Dialog>
       )}
     </>
   );

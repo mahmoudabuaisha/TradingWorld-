@@ -1,120 +1,455 @@
 "use client";
 import { useMemo, useState } from "react";
-import { calculateRisk, DEFAULT_INSTRUMENTS, findInstrument } from "@tradingworld/shared";
+import Link from "next/link";
+import { DEFAULT_INSTRUMENTS, findInstrument, RISK_MESSAGES, sizePosition, tradingSpec, type SizeResult } from "@tradingworld/shared";
+import { useApi } from "@/hooks/useApi";
+import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
-import { Dimension } from "../marks/Dimension";
+import { api } from "@/lib/api";
+import { Dimension } from "./Dimension";
+import { Icon } from "../Icon";
+import {
+  Bar,
+  Card,
+  Dialog,
+  Empty,
+  Field,
+  fmt,
+  ListInput,
+  money,
+  Note,
+  NumInput,
+  PageHead,
+  Segments,
+  useAction,
+  useDates,
+  useL,
+} from "../ui/kit";
+import { SymbolSelect } from "../ui/form";
+import { AssetIcon } from "../ui/AssetIcon";
+import { IconBtn } from "../work/parts";
 
-const WARN = {
-  RISK_ABOVE_LIMIT: { ar: "المخاطرة تتجاوز الحد الذي حددته.", en: "Risk exceeds your configured limit." },
-  STOP_ON_WRONG_SIDE: { ar: "وقف الخسارة في الجهة الخاطئة من الدخول.", en: "Stop loss is on the wrong side of entry." },
-  TARGET_ON_WRONG_SIDE: { ar: "الهدف في الجهة الخاطئة من الدخول.", en: "Target is on the wrong side of entry." },
-  RR_BELOW_ONE: { ar: "نسبة العائد إلى المخاطرة أقل من 1:1.", en: "Reward-to-risk is below 1:1." },
-} as const;
-
-export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }) {
-  const { locale } = useApp();
-  const [symbol, setSymbol] = useState("XAUUSD");
-  const [f, setF] = useState({
-    balance: 10000,
-    riskPercent: 1,
-    entry: 2650,
-    stopLoss: 2645,
-    takeProfit: 2665,
-    pipValuePerLot: 10,
-    maxRiskPercent: 2,
-    direction: "long" as "long" | "short",
-  });
-  const inst = findInstrument(symbol) ?? DEFAULT_INSTRUMENTS[0]!;
-  const r = useMemo(() => calculateRisk({ ...f, pipSize: inst.pipSize, takeProfit: f.takeProfit || undefined }), [f, inst]);
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const field = (k: keyof typeof f, label: string, step = "any") => (
-    <div>
-      <label className="label">{label}</label>
-      <input
-        type="number"
-        step={step}
-        className="input font-mono"
-        value={f[k] as number}
-        onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })}
-      />
-    </div>
+export const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "ILS", "JOD", "SAR", "AED", "KWD", "EGP"];
+/** The user's own limits: written once, used by the calculator, the demo ticket and the daily sheet. */
+export function useRiskRules() {
+  const q = useRecords("riskRules");
+  return { q, rules: q.items[0]?.data, record: q.items[0] };
+}
+export function RiskRulesDialog({ onClose }: { onClose: () => void }) {
+  const { L } = useL();
+  const { q, rules, record } = useRiskRules();
+  const [r, setR] = useState(rules ?? { stopRules: [] as string[] });
+  const { busy, run } = useAction();
+  const n = (k: "perTradePercent" | "perDayPercent" | "maxDailyLoss" | "maxTrades" | "maxConsecutiveLosses", a: string, e: string) => (
+    <Field label={L(a, e)}>
+      <NumInput value={r[k as keyof typeof r] as number | undefined} min={0} onChange={(v) => setR({ ...r, [k]: v || undefined })} />
+    </Field>
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="sheet space-y-3 p-4">
-        <span className="eyebrow">ATLAS 03 · {mode === "risk" ? "16" : "17"}</span>
-        <h2 className="font-semibold">
-          {mode === "risk" ? L("حاسبة المخاطرة", "Risk Calculator") : L("حاسبة حجم الصفقة", "Position Calculator")}
-        </h2>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label">{L("الأصل", "Instrument")}</label>
-            <select className="input font-mono" value={symbol} onChange={(e) => setSymbol(e.target.value)}>
-              {DEFAULT_INSTRUMENTS.map((i) => (
-                <option key={i.symbol}>{i.symbol}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label">{L("الاتجاه", "Direction")}</label>
-            <select className="input" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value as "long" | "short" })}>
-              <option value="long">Long</option>
-              <option value="short">Short</option>
-            </select>
-          </div>
-          {field("balance", L("الرصيد", "Balance"))}
-          {field("riskPercent", L("المخاطرة %", "Risk %"), "0.1")}
-          {field("entry", "Entry")}
-          {field("stopLoss", "Stop Loss")}
-          {field("takeProfit", "Take Profit")}
-          {field("pipValuePerLot", L("قيمة النقطة / لوت", "Pip value / lot"))}
-          {field("maxRiskPercent", L("الحد الأقصى للمخاطرة %", "Max risk %"), "0.1")}
-        </div>
-        <p className="text-[11px] text-ink-3">
-          {L(
-            `حجم النقطة للأداة: ${inst.pipSize} · حجم العقد: ${inst.contractSize}. تحقق من مواصفات وسيطك.`,
-            `Pip size: ${inst.pipSize} · contract size: ${inst.contractSize}. Verify with your broker's specs.`,
-          )}
-        </p>
+    <Dialog
+      title={L("حدود المخاطرة", "Risk limits")}
+      icon="shield"
+      onClose={onClose}
+      footer={
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() =>
+            void run(() => q.save({ ...r, stopRules: r.stopRules ?? [] }, record), L("حُفظت حدودك", "Limits saved")).then(
+              (x) => x && onClose(),
+            )
+          }
+        >
+          {L("حفظ", "Save")}
+        </button>
+      }
+    >
+      <div className="grid grid-cols-2 gap-3">
+        {n("perTradePercent", "أقصى مخاطرة للصفقة %", "Most risk per trade %")}
+        {n("perDayPercent", "أقصى مخاطرة لليوم %", "Most risk per day %")}
+        {n("maxDailyLoss", "أقصى خسارة يومية (مبلغ)", "Most daily loss (amount)")}
+        {n("maxTrades", "أقصى عدد صفقات في اليوم", "Most trades per day")}
+        {n("maxConsecutiveLosses", "أقصى خسائر متتالية", "Most losses in a row")}
       </div>
-      <div className="sheet p-4">
-        <span className="eyebrow">{L("النتائج", "Results")} · DIMENSION</span>
-        <div className="my-2 rounded border border-hair bg-field p-2">
-          <Dimension
-            entry={f.entry}
-            stop={f.stopLoss}
-            target={f.takeProfit || undefined}
-            direction={f.direction}
-            precision={inst.pricePrecision}
-          />
-        </div>
-        <dl className="grid grid-cols-2 gap-2 text-sm">
-          {(
-            [
-              ["Risk $", r.riskAmount],
-              ["Risk %", f.riskPercent + "%"],
-              ["Stop distance", `${r.stopDistance} (${r.stopDistancePips} pips)`],
-              ["Position size (lots)", r.positionSizeLots],
-              ["Potential loss", r.potentialLoss],
-              ["Potential profit", r.potentialProfit ?? "—"],
-              ["R multiple", r.rMultiple ?? "—"],
-              ["R:R", r.riskReward ?? "—"],
-            ] as [string, string | number][]
-          ).map(([k, v]) => (
-            <div key={k} className="rounded border border-hair p-2">
-              <dt className="text-[11px] text-ink-2">{k}</dt>
-              <dd className="font-mono text-base text-ink">{v}</dd>
+      <div className="mt-4">
+        <span className="label">{L("متى أتوقف عن التداول؟", "When do I stop trading?")}</span>
+        <ListInput value={r.stopRules ?? []} max={20} onChange={(stopRules) => setR({ ...r, stopRules })} />
+      </div>
+    </Dialog>
+  );
+}
+interface Acc {
+  id: string;
+  data: { name: string; currency: string; balance: number; leverage: number };
+}
+export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }) {
+  const { L, T, ar } = useL();
+  const d = useDates();
+  const token = useApp((s) => s.token);
+  const start = useApp.getState().symbol;
+  const { rules } = useRiskRules();
+  const [symbol, setSymbol] = useState(findInstrument(start) ? start : "XAUUSD");
+  const [cur, setCur] = useState("USD");
+  const [f, setF] = useState<Record<string, number | undefined>>({ balance: 10000, percent: 1, amount: 100, leverage: 100 });
+  const [by, setBy] = useState<"percent" | "amount">("percent");
+  const [side, setSide] = useState<"long" | "short">("long");
+  const [targets, setTargets] = useState<{ price?: number; share?: number }[]>([{ share: 100 }]);
+  const [limits, setLimits] = useState(false);
+  const saved = useRecords("calculation");
+  const accounts = useApi<{ accounts: (Acc["data"] & { id: string })[] }>(token ? "/demo/accounts" : null);
+  const { busy, run } = useAction();
+  const inst = findInstrument(symbol) ?? DEFAULT_INSTRUMENTS[0]!;
+  const spec = useMemo(() => tradingSpec(inst), [inst]);
+  const set = (k: string) => (v: number | undefined) => setF((x) => ({ ...x, [k]: v }));
+  const needRate = spec.quote !== cur && spec.base !== cur;
+  const ready = !!f.balance && !!f.entry && !!f.stop && !!(by === "percent" ? f.percent : f.amount);
+  const r: SizeResult | undefined = ready
+    ? sizePosition({
+        spec,
+        accountCurrency: cur,
+        balance: f.balance!,
+        risk: by === "percent" ? { percent: f.percent! } : { amount: f.amount! },
+        side,
+        entry: f.entry!,
+        stop: f.stop!,
+        targets: targets.filter((t) => t.price && t.share).map((t) => ({ price: t.price!, share: t.share! / 100 })),
+        costs: { spread: (f.spread ?? 0) * spec.pipSize, slippage: (f.slippage ?? 0) * spec.pipSize, commissionPerLot: f.commission ?? 0 },
+        leverage: f.leverage,
+        rate: needRate ? f.rate : undefined,
+        limits: { maxPercent: rules?.perTradePercent, maxDailyAmount: rules?.maxDailyLoss },
+      })
+    : undefined;
+  const num = (k: string, a: string, e: string, hint?: string) => (
+    <Field label={L(a, e)} hint={hint}>
+      <NumInput value={f[k]} onChange={set(k)} min={0} />
+    </Field>
+  );
+  const out: [string, string, string?][] = r?.ok
+    ? [
+        [L("الخسارة عند الوقف", "Loss at the stop"), money(-r.lossAtStop, cur)],
+        [L("المخاطرة من الرصيد", "Share of the balance"), `${fmt((r.lossAtStop / f.balance!) * 100, 2)}%`],
+        [L("مسافة الوقف", "Stop distance"), `${r.stopDistance} (${fmt(r.stopPips, 1)} ${L("نقطة", "pips")})`],
+        [L("قيمة النقطة لهذا الحجم", "Pip value at this size"), money(r.pipValue, cur)],
+        [L("التكاليف", "Costs"), money(r.costs, cur)],
+        [L("الوحدات", "Units"), fmt(r.units, 2)],
+        [L("الهامش التقديري", "Estimated margin"), r.margin === undefined ? "—" : money(r.margin, cur)],
+        [L("الربح عند الأهداف", "Profit at the targets"), r.profitAtTargets === undefined ? "—" : money(r.profitAtTargets, cur, true)],
+      ]
+    : [];
+  const mine = saved.items.filter((x) => x.data.kind === mode);
+  return (
+    <>
+      <PageHead
+        icon={mode === "risk" ? "scale" : "wallet"}
+        title={mode === "risk" ? L("حاسبة المخاطرة", "Risk calculator") : L("حجم الصفقة", "Position size")}
+        sub={
+          mode === "risk"
+            ? L(
+                "كم أخسر إن ضُرب الوقف، بالتكاليف، وهل هذا ضمن حدودي؟",
+                "What do I lose if the stop is hit, costs included, and is it inside my limits?",
+              )
+            : L(
+                "حجم مقرّب للأسفل حسب خطوة اللوت، مع أهداف جزئية وهامش.",
+                "A size rounded down to the lot step, with partial targets and margin.",
+              )
+        }
+        actions={
+          token && (
+            <button className="btn-line" onClick={() => setLimits(true)}>
+              <Icon name="shield" size={15} />
+              {L("حدودي", "My limits")}
+            </button>
+          )
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={L("المدخلات", "Inputs")} icon="edit">
+          <div className="mb-4 flex items-center gap-3">
+            <AssetIcon symbol={symbol} size={40} />
+            <div className="min-w-0 flex-1">
+              <SymbolSelect
+                value={symbol}
+                onChange={(s) => (setSymbol(s), setF({ ...f, entry: undefined, stop: undefined }), setTargets([{ share: 100 }]))}
+                label={L("الأصل", "Instrument")}
+              />
             </div>
-          ))}
-        </dl>
-        {r.warnings.length > 0 && (
-          <ul className="mt-3 space-y-1 text-xs text-down-ink">
-            {r.warnings.map((w) => (
-              <li key={w}>⚠ {WARN[w as keyof typeof WARN]?.[locale] ?? w}</li>
+            <Segments
+              label={L("الاتجاه", "Direction")}
+              value={side}
+              onChange={setSide}
+              items={[
+                { id: "long", label: L("شراء", "Long") },
+                { id: "short", label: L("بيع", "Short") },
+              ]}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {num("balance", "الرصيد", "Balance")}
+            <Field label={L("عملة الحساب", "Account currency")}>
+              <select className="input" value={cur} onChange={(e) => setCur(e.target.value)}>
+                {CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+            <div className="col-span-2 grid grid-cols-[auto_1fr] items-end gap-3">
+              <Segments
+                label={L("طريقة المخاطرة", "Risk by")}
+                value={by}
+                onChange={setBy}
+                items={[
+                  { id: "percent", label: L("نسبة %", "Percent") },
+                  { id: "amount", label: L("مبلغ", "Amount") },
+                ]}
+              />
+              {by === "percent" ? num("percent", "المخاطرة %", "Risk %") : num("amount", "مبلغ المخاطرة", "Risk amount")}
+            </div>
+            {num("entry", "سعر الدخول", "Entry")}
+            {num("stop", "وقف الخسارة", "Stop")}
+            <button
+              type="button"
+              className="btn-ghost col-span-2"
+              disabled={busy}
+              onClick={() =>
+                void run(() => api.candles(symbol, "5m", 2)).then(
+                  (b) => b?.candles.at(-1) && setF((x) => ({ ...x, entry: b.candles.at(-1)!.close })),
+                )
+              }
+            >
+              <Icon name="refresh" size={14} />
+              {L("استخدم آخر سعر كدخول", "Use the last price as entry")}
+            </button>
+            {needRate &&
+              num(
+                "rate",
+                `سعر ${spec.quote} بعملة ${cur}`,
+                `1 ${spec.quote} in ${cur}`,
+                L("لا تستطيع المنصة استنتاجه من هذا الزوج", "Can't be worked out from this pair"),
+              )}
+          </div>
+          <div className="mt-4">
+            <span className="label">{L("الأهداف والنسبة المغلقة عند كل هدف", "Targets, and the share closed at each")}</span>
+            <div className="space-y-2">
+              {targets.map((t, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <NumInput
+                    value={t.price}
+                    placeholder={L("السعر", "Price")}
+                    aria-label={L("سعر الهدف", "Target price")}
+                    onChange={(price) => setTargets(targets.map((x, k) => (k === i ? { ...x, price } : x)))}
+                  />
+                  <NumInput
+                    value={t.share}
+                    min={1}
+                    max={100}
+                    placeholder="%"
+                    aria-label={L("النسبة", "Share")}
+                    onChange={(share) => setTargets(targets.map((x, k) => (k === i ? { ...x, share } : x)))}
+                  />
+                  <span className="text-sm text-ink-3">%</span>
+                  <IconBtn icon="close" label={L("إزالة", "Remove")} onClick={() => setTargets(targets.filter((_, k) => k !== i))} />
+                </div>
+              ))}
+            </div>
+            {targets.length < 5 && (
+              <button
+                className="btn-ghost mt-2"
+                onClick={() =>
+                  setTargets([...targets, { share: Math.max(0, 100 - targets.reduce((s, t) => s + (t.share ?? 0), 0)) || undefined }])
+                }
+              >
+                <Icon name="plus" size={14} />
+                {L("هدف آخر", "Another target")}
+              </button>
+            )}
+          </div>
+          <details className="mt-4 border-t border-hair pt-3">
+            <summary className="cursor-pointer text-sm font-semibold">{L("التكاليف والرافعة", "Costs and leverage")}</summary>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              {num("spread", "السبريد (نقاط)", "Spread (pips)")}
+              {num("slippage", "الانزلاق (نقاط)", "Slippage (pips)")}
+              {num("commission", "العمولة لكل لوت", "Commission per lot")}
+              {num("leverage", "الرافعة (1:)", "Leverage (1:)")}
+            </div>
+          </details>
+          <p className="mt-3 text-xs text-ink-3">
+            {L("مواصفات الأداة", "Instrument specs")}: {L("العقد", "contract")} <span className="num">{spec.contractSize}</span> {spec.base}{" "}
+            · {L("النقطة", "pip")} <span className="num">{spec.pipSize}</span> · {L("أقل حجم", "min lot")}{" "}
+            <span className="num">{spec.minLot}</span> · {L("الخطوة", "step")} <span className="num">{spec.lotStep}</span>.{" "}
+            {L("طابقها مع وسيطك.", "Check them against your broker.")}
+          </p>
+        </Card>
+        <Card title={L("النتيجة", "Result")} icon={mode === "risk" ? "scale" : "wallet"}>
+          {!r ? (
+            <Empty
+              icon="scale"
+              title={L("أدخل الدخول والوقف", "Enter the entry and the stop")}
+              text={L("تظهر النتيجة فورًا أثناء الكتابة.", "The result shows as you type.")}
+            />
+          ) : (
+            <div className="space-y-4">
+              {r.issues.map((w) => (
+                <Note key={w} tone="down">
+                  {T(RISK_MESSAGES[w])}
+                </Note>
+              ))}
+              {r.ok && (
+                <>
+                  <div className="matte flex flex-wrap items-end justify-between gap-3 p-4">
+                    <div>
+                      <p className="text-xs text-ink-2">{L("الحجم (لوت)", "Size (lots)")}</p>
+                      <p className="num text-4xl font-semibold text-accent-ink">{r.lots}</p>
+                      <p className="text-xs text-ink-3">
+                        {L("قبل التقريب", "Before rounding")} <span className="num">{r.exactLots}</span>
+                      </p>
+                    </div>
+                    {r.rr !== undefined && (
+                      <div className="text-end">
+                        <p className="text-xs text-ink-2">{L("العائد إلى المخاطرة", "Reward to risk")}</p>
+                        <p className="num text-2xl font-semibold">{r.rr}R</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="rounded border border-hair bg-field p-2" dir="ltr">
+                    <Dimension
+                      entry={f.entry!}
+                      stop={f.stop!}
+                      target={r.targets.at(-1)?.price}
+                      direction={side}
+                      precision={inst.pricePrecision}
+                      ar={ar}
+                    />
+                  </div>
+                  {rules?.perTradePercent && (
+                    <div>
+                      <p className="mb-1 flex justify-between text-xs text-ink-2">
+                        <span>{L("من حدك للصفقة", "Of your per-trade limit")}</span>
+                        <span className="num">
+                          {r.riskPercent}% / {rules.perTradePercent}%
+                        </span>
+                      </p>
+                      <Bar value={(r.riskPercent / rules.perTradePercent) * 100} />
+                    </div>
+                  )}
+                  <dl className="grid grid-cols-2 gap-2">
+                    {out.map(([k, v]) => (
+                      <div key={k} className="raised p-2.5">
+                        <dt className="text-xs text-ink-3">{k}</dt>
+                        <dd className="num text-sm font-semibold">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {r.targets.length > 0 && (
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>{L("الهدف", "Target")}</th>
+                          <th>{L("الحجم", "Lots")}</th>
+                          <th>R</th>
+                          <th>{L("الربح", "Profit")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {r.targets.map((t, i) => (
+                          <tr key={i}>
+                            <td className="num">
+                              {t.price} ({Math.round(t.share * 100)}%)
+                            </td>
+                            <td className="num">{t.lots}</td>
+                            <td className="num">{t.r}</td>
+                            <td className="num">{money(t.profit, cur, true)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {r.warnings.map((w) => (
+                    <Note key={w} tone="warn">
+                      {T(RISK_MESSAGES[w])}
+                    </Note>
+                  ))}
+                  {token && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className="btn-line"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            () =>
+                              saved.save({
+                                kind: mode,
+                                title: `${symbol} ${r.lots} lot`,
+                                symbol,
+                                input: { ...f, by, side, cur, targets },
+                                result: { lots: r.lots, loss: r.lossAtStop, rr: r.rr },
+                                links: [],
+                              }),
+                            L("حُفظ الحساب", "Saved"),
+                          )
+                        }
+                      >
+                        {L("حفظ الحساب", "Save calculation")}
+                      </button>
+                      <Link
+                        className="btn"
+                        href={`/journal/tracker?${new URLSearchParams({ new: "1", symbol, side, lots: String(r.lots), price: String(f.entry), stop: String(f.stop), target: String(r.targets[0]?.price ?? "") })}`}
+                      >
+                        {L("نفّذها في الديمو", "Place it on demo")}
+                      </Link>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+      {mine.length > 0 && (
+        <Card className="mt-4" title={L("حسابات محفوظة", "Saved calculations")} icon="history">
+          <ul className="divide-y divide-hair">
+            {mine.slice(0, 12).map((x) => (
+              <li key={x.id} className="flex items-center gap-3 py-2 text-sm">
+                <button
+                  className="num flex-1 text-start hover:text-accent-ink"
+                  onClick={() => {
+                    const i = x.data.input as Record<string, unknown>;
+                    setSymbol(x.data.symbol ?? symbol);
+                    setF(Object.fromEntries(Object.entries(i).filter(([, v]) => typeof v === "number")) as Record<string, number>);
+                    setBy(i.by === "amount" ? "amount" : "percent");
+                    setSide(i.side === "short" ? "short" : "long");
+                    if (typeof i.cur === "string") setCur(i.cur);
+                    if (Array.isArray(i.targets)) setTargets(i.targets as { price?: number; share?: number }[]);
+                  }}
+                >
+                  {x.data.title}
+                </button>
+                <span className="text-xs text-ink-3">{d.full(x.createdAt)}</span>
+                <IconBtn icon="trash" label={L("حذف", "Delete")} onClick={() => void run(() => saved.remove(x.id))} />
+              </li>
             ))}
           </ul>
-        )}
-      </div>
-    </div>
+        </Card>
+      )}
+      {!!accounts.data?.accounts.length && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+          {L("خذ الرصيد من حساب تجريبي", "Take the balance from a demo account")}:
+          {accounts.data.accounts.map((a) => (
+            <button
+              key={a.id}
+              className="btn-ghost"
+              onClick={() => (setCur(a.currency), setF({ ...f, balance: a.balance, leverage: a.leverage }))}
+            >
+              {a.name} · <span className="num">{fmt(a.balance)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="mt-4 text-xs text-ink-3">
+        {ar
+          ? "الحساب تقديري. السعر الفعلي والتكاليف يحددها وسيطك وقت التنفيذ."
+          : "An estimate. Your broker sets the real price and costs at execution."}
+      </p>
+      {limits && <RiskRulesDialog onClose={() => setLimits(false)} />}
+    </>
   );
 }

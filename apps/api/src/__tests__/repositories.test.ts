@@ -25,7 +25,7 @@ let prisma: PrismaRepositories | undefined;
 async function resetPrisma() {
   const db = prisma!.client;
   await db.$executeRawUnsafe(
-    `TRUNCATE "Notification", "PushSubscription", "Drawing", "ZoneFeedback", "ZoneOutcome", "Zone", "AuditLog", "ZoneLog", "Trade", "Alert", "Watchlist", "Session", "User" CASCADE`,
+    `TRUNCATE "Doc", "DocVersion", "File", "Notification", "PushSubscription", "Drawing", "ZoneFeedback", "ZoneOutcome", "Zone", "AuditLog", "ZoneLog", "Trade", "Alert", "Watchlist", "Session", "User" CASCADE`,
   );
 }
 
@@ -73,6 +73,61 @@ describe.each(impls)("Repositories contract ($name)", ({ make }) => {
   let repos: Repositories;
   beforeEach(async () => {
     repos = await make();
+  });
+
+  it("documents: keys, versions, conflicts, search, sync marks; deleting a user takes everything", async () => {
+    const u = await repos.users.create({ email: "d@tw.test", displayName: "D", passwordHash: "x", role: "user", settings: {} });
+    const d = await repos.docs.create({
+      collection: "c",
+      ownerId: u.id,
+      key: "k",
+      status: "s",
+      data: { a: 1, t: "قيمة 100%" },
+      keep: true,
+    });
+    expect(d).toMatchObject({ version: 1, key: "k", data: { a: 1 } });
+    await expect(repos.docs.create({ collection: "c", key: "k", data: {} })).rejects.toThrow("key taken");
+    expect((await repos.docs.update(d.id, { data: { a: 2, t: "x" } }, { expect: 1, keep: true, actorId: u.id }))!.doc!.version).toBe(2);
+    expect((await repos.docs.update(d.id, { data: { a: 3 } }, { expect: 1 }))!.conflict!.data).toMatchObject({ a: 2 });
+    expect((await repos.docs.versions(d.id)).map((v) => [v.version, v.data.a])).toEqual([
+      [2, 2],
+      [1, 1],
+    ]);
+    // eight writers, one version: exactly one wins
+    const race = await Promise.all(Array.from({ length: 8 }, (_, i) => repos.docs.update(d.id, { data: { a: i } }, { expect: 2 })));
+    expect(race.filter((r) => r!.doc)).toHaveLength(1);
+    const p = await repos.docs.create({ collection: "c", ownerId: u.id, data: { t: "خصم 100% اليوم" } });
+    expect((await repos.docs.list({ collection: "c", ownerId: u.id, text: "100%" })).map((x) => x.id)).toEqual([p.id]);
+    expect(await repos.docs.count({ collection: ["c", "z"], status: "s" })).toBe(1);
+    const before = Date.now() - 1;
+    await sleep(5);
+    expect(await repos.docs.remove(p.id)).toBe(true);
+    expect(await repos.docs.get("c", p.id)).toBeUndefined();
+    const marks = await repos.docs.list({ collection: "c", ownerId: u.id, since: before });
+    expect(marks.find((x) => x.id === p.id)).toMatchObject({ data: {} });
+    const f = await repos.files.put({
+      ownerId: u.id,
+      visibility: "private",
+      mime: "image/png",
+      name: "a.png",
+      data: new Uint8Array([1, 2, 3]),
+    });
+    expect([...(await repos.files.get(f.id))!.data]).toEqual([1, 2, 3]);
+    expect(await repos.files.usage(u.id)).toBe(3);
+    const s = await repos.sessions.create({ userId: u.id, device: "x", expiresAt: Date.now() + 1000 });
+    expect(await repos.sessions.get(s.id)).toMatchObject({ userId: u.id });
+    await repos.users.update(u.id, { username: "dd", security: { twoFactor: true }, twoFactorSecret: "z" });
+    const w = await repos.users.create({ email: "w@tw.test", displayName: "W", passwordHash: "x", role: "user", settings: {} });
+    expect(w.memberNo).not.toBe(u.memberNo);
+    await expect(repos.users.update(w.id, { username: "dd" })).rejects.toThrow("key taken");
+    expect((await repos.users.byUsername("DD"))!.security).toEqual({ twoFactor: true });
+    expect((await repos.users.update(u.id, { twoFactorSecret: undefined }))!.twoFactorSecret).toBeUndefined();
+    expect(await repos.users.remove(u.id)).toBe(true);
+    expect([await repos.docs.get("c", d.id), await repos.files.info(f.id), await repos.sessions.get(s.id)]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it("users: create, find case-insensitively, list in creation order, partial update", async () => {
@@ -137,6 +192,9 @@ describe.each(impls)("Repositories contract ($name)", ({ make }) => {
       stopLoss: 1.0912,
       takeProfit: 1.0824,
       size: 1,
+      status: "closed",
+      mode: "real",
+      meta: {},
       openedAt: now - 90_000,
       closedAt: now - 80_000,
       exitPrice: 1.0836,
@@ -151,6 +209,9 @@ describe.each(impls)("Repositories contract ($name)", ({ make }) => {
       entry: 2362.4,
       stopLoss: 2354.9,
       size: 0.5,
+      status: "open",
+      mode: "real",
+      meta: {},
       openedAt: now - 7200,
     });
     expect(newer.openedAt).toBe(now - 7200);
@@ -527,7 +588,7 @@ describe.skipIf(!TEST_DB)("Prisma repositories — persistence and setup", () =>
       payload: { email: "Restart@tw.test", password: "password123", displayName: "Restart" },
     });
     expect(reg.statusCode).toBe(200);
-    expect(reg.json().user.role).toBe("admin");
+    expect(reg.json().user.role).toBe("owner");
     const token = reg.json().token;
     const al = await app1.inject({
       method: "POST",
