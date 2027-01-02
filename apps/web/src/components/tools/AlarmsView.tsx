@@ -36,7 +36,7 @@ function Log() {
   const q = useApi<{ log: LogRow[] }>("/reminders/log", 60_000);
   if (!q.data?.log.length) return null;
   return (
-    <Card className="mt-4" title={L("ما وصلك من تذكيرات", "Reminders delivered")} icon="history">
+    <Card className="mt-4" title={L("ما وصلك من تذكيرات", "Reminders delivered")}>
       <ul className="divide-y divide-hair">
         {q.data.log.slice(0, 30).map((r, i) => (
           <li key={r.id ?? i} className="flex justify-between gap-3 py-2 text-sm">
@@ -58,7 +58,6 @@ export function AlarmsView() {
     <Private>
       <Board
         kind="alarm"
-        icon="alarm"
         title={["المنبهات", "Reminders"]}
         sub={[
           "تذكيرات بالوقت: دراسة ومراجعة وراحة وجلسات. تُرسل من الخادم حتى لو أغلقت الصفحة، حسب القنوات في إعداداتك.",

@@ -9,7 +9,6 @@ import { useParam } from "@/hooks/useParam";
 import { useRecords, type Rec } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import {
   Badge,
   Card,
@@ -121,14 +120,14 @@ function Play({
   if (err) return <Note tone="down">{err}</Note>;
   if (!bars) return <Loading rows={5} />;
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
+    <div className="grid gap-x-8 gap-y-8 xl:grid-cols-[1fr_340px]">
       <div className="min-w-0">
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-hair p-2.5">
             <button className="btn-icon" onClick={onBack} aria-label={L("رجوع", "Back")}>
               <Icon name="back" size={17} />
             </button>
-            <AssetIcon symbol={s.symbol} size={26} />
+
             <b>{s.symbol}</b>
             <span className="num text-sm text-ink-2">{s.timeframe}</span>
             {last && <span className="text-xs text-ink-3">{d.full(last.time * 1000)}</span>}
@@ -178,7 +177,7 @@ function Play({
       </div>
       <div className="space-y-4">
         {!s.done && (
-          <Card title={L("قرارك الآن", "Your decision now")} icon="target">
+          <Card title={L("قرارك الآن", "Your decision now")}>
             <div className="grid grid-cols-2 gap-3">
               <Field label={L("الوقف", "Stop")}>
                 <NumInput value={f.stop} onChange={(stop) => setF({ ...f, stop })} min={0} />
@@ -211,7 +210,7 @@ function Play({
             </p>
           </Card>
         )}
-        <Card title={L("قرارات الجلسة", "Decisions")} icon="journal">
+        <Card title={L("قرارات الجلسة", "Decisions")}>
           {decisions.length ? (
             <>
               <p className="mb-2 text-sm text-ink-2">
@@ -220,7 +219,7 @@ function Play({
               </p>
               <ul className="max-h-60 space-y-1.5 overflow-y-auto text-sm">
                 {[...decisions].reverse().map((x) => (
-                  <li key={x.id} className="raised flex items-center gap-2 px-2.5 py-1.5">
+                  <li key={x.id} className="flex items-center gap-2 py-1.5 border-b border-hair">
                     <Badge tone={x.side === "long" ? "up" : x.side === "short" ? "down" : undefined}>
                       {x.side === "long" ? L("شراء", "Long") : x.side === "short" ? L("بيع", "Short") : L("لا صفقة", "None")}
                     </Badge>
@@ -236,7 +235,7 @@ function Play({
             <p className="text-sm text-ink-3">{L("لا قرارات بعد.", "No decisions yet.")}</p>
           )}
         </Card>
-        <Card title={L("ملاحظات الجلسة", "Session notes")} icon="edit">
+        <Card title={L("ملاحظات الجلسة", "Session notes")}>
           <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} aria-label={L("ملاحظات", "Notes")} />
           <span className="label mt-3">{L("أخطاء لاحظتها", "Mistakes I noticed")}</span>
           <ListInput value={mistakes} onChange={setMistakes} />
@@ -295,7 +294,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="history"
         title={L("إعادة السوق", "Market replay")}
         sub={L(
           "شمعة بشمعة. تتخذ القرار قبل أن ترى ما حدث، والجلسة تُحفظ لتكملها لاحقًا.",
@@ -305,8 +303,8 @@ function Inner() {
       {cur ? (
         <Play key={`${cur.id}`} rec={cur} save={(x, r) => q.save(x, r)} onBack={() => setId(undefined)} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-          <Card title={L("جلسة جديدة", "New session")} icon="plus">
+        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[340px_1fr]">
+          <Card title={L("جلسة جديدة", "New session")}>
             <div className="space-y-3">
               <Field label={L("الأصل", "Instrument")}>
                 <SymbolSelect value={symbol} onChange={setSymbol} />
@@ -323,7 +321,7 @@ function Inner() {
               </button>
             </div>
           </Card>
-          <Card title={L("جلسات التدريب المحفوظة", "Saved sessions")} icon="history" pad={false}>
+          <Card title={L("جلسات التدريب المحفوظة", "Saved sessions")} pad={false}>
             {q.loading ? (
               <div className="p-4">
                 <Loading rows={2} />
@@ -334,9 +332,8 @@ function Inner() {
                   const settled = r.data.decisions.filter((x) => x.r !== undefined);
                   return (
                     <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                      <AssetIcon symbol={r.data.symbol} size={30} />
                       <button className="min-w-0 flex-1 text-start" onClick={() => setId(r.id)}>
-                        <span className="block font-semibold hover:text-accent-ink">
+                        <span className="block font-semibold hover:underline">
                           {r.data.symbol} <span className="num text-ink-2">{r.data.timeframe}</span>
                         </span>
                         <span className="text-xs text-ink-3">
@@ -365,7 +362,7 @@ function Inner() {
               </ul>
             ) : (
               <Empty
-                icon="history"
+                q={q}
                 title={L("لا جلسات بعد", "No sessions yet")}
                 text={L("ابدأ من نقطة عشوائية وتدرّب على القرار.", "Start from a random point and practise deciding.")}
               />

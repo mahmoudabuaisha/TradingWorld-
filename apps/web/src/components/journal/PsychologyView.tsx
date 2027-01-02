@@ -72,15 +72,14 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="heart"
         title={L("النفسية", "State of mind")}
         sub={L(
           "تسجيل اختياري لحالتك. ليس تشخيصًا ولا بديلًا عن مختص، ولا يراه غيرك.",
           "An optional log of how you feel. Not a diagnosis, not a substitute for a professional, and only you can see it.",
         )}
       />
-      <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <Card title={L("كيف أنت الآن؟", "How are you now?")} icon="heart">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[1.1fr_1fr]">
+        <Card title={L("كيف أنت الآن؟", "How are you now?")}>
           <Segments
             label={L("الوقت", "When")}
             value={when}
@@ -99,7 +98,7 @@ function Inner() {
                       role="radio"
                       aria-checked={scores[k] === n}
                       aria-label={`${n}/5`}
-                      className={`num grid h-8 w-8 place-items-center rounded-full border text-xs ${scores[k] === n ? "sel border-transparent" : "border-hair text-ink-2 hover:border-accent"}`}
+                      className={`num grid h-8 w-8 place-items-center rounded-full border text-xs ${scores[k] === n ? "sel border-transparent" : "border-hair text-ink-2 hover:border-control"}`}
                       onClick={() => setScores({ ...scores, [k]: scores[k] === n ? undefined : n })}
                     >
                       {n}
@@ -129,13 +128,13 @@ function Inner() {
             {L("تسجيل", "Save")}
           </button>
         </Card>
-        <Card title={L("أنماط ظهرت في سجلك", "Patterns in your log")} icon="brain">
+        <Card title={L("أنماط ظهرت في سجلك", "Patterns in your log")}>
           {found.length ? (
             <ul className="space-y-3">
               {found.map((f) => {
                 const [, a, e] = KEYS.find((x) => x[0] === f.k)!;
                 return (
-                  <li key={f.k} className="raised p-3 text-sm">
+                  <li key={f.k} className="py-3 text-sm border-b border-hair">
                     <p className="font-semibold">{L(a, e)}</p>
                     <p className="mt-1 text-ink-2">
                       {L("التزامك بالخطة في الأيام المرتفعة", "Plan kept on high days")} <span className="num">{Math.round(f.hi)}%</span>،{" "}
@@ -150,7 +149,7 @@ function Inner() {
             </ul>
           ) : (
             <Empty
-              icon="brain"
+              q={q.error ? q : trades}
               title={L("لا نمط واضح بعد", "No clear pattern yet")}
               text={L(
                 `يظهر النمط بعد ${MIN} أيام مرتفعة و${MIN} منخفضة مرتبطة بصفقات مسجل فيها الالتزام.`,
@@ -166,7 +165,7 @@ function Inner() {
           </Note>
         </Card>
       </div>
-      <Card className="mt-4" title={L("السجل", "Log")} icon="history">
+      <Card className="mt-4" title={L("السجل", "Log")}>
         {q.loading && !q.items.length ? (
           <Loading rows={2} />
         ) : q.items.length ? (
@@ -188,7 +187,7 @@ function Inner() {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-ink-3">{L("لا تسجيلات بعد.", "Nothing recorded yet.")}</p>
+          <Empty q={q} title={L("لا تسجيلات بعد.", "Nothing recorded yet.")} />
         )}
       </Card>
     </>

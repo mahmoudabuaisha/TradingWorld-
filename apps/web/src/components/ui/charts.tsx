@@ -9,6 +9,7 @@ export function LineChart({
   unit = "",
   zero = false,
   label,
+  from,
 }: {
   /** t in milliseconds */
   points: { t: number; value: number }[];
@@ -16,6 +17,8 @@ export function LineChart({
   unit?: string;
   zero?: boolean;
   label: string;
+  /** a part of the line that stands apart, from this point to the end */
+  from?: { at: number; label: string };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
@@ -69,32 +72,50 @@ export function LineChart({
       }}
     >
       <svg width={w} height={height} className="block overflow-visible">
+        {from && (
+          <>
+            <rect
+              x={x(from.at)}
+              y={0}
+              width={Math.max(0, w - padR - x(from.at))}
+              height={height - padB}
+              fill="var(--hover)"
+              opacity={0.6}
+            />
+            <text x={x(from.at) + 8} y={14} fontSize={12} fill="var(--ink-2)">
+              {from.label}
+            </text>
+          </>
+        )}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={0} x2={w - padR} y1={y(t)} y2={y(t)} stroke="var(--hair)" strokeDasharray="2 4" />
-            <text x={w - padR + 8} y={y(t) + 4} fontSize={11} fill="var(--ink-3)">
+            <text x={w - padR + 8} y={y(t) + 4} fontSize={12} fill="var(--ink-3)">
               {fmt(t, Math.abs(hi) < 100 ? 2 : 0)}
             </text>
           </g>
         ))}
-        <path d={`${path}L${x(points.length - 1)} ${height - padB}L0 ${height - padB}Z`} fill="var(--accent-wash)" />
-        <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
+        <path
+          d={`${path}L${x(points.length - 1)} ${height - padB}L0 ${height - padB}Z`}
+          fill="color-mix(in srgb, var(--ink) 7%, transparent)"
+        />
+        <path d={path} fill="none" stroke="var(--ink)" strokeWidth={2} strokeLinejoin="round" />
         {cur && (
           <>
             <line x1={x(at!)} x2={x(at!)} y1={padT} y2={height - padB} stroke="var(--rule)" />
-            <circle cx={x(at!)} cy={y(cur.value)} r={4} fill="var(--accent)" stroke="var(--field)" strokeWidth={2} />
+            <circle cx={x(at!)} cy={y(cur.value)} r={4} fill="var(--ink)" stroke="var(--field)" strokeWidth={2} />
           </>
         )}
-        <text x={0} y={height - 5} fontSize={11} fill="var(--ink-3)">
+        <text x={0} y={height - 5} fontSize={12} fill="var(--ink-3)" style={{ unicodeBidi: "plaintext" }}>
           {d.date(points[0]!.t)}
         </text>
-        <text x={w - padR} y={height - 5} fontSize={11} fill="var(--ink-3)" textAnchor="end">
+        <text x={w - padR} y={height - 5} fontSize={12} fill="var(--ink-3)" textAnchor="end" style={{ unicodeBidi: "plaintext" }}>
           {d.date(points.at(-1)!.t)}
         </text>
       </svg>
       {cur && (
         <div
-          className="raised pointer-events-none absolute top-0 whitespace-nowrap px-2 py-1 text-xs shadow-sheet"
+          className="float pointer-events-none absolute top-0 whitespace-nowrap px-2 py-1 text-xs"
           style={{ left: Math.min(Math.max(0, x(at!) - 50), w - 150) }}
         >
           <b>
@@ -145,7 +166,7 @@ export function Ring({ value, size = 92, label }: { value: number | null; size?:
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--accent)"
+          stroke="var(--ink)"
           strokeWidth={7}
           strokeLinecap="round"
           strokeDasharray={`${(c * v) / 100} ${c}`}

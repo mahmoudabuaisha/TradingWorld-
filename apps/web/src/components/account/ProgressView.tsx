@@ -3,8 +3,7 @@ import Link from "next/link";
 import { call } from "@/lib/client";
 import { useApi } from "@/hooks/useApi";
 import { useRecords } from "@/hooks/useRecords";
-import { Icon } from "../Icon";
-import { Bar, Card, Empty, Failed, Loading, Note, PageHead, Private, Stat, Switch, useAction, useDates, useL } from "../ui/kit";
+import { Bar, Card, Empty, Failed, Loading, Note, PageHead, Private, Stat, Stats, Switch, useAction, useDates, useL } from "../ui/kit";
 
 export interface ProgressData {
   achievements: {
@@ -29,24 +28,19 @@ export function ProgressPanel() {
   if (!q.data) return <Loading />;
   const { achievements: a, hidden } = q.data;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid gap-x-12 lg:grid-cols-2">
       {[...a]
         .sort((x, y) => Number(!!y.at) - Number(!!x.at) || y.have / y.need - x.have / x.need)
         .map((x) => (
-          <li key={x.id} className={`card p-4 ${x.at ? "border-accent-line" : ""}`}>
+          <li key={x.id} className="border-b border-hair py-4">
             <div className="flex items-start gap-3">
-              <span
-                className={`grid h-11 w-11 flex-none place-items-center rounded-full border ${x.at ? "border-accent bg-accent-wash text-accent" : "border-hair text-ink-3"}`}
-              >
-                <Icon name="trophy" size={20} />
-              </span>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{T(x.title)}</p>
+                <p className={`font-semibold ${x.at ? "" : "text-ink-2"}`}>{T(x.title)}</p>
                 <p className="text-xs text-ink-2">{T(x.rule)}</p>
               </div>
             </div>
             {x.at ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hair pt-2 text-xs text-ink-3">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
                 {d.date(x.at)}
                 <Switch
                   on={!hidden.includes(x.id)}
@@ -83,14 +77,13 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="trophy"
         title={L("التقدم والإنجازات", "Progress and achievements")}
         sub={L(
           "مبنية على التعلم والالتزام والمختبر. لا مكافأة على عدد الصفقات أو حجمها أو ربحها.",
           "Built on learning, discipline and the lab. Nothing rewards the number, size or profit of trades.",
         )}
       />
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <Stats className="mb-5">
         <Stat
           label={L("دروس مكتملة", "Lessons done")}
           href="/academy"
@@ -111,11 +104,10 @@ function Inner() {
           href="/routine"
           value={<span className="num">{r?.due ? `${Math.round((r.done / r.due) * 100)}%` : "—"}</span>}
         />
-      </div>
+      </Stats>
       {q.data && !q.data.achievements.some((a) => a.at) && (
         <Card className="mb-4">
           <Empty
-            icon="trophy"
             title={L("إنجازك الأول قريب", "Your first achievement is close")}
             text={L("أكمل درسًا أو احفظ أول تحليل.", "Finish a lesson or save your first analysis.")}
             action={

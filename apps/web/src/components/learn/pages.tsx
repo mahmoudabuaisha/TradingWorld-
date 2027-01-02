@@ -6,7 +6,6 @@ import { useParam } from "@/hooks/useParam";
 import { useApp } from "@/store/useApp";
 import { call } from "@/lib/client";
 import { Icon } from "../Icon";
-import { Ring } from "../ui/charts";
 import { Badge, Card, Empty, Failed, Loading, Note, PageHead, useAction, useDates, useL } from "../ui/kit";
 import { useEvents } from "../markets/CalendarView";
 import { LEVEL, NoContent, Progress, Reader, ROUTE_OF, Shelf, TOPIC, useLibrary, type ItemBrief, type Library } from "./library";
@@ -26,7 +25,8 @@ interface Coach {
   weak: { id: string; title: { ar: string; en: string }; score: number; question: { ar: string; en: string } | null }[];
 }
 /** The in-platform coach: next step from the student's own results, answers from approved content only. */
-export function CoachPanel({ compact }: { compact?: boolean }) {
+/** `bare` leaves out the next step where the page itself already leads with it. */
+export function CoachPanel({ compact, bare }: { compact?: boolean; bare?: boolean }) {
   const { L, T, ar } = useL();
   const token = useApp((s) => s.token);
   const q = useApi<Coach>(token ? "/coach" : null);
@@ -38,9 +38,9 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
   const { busy, run } = useAction();
   if (!token)
     return (
-      <Card title={L("المدرب", "Coach")} icon="spark">
+      <Card title={L("المدرب", "Coach")}>
         <p className="text-sm text-ink-2">
-          <Link className="text-accent-ink underline" href="/login">
+          <Link className="text-ink underline underline-offset-4" href="/login">
             {L("سجّل الدخول", "Sign in")}
           </Link>{" "}
           {L("ليقترح لك المدرب خطوتك التالية حسب مستواك.", "and the coach suggests your next step for your level.")}
@@ -49,17 +49,13 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
     );
   const c = q.data;
   return (
-    <Card
-      title={L("المدرب الآلي", "AI coach")}
-      icon="spark"
-      actions={c?.level && <Badge tone="gold">{L(...LEVEL[c.level as ItemBrief["level"]])}</Badge>}
-    >
+    <Card title={L("المدرب الآلي", "AI coach")} actions={c?.level && <Badge>{L(...LEVEL[c.level as ItemBrief["level"]])}</Badge>}>
       {!c ? (
-        <Loading rows={1} />
+        <Loading rows={1} q={q} />
       ) : (
         <div className="space-y-4">
-          {c.next ? (
-            <Link href={`/academy?id=${c.next.id}`} className="tile block !border-accent-line">
+          {bare ? null : c.next ? (
+            <Link href={`/academy?id=${c.next.id}`} className="block text-sm hover:underline">
               <span className="text-xs text-ink-3">{L("خطوتك التالية", "Your next step")}</span>
               <span className="block font-semibold">{T(c.next.title)}</span>
               {!compact && <span className="mt-1 block text-sm text-ink-2">{T(c.next.summary)}</span>}
@@ -71,7 +67,7 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
                 : L("تظهر الاقتراحات بعد اعتماد أول درس.", "Suggestions appear once the first lesson is approved.")}
             </p>
           )}
-          {c.total > 0 && <Progress done={c.completed} total={c.total} />}
+          {!bare && c.total > 0 && <Progress done={c.completed} total={c.total} />}
           {!compact && c.weak.length > 0 && (
             <div>
               <p className="mb-1.5 text-sm font-semibold">{L("يستحق المراجعة", "Worth another look")}</p>
@@ -80,7 +76,7 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
                   <li key={w.id}>
                     <Link
                       href={`/academy?id=${w.id}`}
-                      className="raised flex items-center justify-between gap-2 px-3 py-2 text-sm hover:border-accent"
+                      className="flex items-center justify-between gap-2 border-b border-hair py-2 text-sm hover:underline"
                     >
                       {T(w.title)}
                       <span className="num text-warn-ink">{w.score}%</span>
@@ -106,17 +102,17 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
               placeholder={L("اسأل عن مفهوم…", "Ask about a concept…")}
               aria-label={L("اسأل المدرب", "Ask the coach")}
             />
-            <button className="btn" disabled={busy || ask.trim().length < 2} aria-label={L("اسأل", "Ask")}>
+            <button className="btn-line" disabled={busy || ask.trim().length < 2} aria-label={L("اسأل", "Ask")}>
               <Icon name="send" size={16} />
             </button>
           </form>
           {ans &&
             (ans.answer ? (
-              <div className="matte p-3 text-sm leading-7">
+              <div className="border-s-2 border-control ps-3 text-sm leading-7">
                 <p className="whitespace-pre-line">{ans.answer}</p>
                 <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
                   {ans.sources.map((s) => (
-                    <Link key={s.id} className="chip hover:border-accent" href={`${ROUTE_OF[s.kind]}?id=${s.id}`}>
+                    <Link key={s.id} className="chip hover:border-control" href={`${ROUTE_OF[s.kind]}?id=${s.id}`}>
                       {T(s.title)}
                     </Link>
                   ))}
@@ -146,33 +142,44 @@ function Path({ items, progress, onOpen }: { items: ItemBrief[]; progress: Libra
   const { L, T } = useL();
   const current = items.find((i) => progress[i.id]?.status !== "completed")?.id;
   return (
-    <ol className="relative space-y-2">
+    <ol>
       {items.map((i, n) => {
         const p = progress[i.id];
         const done = p?.status === "completed";
+        const here = i.id === current;
         return (
-          <li key={i.id}>
+          <li key={i.id} className="relative">
+            {/* the line says the order is real: each lesson leads to the next */}
+            {n < items.length - 1 && (
+              <span className={`absolute bottom-0 start-[15px] top-8 w-px ${done ? "bg-up" : "bg-hair"}`} aria-hidden="true" />
+            )}
             <button
-              className={`tile flex w-full items-center gap-3 text-start ${i.id === current ? "!border-accent" : ""}`}
+              className="group flex w-full items-start gap-4 pb-5 text-start"
+              aria-current={here ? "step" : undefined}
               onClick={() => onOpen(i.id)}
             >
               <span
-                className={`num grid h-9 w-9 flex-none place-items-center rounded-full border ${done ? "border-up bg-up-wash text-up-ink" : i.id === current ? "border-accent text-accent-ink" : "border-hair text-ink-3"}`}
+                className={`num relative grid h-8 w-8 flex-none place-items-center rounded-full border text-sm ${done ? "border-up bg-up-wash text-up-ink" : here ? "border-control bg-hover text-ink" : "border-hair bg-field text-ink-2"}`}
               >
-                {done ? <Icon name="check" size={16} /> : n + 1}
+                {done ? <Icon name="check" size={15} /> : n + 1}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{T(i.title)}</span>
-                <span className="block truncate text-sm text-ink-2">{T(i.summary)}</span>
-              </span>
-              <span className="flex-none text-end text-xs text-ink-3">
-                {i.minutes > 0 && (
-                  <span className="block">
-                    <span className="num">{i.minutes}</span> {L("د", "min")}
+              <span className="min-w-0 flex-1 pt-0.5">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span className={`underline-offset-4 group-hover:underline ${here ? "text-base font-semibold" : "font-medium"}`}>
+                    {T(i.title)}
                   </span>
-                )}
-                {p && p.attempts > 0 && <span className="num text-accent-ink">{p.best}%</span>}
-                {i.id === current && <span className="block text-accent-ink">{L("أنت هنا", "You are here")}</span>}
+                  <span className="flex gap-3 text-xs text-ink-2">
+                    {here && <b className="font-semibold text-ink">{L("أنت هنا", "You are here")}</b>}
+                    {done && <span className="text-up-ink">{L("مكتمل", "Done")}</span>}
+                    {p && p.attempts > 0 && <bdi className="num">{p.best}%</bdi>}
+                    {i.minutes > 0 && (
+                      <span>
+                        <span className="num">{i.minutes}</span> {L("د", "min")}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-sm leading-6 text-ink-2">{T(i.summary)}</span>
               </span>
             </button>
           </li>
@@ -181,40 +188,68 @@ function Path({ items, progress, onOpen }: { items: ItemBrief[]; progress: Libra
     </ol>
   );
 }
+/** Where the student stopped, and the one button that carries on. */
+function Resume({ items, progress, onOpen }: { items: ItemBrief[]; progress: Library["progress"]; onOpen: (id: string) => void }) {
+  const { L, T } = useL();
+  const done = items.filter((i) => progress[i.id]?.status === "completed").length;
+  const next = items.find((i) => progress[i.id]?.status !== "completed");
+  return (
+    <section className="card mb-8 flex flex-wrap items-center gap-x-8 gap-y-4 p-4 md:px-6 md:py-5">
+      <div className="min-w-0 flex-1 basis-[280px]">
+        <p className="text-sm text-ink-2">
+          {!next
+            ? L("أكملت كل الدروس المتاحة", "You finished every available lesson")
+            : done || progress[next.id]
+              ? L("تابع من حيث توقفت", "Carry on where you stopped")
+              : L("ابدأ بأول درس", "Start with the first lesson")}
+        </p>
+        {next && <h2 className="mt-0.5 text-xl font-semibold leading-8">{T(next.title)}</h2>}
+        {next && <p className="max-w-[62ch] text-sm leading-7 text-ink-2">{T(next.summary)}</p>}
+        <div className="mt-3 max-w-[420px]">
+          <Progress done={done} total={items.length} />
+        </div>
+      </div>
+      {next && (
+        <button className="btn" onClick={() => onOpen(next.id)}>
+          {done || progress[next.id] ? L("تابع الدرس", "Continue the lesson") : L("ابدأ الدرس", "Start the lesson")}
+          {next.minutes > 0 && (
+            <span className="font-normal">
+              <span className="num">{next.minutes}</span> {L("دقائق", "min")}
+            </span>
+          )}
+        </button>
+      )}
+    </section>
+  );
+}
 export function FromZeroView() {
   const { L } = useL();
   const q = useLibrary("lesson");
   const [id, setId] = useParam("id");
   const items = (q.data?.items ?? []).filter((i) => i.track === "zero");
   if (id) return <Reader id={id} onBack={() => setId(undefined)} onOpen={setId} next={items[items.findIndex((x) => x.id === id) + 1]} />;
-  const done = items.filter((i) => q.data?.progress[i.id]?.status === "completed").length;
   return (
     <>
-      <PageHead
-        icon="learn"
-        title={L("ابدأ من الصفر", "Start from zero")}
-        sub={L(
-          "مسار متدرج: شرح ومثال وتمرين واختبار قصير لكل درس. بلا إيداع وبلا مخاطرة مالية.",
-          "A step-by-step path: explanation, example, exercise and a short test. No deposit, no money at risk.",
-        )}
-      />
+      <PageHead title={L("ابدأ من الصفر", "Start from zero")} />
       {q.error ? (
         <Failed error={q.error} retry={() => void q.reload()} />
       ) : !q.data ? (
         <Loading />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <div>{items.length ? <Path items={items} progress={q.data.progress} onOpen={setId} /> : <NoContent />}</div>
-          <div className="space-y-4">
-            {items.length > 0 && (
-              <Card title={L("تقدمك", "Your progress")} icon="target">
-                <div className="grid place-items-center">
-                  <Ring value={Math.round((done / items.length) * 100)} size={120} label={L("المسار", "Path")} />
-                </div>
-              </Card>
+        <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div>
+            {items.length ? (
+              <>
+                <Resume items={items} progress={q.data.progress} onOpen={setId} />
+                <Path items={items} progress={q.data.progress} onOpen={setId} />
+              </>
+            ) : (
+              <NoContent />
             )}
+          </div>
+          <div className="space-y-8">
             <PlacementCard />
-            <Card title={L("طبّق ما تعلمته", "Practise it")} icon="briefcase">
+            <Card title={L("طبّق ما تعلمته", "Practise it")}>
               <div className="grid gap-2">
                 <Link className="btn-ghost !justify-start" href="/journal/tracker">
                   {L("حساب ديمو برصيد وهمي", "A demo account with virtual money")}
@@ -245,7 +280,7 @@ function Homework() {
   const token = useApp((s) => s.token);
   const q = useApi<{ spaces: { id: string; name: string }[] }>(token ? "/spaces?kind=team" : null);
   return q.data?.spaces.length ? (
-    <Card title={L("واجبات فرقي", "Assignments from my teams")} icon="check">
+    <Card title={L("واجبات فرقي", "Assignments from my teams")}>
       <ul className="space-y-3">
         {q.data.spaces.map((s) => (
           <TeamTasks key={s.id} id={s.id} name={s.name} />
@@ -261,7 +296,7 @@ function TeamTasks({ id, name }: { id: string; name: string }) {
   const mine = (q.data?.tasks ?? []).filter((t) => t.mine && t.status !== "done");
   return (
     <li>
-      <Link className="text-sm font-semibold hover:text-accent-ink" href={`/community/teams?id=${id}&tab=tasks`}>
+      <Link className="text-sm font-semibold hover:underline" href={`/community/teams?id=${id}&tab=tasks`}>
         {name}
       </Link>
       {mine.length ? (
@@ -288,58 +323,37 @@ export function AcademyView() {
     : items;
   return (
     <>
-      <PageHead
-        icon="cap"
-        title={L("الأكاديمية", "Academy")}
-        sub={L(
-          "دروس معتمدة وواجبات وتقييم. إكمال الدرس يعني اجتياز اختباره، لا مجرد قراءته.",
-          "Approved lessons, assignments and assessment. Finishing a lesson means passing its test, not just reading it.",
-        )}
-      />
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-5">
-          <div className="grid gap-2 sm:grid-cols-3">
-            {(
-              [
-                ["/academy/from-zero", "learn", "ابدأ من الصفر", "From zero"],
-                ["/academy/guide", "map", "خريطة التداول", "Trading map"],
-                ["/academy/fundamentals", "markets", "أساسيات الأسواق", "Fundamentals"],
-                ["/academy/dictionary", "search", "القاموس", "Dictionary"],
-                ["/academy/islamic", "scale", "التداول الشرعي", "Islamic trading"],
-                ["/academy/articles", "news", "المقالات", "Articles"],
-              ] as const
-            ).map(([href, icon, a, e]) => (
-              <Link key={href} href={href} className="tile flex items-center gap-2.5 text-sm font-semibold">
-                <Icon name={icon} size={18} className="text-accent" />
-                {L(a, e)}
-              </Link>
-            ))}
-          </div>
+      <PageHead title={L("الأكاديمية", "Academy")} />
+      <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
           {q.error ? (
             <Failed error={q.error} retry={() => void q.reload()} />
           ) : !q.data ? (
-            <Loading />
+            <Loading rows={12} h={72} />
           ) : !items.length ? (
             <NoContent />
           ) : (
             <>
+              <Resume items={items} progress={q.data.progress} onOpen={setId} />
               <input
-                className="input"
+                className="input mb-6 sm:max-w-sm"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={L("ابحث في الدروس", "Search lessons")}
                 aria-label={L("ابحث في الدروس", "Search lessons")}
               />
+              {!found.length && <Empty title={L("لا درس بهذا البحث", "No lesson matches")} />}
               {Object.keys(TRACK)
                 .filter((t) => found.some((i) => i.track === t))
                 .map((t) => {
                   const l = found.filter((i) => i.track === t);
+                  const n = l.filter((i) => q.data!.progress[i.id]?.status === "completed").length;
                   return (
-                    <section key={t}>
-                      <div className="mb-2 flex items-center gap-4">
-                        <h2 className="font-semibold">{L(...TRACK[t]!)}</h2>
-                        <span className="w-40">
-                          <Progress done={l.filter((i) => q.data!.progress[i.id]?.status === "completed").length} total={l.length} />
+                    <section key={t} className="mb-6">
+                      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-hair pb-2">
+                        <h2 className="text-base font-semibold">{L(...TRACK[t]!)}</h2>
+                        <span className="text-sm text-ink-2">
+                          <span className="num">{n}</span> {L("من", "of")} <span className="num">{l.length}</span>
                         </span>
                       </div>
                       <Path items={l} progress={q.data!.progress} onOpen={setId} />
@@ -349,8 +363,29 @@ export function AcademyView() {
             </>
           )}
         </div>
-        <div className="space-y-4">
-          <CoachPanel />
+        <div className="space-y-8">
+          <nav aria-label={L("أقسام التعليم", "Learning sections")} className="border-t border-hair pt-2">
+            {(
+              [
+                ["/academy/from-zero", "ابدأ من الصفر", "From zero"],
+                ["/academy/guide", "خريطة التداول", "Trading map"],
+                ["/academy/fundamentals", "أساسيات الأسواق", "Fundamentals"],
+                ["/academy/dictionary", "القاموس", "Dictionary"],
+                ["/academy/islamic", "التداول الشرعي", "Islamic trading"],
+                ["/academy/articles", "المقالات", "Articles"],
+              ] as const
+            ).map(([href, a, e]) => (
+              <Link
+                key={href}
+                href={href}
+                className="flex min-h-[38px] items-center justify-between border-b border-hair text-sm hover:underline"
+              >
+                {L(a, e)}
+                <Icon name="chevron" size={14} className="text-ink-2" />
+              </Link>
+            ))}
+          </nav>
+          <CoachPanel compact bare />
           <Homework />
           <PlacementCard />
         </div>
@@ -378,7 +413,6 @@ export function GuideView() {
   return (
     <>
       <PageHead
-        icon="map"
         title={L("دليل التداول", "Trading guide")}
         sub={L(
           "خريطة تعلم: اضغط أي محطة لترى ما فيها وما يرتبط بها.",
@@ -392,12 +426,12 @@ export function GuideView() {
       ) : !items.length ? (
         <NoContent />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
-          <div className="card hidden overflow-x-auto p-3 md:block" dir="ltr">
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="hidden overflow-x-auto md:block" dir="ltr">
             <svg viewBox={`0 0 820 ${h}`} className="min-w-[720px]" role="group" aria-label={L("خريطة التعلم", "Learning map")}>
               <polyline
                 fill="none"
-                stroke="var(--accent-line)"
+                stroke="var(--line-control)"
                 strokeWidth={3}
                 strokeDasharray="2 8"
                 strokeLinecap="round"
@@ -423,10 +457,10 @@ export function GuideView() {
                       cy={p.y}
                       r={on ? 27 : 23}
                       fill={done ? "var(--up-wash)" : "var(--raised)"}
-                      stroke={on ? "var(--accent)" : done ? "var(--up)" : "var(--hair)"}
+                      stroke={on ? "var(--ink)" : done ? "var(--up)" : "var(--hair)"}
                       strokeWidth={on ? 3 : 1.5}
                     />
-                    <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize={15} fill={on ? "var(--accent-ink)" : "var(--ink-2)"}>
+                    <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize={15} fill={on ? "var(--ink)" : "var(--ink-2)"}>
                       {done ? "✓" : n + 1}
                     </text>
                     <text x={p.x} y={p.y + 48} textAnchor="middle" fontSize={12.5} fill="var(--ink)" direction="rtl">
@@ -441,17 +475,17 @@ export function GuideView() {
             {items.map((i, n) => (
               <li key={i.id}>
                 <button
-                  className={`tile flex w-full items-center gap-3 text-start ${i.id === cur?.id ? "!border-accent" : ""}`}
+                  className={`tile flex w-full items-center gap-3 text-start ${i.id === cur?.id ? "!border-control" : ""}`}
                   onClick={() => setId(i.id)}
                 >
-                  <span className="num text-accent-ink">{n + 1}</span>
+                  <span className="num text-ink">{n + 1}</span>
                   {T(i.title)}
                 </button>
               </li>
             ))}
           </ol>
           {cur && (
-            <Card title={T(cur.title)} icon="map" className="hidden md:block">
+            <Card title={T(cur.title)} className="hidden md:block">
               <p className="text-sm leading-7 text-ink-2">{T(cur.summary)}</p>
               <button className="btn mt-3 w-full" onClick={() => setId(cur.id)}>
                 {L("افتح المحطة", "Open station")}
@@ -462,7 +496,7 @@ export function GuideView() {
                   .filter((l) => l.topic === cur.topic || cur.related.includes(l.id))
                   .slice(0, 5)
                   .map((l) => (
-                    <Link key={l.id} className="block text-sm hover:text-accent-ink" href={`/academy?id=${l.id}`}>
+                    <Link key={l.id} className="block text-sm hover:underline" href={`/academy?id=${l.id}`}>
                       {T(l.title)}
                     </Link>
                   ))}
@@ -483,14 +517,14 @@ function Upcoming({ words }: { words: string[] }) {
     .filter((e) => w.some((x) => `${e.concept} ${e.title.ar} ${e.title.en}`.toLowerCase().includes(x)))
     .slice(0, 4);
   return (
-    <div className="mt-6 rounded border border-accent-line p-4">
-      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-accent-ink">
+    <div className="mt-6 rounded border border-hair p-4">
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
         <Icon name="calendar" size={16} />
         {L("في التقويم", "On the calendar")}
       </p>
       {hits.length ? (
         hits.map((e) => (
-          <Link key={e.id} href={`/calendar?id=${e.id}`} className="flex justify-between gap-2 py-1 text-sm hover:text-accent-ink">
+          <Link key={e.id} href={`/calendar?id=${e.id}`} className="flex justify-between gap-2 py-1 text-sm hover:underline">
             {T(e.title)}
             <span className="text-xs text-ink-3">{d.full(e.at)}</span>
           </Link>
@@ -504,7 +538,6 @@ function Upcoming({ words }: { words: string[] }) {
 export const FundamentalsView = () => (
   <Shelf
     kind="economy"
-    icon="markets"
     title={["أساسيات الأسواق", "Market fundamentals"]}
     sub={[
       "ما وراء حركة السعر: الفائدة والتضخم والتوظيف، مع مواعيد صدورها من التقويم.",
@@ -518,7 +551,6 @@ export const IslamicView = () => {
   return (
     <Shelf
       kind="sharia"
-      icon="scale"
       title={["التداول الشرعي", "Islamic trading"]}
       sub={["شرح موثق للمسائل بأقوالها ومصادرها.", "Sourced explanations of the questions and the positions on them."]}
       notice={
@@ -537,7 +569,6 @@ export const ShariahView = () => {
   return (
     <Shelf
       kind="shariaRef"
-      icon="shield"
       title={["الضوابط الشرعية", "Sharia references"]}
       sub={["مراجع ومعايير وقرارات، بمراجعة مختص مُسمّى.", "Standards, resolutions and references, checked by a named specialist."]}
       notice={
@@ -554,7 +585,6 @@ export const ShariahView = () => {
 export const ArticlesView = () => (
   <Shelf
     kind="article"
-    icon="news"
     title={["المقالات", "Articles"]}
     sub={["مقالات راجعها فريق المنصة. احفظ ما يهمك في المفضلة.", "Articles reviewed by the platform's team. Save what matters to you."]}
   />
@@ -576,7 +606,6 @@ export function DictionaryView() {
   return (
     <>
       <PageHead
-        icon="search"
         title={L("القاموس", "Dictionary")}
         sub={L(
           "المصطلح بالعربية والإنجليزية، ومعناه عند كل مدرسة حين يختلف.",
@@ -610,14 +639,14 @@ export function DictionaryView() {
         <NoContent />
       ) : !list.length ? (
         <Card>
-          <Empty icon="search" title={L("لا مصطلح بهذا الاسم", "No such term")} />
+          <Empty title={L("لا مصطلح بهذا الاسم", "No such term")} />
         </Card>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="gap-x-12 lg:columns-2">
           {list.map((i) => (
-            <li key={i.id} className="card p-4">
-              <button className="flex w-full items-baseline gap-2 text-start hover:text-accent-ink" onClick={() => setId(i.id)}>
-                {i.abbr && <span className="num font-semibold text-accent-ink">{i.abbr}</span>}
+            <li key={i.id} className="break-inside-avoid border-b border-hair py-4">
+              <button className="flex w-full items-baseline gap-2 text-start hover:underline" onClick={() => setId(i.id)}>
+                {i.abbr && <span className="num font-semibold text-ink">{i.abbr}</span>}
                 <span className="font-semibold">{T(i.title)}</span>
                 <span className="ms-auto text-xs text-ink-3" dir={ar ? "ltr" : "rtl"}>
                   {ar ? i.title.en : i.title.ar}
@@ -625,10 +654,10 @@ export function DictionaryView() {
               </button>
               <p className="mt-1.5 text-sm leading-7 text-ink-2">{T(i.summary)}</p>
               {i.schools.length > 0 && (
-                <dl className="mt-2 space-y-1 border-t border-hair pt-2 text-xs">
+                <dl className="mt-2 space-y-1 text-xs">
                   {i.schools.map((s) => (
                     <div key={s.school}>
-                      <dt className="inline font-semibold text-accent-ink">{s.school}: </dt>
+                      <dt className="inline font-semibold text-ink">{s.school}: </dt>
                       <dd className="inline text-ink-2">{T(s.text)}</dd>
                     </div>
                   ))}

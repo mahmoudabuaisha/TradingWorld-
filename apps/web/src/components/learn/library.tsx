@@ -7,7 +7,7 @@ import { useApi } from "@/hooks/useApi";
 import { useParam } from "@/hooks/useParam";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
-import { Icon, type IconName } from "../Icon";
+import { Icon } from "../Icon";
 import { Badge, Bar, Card, Empty, Failed, Loading, Note, PageHead, Prose, useAction, useDates, useL } from "../ui/kit";
 import type { Words } from "../ui/form";
 import { FileImage } from "../ui/files";
@@ -105,7 +105,6 @@ export function NoContent() {
   return (
     <Card>
       <Empty
-        icon="learn"
         title={L("لا محتوى معتمد هنا بعد", "Nothing approved here yet")}
         text={L("لا يظهر للطلاب إلا ما راجعه المالك واعتمده.", "Students only see what the owner has reviewed and approved.")}
         action={
@@ -128,7 +127,7 @@ export function BookmarkBtn({ type, target, title }: { type: "content" | "post";
   const cur = q.items.find((b) => b.data.type === type && b.data.target === target);
   return (
     <button
-      className={`btn-icon ${cur ? "text-accent-ink" : ""}`}
+      className={`btn-icon ${cur ? "text-ink" : ""}`}
       disabled={busy}
       aria-pressed={!!cur}
       aria-label={cur ? L("إزالة من المفضلة", "Remove from favourites") : L("أضف إلى المفضلة", "Add to favourites")}
@@ -151,7 +150,7 @@ function Quiz({ item, onDone }: { item: Item; onDone: () => void }) {
   const [res, setRes] = useState<Attempt>();
   const { busy, run } = useAction();
   return (
-    <Card title={L("اختبار الفهم", "Check your understanding")} icon="check" className="mt-4">
+    <Card title={L("اختبار الفهم", "Check your understanding")} className="mt-4">
       <ol className="space-y-5">
         {item.questions.map((q, i) => {
           const rv = res?.review.find((r) => r.id === q.id);
@@ -188,7 +187,7 @@ function Quiz({ item, onDone }: { item: Item; onDone: () => void }) {
           {L("ليُصحح الاختبار ويُحفظ تقدمك.", "to have the test marked and your progress kept.")}
         </Note>
       ) : res ? (
-        <div className="matte mt-4 flex flex-wrap items-center gap-3 p-3">
+        <div className="mt-4 border-y border-hair flex flex-wrap items-center gap-3 p-3">
           <span className={`num text-3xl font-semibold ${res.passed ? "text-up-ink" : "text-warn-ink"}`}>{res.score}%</span>
           <p className="min-w-0 flex-1 text-sm">
             {res.passed
@@ -263,7 +262,7 @@ export function Reader({
         <Icon name="back" size={15} />
         {L("رجوع", "Back")}
       </button>
-      <div className="card p-5 sm:p-8">
+      <div className="max-w-[760px]">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="gold">{L(...LEVEL[item.level])}</Badge>
           {item.topic && <span className="chip">{TOPIC[item.topic] ? L(...TOPIC[item.topic]!) : item.topic}</span>}
@@ -278,7 +277,7 @@ export function Reader({
           </span>
         </div>
         <h1 className="mt-3 text-2xl font-semibold leading-snug sm:text-3xl">
-          {item.abbr && <span className="num text-accent-ink">{item.abbr} </span>}
+          {item.abbr && <span className="num text-ink">{item.abbr} </span>}
           {T(item.title)}
         </h1>
         {T(item.summary) && <p className="mt-2 text-ink-2">{T(item.summary)}</p>}
@@ -304,8 +303,8 @@ export function Reader({
         {item.schools.length > 0 && (
           <div className="mt-6 grid gap-2 sm:grid-cols-2">
             {item.schools.map((s) => (
-              <div key={s.school} className="raised p-3">
-                <p className="text-sm font-semibold text-accent-ink">{s.school}</p>
+              <div key={s.school} className="border-t border-hair py-3">
+                <p className="text-sm font-semibold text-ink">{s.school}</p>
                 <p className="mt-1 text-sm">{T(s.text)}</p>
               </div>
             ))}
@@ -315,22 +314,22 @@ export function Reader({
           <div className="mt-6 space-y-2">
             <h2 className="font-semibold">{L("الأقوال", "Positions")}</h2>
             {item.views.map((v) => (
-              <div key={v.holder} className="raised p-3">
-                <p className="text-sm font-semibold text-accent-ink">{v.holder}</p>
+              <div key={v.holder} className="border-t border-hair py-3">
+                <p className="text-sm font-semibold text-ink">{v.holder}</p>
                 <p className="mt-1 text-sm leading-7">{T(v.text)}</p>
               </div>
             ))}
           </div>
         )}
         {T(item.example) && (
-          <div className="matte mt-6 p-4">
-            <p className="mb-1 text-sm font-semibold text-accent-ink">{L("مثال افتراضي", "Worked example")}</p>
+          <div className="mt-6 border-t border-hair pt-4">
+            <p className="mb-1 text-sm font-semibold text-ink">{L("مثال افتراضي", "Worked example")}</p>
             <Prose text={T(item.example)} />
           </div>
         )}
         {T(item.exercise) && (
-          <div className="mt-4 rounded border border-accent-line p-4">
-            <p className="mb-1 text-sm font-semibold text-accent-ink">{L("تمرين", "Exercise")}</p>
+          <div className="mt-4 rounded border border-hair p-4">
+            <p className="mb-1 text-sm font-semibold text-ink">{L("تمرين", "Exercise")}</p>
             <Prose text={T(item.exercise)} />
           </div>
         )}
@@ -364,7 +363,7 @@ export function Reader({
       </div>
       {item.questions.length > 0 && <Quiz key={item.id} item={item} onDone={() => void q.reload()} />}
       {token && (
-        <Card className="mt-4" title={T(item.exercise) ? L("حلي وملاحظاتي", "My answer and notes") : L("ملاحظاتي", "My notes")} icon="edit">
+        <Card className="mt-4" title={T(item.exercise) ? L("حلي وملاحظاتي", "My answer and notes") : L("ملاحظاتي", "My notes")}>
           <textarea
             className="input"
             rows={4}
@@ -382,7 +381,10 @@ export function Reader({
         </Card>
       )}
       {next && onOpen && (
-        <button className="tile mt-4 flex w-full items-center gap-3 text-start" onClick={() => onOpen(next.id)}>
+        <button
+          className="mt-4 border-t border-hair hover:bg-sheet flex w-full items-center gap-3 text-start"
+          onClick={() => onOpen(next.id)}
+        >
           <span className="min-w-0 flex-1">
             <span className="block text-xs text-ink-3">{L("التالي", "Next")}</span>
             <span className="block truncate font-semibold">{T(next.title)}</span>
@@ -396,14 +398,12 @@ export function Reader({
 /** A browsable shelf of one kind: search, topic filter, cards, reader. */
 export function Shelf({
   kind,
-  icon,
   title,
   sub,
   notice,
   extra,
 }: {
   kind: ContentKind;
-  icon: IconName;
   title: Words;
   sub: Words;
   notice?: ReactNode;
@@ -433,7 +433,7 @@ export function Shelf({
   const topics = [...new Set(all.map((i) => i.topic).filter(Boolean))];
   return (
     <>
-      <PageHead icon={icon} title={L(...title)} sub={L(...sub)} />
+      <PageHead title={L(...title)} sub={L(...sub)} />
       {notice}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
@@ -467,24 +467,24 @@ export function Shelf({
         <NoContent />
       ) : !list.length ? (
         <Card>
-          <Empty icon="search" title={L("لا نتائج", "No results")} />
+          <Empty title={L("لا نتائج", "No results")} />
         </Card>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="max-w-[760px] divide-y divide-hair border-t border-hair">
           {list.map((i) => {
             const p = q.data!.progress[i.id];
             return (
               <li key={i.id}>
-                <button className="tile flex h-full w-full flex-col items-start text-start" onClick={() => setId(i.id)}>
+                <button className="group flex w-full flex-col items-start py-4 text-start" onClick={() => setId(i.id)}>
                   <span className="mb-2 flex w-full items-center gap-1.5">
                     {i.topic && <span className="chip">{TOPIC[i.topic] ? L(...TOPIC[i.topic]!) : i.topic}</span>}
                     {p?.status === "completed" && <Icon name="check" size={15} className="ms-auto text-up-ink" />}
                   </span>
-                  <span className="font-semibold">{T(i.title)}</span>
+                  <span className="text-base font-semibold underline-offset-4 group-hover:underline">{T(i.title)}</span>
                   <span className="mt-1 line-clamp-3 text-sm text-ink-2">{T(i.summary)}</span>
-                  <span className="mt-auto pt-3 text-xs text-ink-3">
-                    {d.date(i.updatedAt)}
-                    {i.minutes ? ` · ${i.minutes} ${L("د", "min")}` : ""}
+                  <span className="flex gap-3 pt-2 text-xs text-ink-3">
+                    <span>{d.date(i.updatedAt)}</span>
+                    {i.minutes ? <bdi>{`${i.minutes} ${L("د", "min")}`}</bdi> : null}
                   </span>
                 </button>
               </li>

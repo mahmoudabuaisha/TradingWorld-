@@ -24,19 +24,20 @@ export function SavedPanel({
   const list = q.items.filter((a) => a.data.symbol === symbol);
   if (!token)
     return (
-      <Empty
-        icon="lock"
-        title={L("سجّل الدخول لحفظ تحليلاتك", "Sign in to save analyses")}
-        action={
-          <Link className="btn" href="/login">
-            {L("دخول", "Sign in")}
-          </Link>
-        }
-      />
+      <div className="px-4">
+        <Empty
+          title={L("سجّل الدخول لحفظ تحليلاتك", "Sign in to save analyses")}
+          action={
+            <Link className="btn" href="/login">
+              {L("دخول", "Sign in")}
+            </Link>
+          }
+        />
+      </div>
     );
   return (
-    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-      <button className="btn w-full" onClick={onSave}>
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <button className="btn mb-3 w-full" onClick={onSave}>
         <Icon name="bookmark" size={16} />
         {L("حفظ التحليل الحالي", "Save the current analysis")}
       </button>
@@ -46,7 +47,7 @@ export function SavedPanel({
           type="button"
           aria-pressed={current === a.id}
           onClick={() => onOpen(current === a.id ? undefined : a.id)}
-          className={`block w-full rounded-lg border p-2.5 text-start text-sm transition-colors ${current === a.id ? "border-accent bg-accent-wash" : "border-hair hover:bg-hover"}`}
+          className={`block w-full border-t border-hair px-2 py-2.5 text-start text-sm transition-colors ${current === a.id ? "bg-hover" : "hover:bg-hover"}`}
         >
           <span className="flex items-center gap-2">
             <b className="min-w-0 flex-1 truncate">{a.data.title}</b>
@@ -55,16 +56,14 @@ export function SavedPanel({
             </Badge>
           </span>
           <span className="mt-0.5 block text-xs text-ink-3">
-            <span className="num">{a.data.timeframe}</span> · {d.full(a.createdAt)}
+            <span className="num">{a.data.timeframe}</span> {d.full(a.createdAt)}
           </span>
         </button>
       ))}
       {!list.length && (
-        <p className="py-4 text-center text-sm text-ink-3">
-          {L("لا تحليلات محفوظة على هذا الأصل.", "No saved analyses on this instrument.")}
-        </p>
+        <p className="py-2 text-sm text-ink-2">{L("لا تحليلات محفوظة على هذا الأصل.", "No saved analyses on this instrument.")}</p>
       )}
-      <Link className="block py-1 text-center text-sm text-accent-ink underline" href="/snapshots">
+      <Link className="block border-t border-hair pt-3 text-sm text-ink underline underline-offset-4" href="/snapshots">
         {L("كل اللقطات والتحليلات", "All snapshots and analyses")}
       </Link>
     </div>

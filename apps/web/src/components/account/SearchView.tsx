@@ -20,7 +20,6 @@ export function SearchView() {
   return (
     <>
       <PageHead
-        icon="search"
         title={L("البحث الشامل", "Search everything")}
         sub={L(
           "أقسام وأصول ودروس ومحتواك أنت، وفق صلاحياتك فقط.",
@@ -41,7 +40,7 @@ export function SearchView() {
           </button>
           {groups.map((g) => (
             <button key={g.type} className={`chip ${only === g.type ? "sel" : ""}`} onClick={() => setOnly(g.type)}>
-              {L(...((GROUP_LABEL[g.type]?.slice(1) as [string, string]) ?? [g.type, g.type]))} · {g.items.length}
+              {L(...(GROUP_LABEL[g.type] ?? [g.type, g.type]))} · {g.items.length}
             </button>
           ))}
         </div>
@@ -49,7 +48,6 @@ export function SearchView() {
       {!value.trim() ? (
         <Card>
           <Empty
-            icon="search"
             title={L("اكتب ما تبحث عنه", "Type what you're looking for")}
             text={L("من أي صفحة: Ctrl + K", "From any page: Ctrl + K")}
           />
@@ -59,15 +57,15 @@ export function SearchView() {
       ) : !r.data ? (
         <Loading />
       ) : shown.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
           {shown.map((g) => {
-            const [icon, a, e] = GROUP_LABEL[g.type] ?? ["box", g.type, g.type];
+            const [a, e] = GROUP_LABEL[g.type] ?? [g.type, g.type];
             return (
-              <Card key={g.type} title={L(a, e)} icon={icon}>
+              <Card key={g.type} title={L(a, e)}>
                 <ul className="divide-y divide-hair">
                   {g.items.map((x) => (
                     <li key={x.id}>
-                      <Link href={x.url} className="flex items-center gap-2 py-2.5 hover:text-accent-ink">
+                      <Link href={x.url} className="flex items-center gap-2 py-2.5 hover:underline">
                         <span className="min-w-0 flex-1 truncate">{x.title}</span>
                         {x.sub && <span className="truncate text-xs text-ink-3">{x.sub}</span>}
                         <Icon name="chevron" size={13} />
@@ -82,7 +80,6 @@ export function SearchView() {
       ) : (
         <Card>
           <Empty
-            icon="search"
             title={L("لا نتائج", "No results")}
             text={L("جرّب كلمة أقصر أو بلغة أخرى.", "Try a shorter word or the other language.")}
           />

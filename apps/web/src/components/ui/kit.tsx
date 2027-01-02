@@ -46,7 +46,7 @@ export function Toasts() {
       aria-live="polite"
     >
       {list.map((t) => (
-        <div key={t.id} className="page-in pointer-events-auto max-w-md rounded-lg bg-sheet shadow-sheet">
+        <div key={t.id} className="page-in pointer-events-auto max-w-md rounded-lg bg-float shadow-sheet">
           <div className="note-box" data-tone={t.tone}>
             <Icon name={t.tone ? TONE_ICON[t.tone] : "info"} size={18} />
             <span>{t.text}</span>
@@ -81,64 +81,82 @@ export function useAction() {
 }
 
 // ── page parts
-export function PageHead({ icon, title, sub, actions }: { icon: IconName; title: ReactNode; sub?: string; actions?: ReactNode }) {
+/** One line: what the page is, what state its data is in, and the page's own action. */
+export function PageHead({
+  title,
+  sub,
+  status,
+  actions,
+}: {
+  title: ReactNode;
+  sub?: string;
+  /** the state of the data: demo, delayed, closed */
+  status?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 grid h-11 w-11 flex-none place-items-center rounded-lg border border-accent-line bg-accent-wash text-accent-ink">
-          <Icon name={icon} size={22} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold leading-tight md:text-2xl">{title}</h1>
-          {sub && <p className="mt-1 max-w-[70ch] text-sm text-ink-2">{sub}</p>}
-        </div>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="text-xl font-semibold leading-8">{title}</h1>
+        {status}
+        {sub && <p className="max-w-[80ch] text-sm text-ink-2">{sub}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
+/** A section of the page: a line above it and its title. `panel` puts it on a surface: for the one thing being worked on. */
 export function Card({
-  icon,
   title,
   actions,
   children,
   className = "",
   pad = true,
+  panel,
   id,
 }: {
-  icon?: IconName;
   title?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
   pad?: boolean;
+  panel?: boolean;
   id?: string;
 }) {
+  const head = (title || actions) && (
+    <div className="plain-head">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
   return (
-    <section id={id} className={`card min-w-0 ${className}`}>
-      {(title || actions) && (
-        <div className="card-head">
-          <h2 className="card-title">
-            {icon && <Icon name={icon} size={17} />}
-            {title}
-          </h2>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
-      )}
-      <div className={pad ? "p-4" : ""}>{children}</div>
+    <section id={id} className={`min-w-0 ${panel ? `card ${pad ? "p-4 md:p-5" : ""}` : "plain"} ${className}`}>
+      {panel && !pad ? head && <div className="px-4 pt-3">{head}</div> : head}
+      {children}
     </section>
   );
 }
-export function Empty({ icon = "box", title, text, action }: { icon?: IconName; title: string; text?: string; action?: ReactNode }) {
+/** Nothing here yet: what it is, and the way to start. */
+/** What a block was waiting for. Given one that failed, `Loading` and `Empty` say so instead of spinning or claiming "nothing". */
+type Asked = { error?: unknown; reload?: () => unknown };
+export function Empty({ title, text, action, q }: { title: string; text?: string; action?: ReactNode; q?: Asked }) {
+  if (q?.error) return <Failed error={q.error} retry={q.reload && (() => void q.reload!())} />;
   return (
-    <div className="grid place-items-center gap-2 px-4 py-10 text-center">
-      <span className="grid h-14 w-14 place-items-center rounded-full border border-hair bg-raised text-accent">
-        <Icon name={icon} size={26} />
-      </span>
-      <p className="font-semibold">{title}</p>
-      {text && <p className="max-w-[46ch] text-sm text-ink-2">{text}</p>}
-      {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
+    <div className="space-y-1.5 py-2">
+      <p className="font-medium">{title}</p>
+      {text && <p className="max-w-[60ch] text-sm text-ink-2">{text}</p>}
+      {action && <div className="flex flex-wrap gap-2 pt-1.5">{action}</div>}
     </div>
+  );
+}
+/** Invented data says so, once, in the head of its block. */
+export function DemoMark() {
+  const { L } = useL();
+  return (
+    <span className="demo-mark">
+      <span dir="ltr">DEMO</span>
+      <span className="font-normal">{L("بيانات تجريبية", "data")}</span>
+    </span>
   );
 }
 export function Note({ tone, icon, children, className = "" }: { tone?: Tone; icon?: IconName; children: ReactNode; className?: string }) {
@@ -149,7 +167,8 @@ export function Note({ tone, icon, children, className = "" }: { tone?: Tone; ic
     </div>
   );
 }
-export function Loading({ rows = 3, h = 56 }: { rows?: number; h?: number }) {
+export function Loading({ rows = 3, h = 56, q }: { rows?: number; h?: number; q?: Asked }) {
+  if (q?.error) return <Failed error={q.error} retry={q.reload && (() => void q.reload!())} />;
   return (
     <div className="space-y-3" aria-busy="true">
       {Array.from({ length: rows }, (_, i) => (
@@ -172,6 +191,20 @@ export function Failed({ error, retry }: { error: unknown; retry?: () => void })
     </Note>
   );
 }
+/** The last answer is still on screen but the newest one did not arrive. */
+export function Stale({ retry }: { retry?: () => void }) {
+  const { L } = useL();
+  return (
+    <p role="status" className="mb-3 flex flex-wrap items-center gap-2 text-sm text-warn-ink">
+      {L("تعذّر التحديث. المعروض آخر قراءة ناجحة.", "Could not refresh. This is the last successful reading.")}
+      {retry && (
+        <button className="underline underline-offset-4" onClick={retry}>
+          {L("إعادة المحاولة", "Try again")}
+        </button>
+      )}
+    </p>
+  );
+}
 /** Loading, failure, or the content: every page shows the same three states. */
 export function Async<T>({
   q,
@@ -182,7 +215,13 @@ export function Async<T>({
   children: (d: T) => ReactNode;
   rows?: number;
 }) {
-  if (q.data !== undefined) return <>{children(q.data)}</>;
+  if (q.data !== undefined)
+    return (
+      <>
+        {!!q.error && <Stale retry={q.reload} />}
+        {children(q.data)}
+      </>
+    );
   if (q.error) return <Failed error={q.error} retry={q.reload} />;
   return <Loading rows={rows} />;
 }
@@ -196,7 +235,6 @@ export function Private({ children, why }: { children: ReactNode; why?: string }
   return (
     <Card>
       <Empty
-        icon="lock"
         title={L("هذا القسم خاص بحسابك", "This section belongs to your account")}
         text={why ?? L("سجّل الدخول لتحفظ عملك وتجده على كل أجهزتك.", "Sign in to keep your work and find it on every device.")}
         action={
@@ -214,14 +252,14 @@ export function Tabs<K extends string>({
   onChange,
   label,
 }: {
-  items: { id: K; label: string; icon?: IconName; count?: number }[];
+  items: { id: K; label: string; count?: number }[];
   value: K;
   onChange: (k: K) => void;
   label?: string;
 }) {
   const refs = useRef<Partial<Record<K, HTMLButtonElement | null>>>({});
   return (
-    <div role="tablist" aria-label={label} className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-hair">
+    <div role="tablist" aria-label={label} className="no-print mb-5 flex gap-1 overflow-x-auto border-b border-hair">
       {items.map((t, i) => (
         <button
           key={t.id}
@@ -243,9 +281,8 @@ export function Tabs<K extends string>({
           }}
           className={`flex min-h-[42px] flex-none items-center gap-2 border-b-2 px-3 text-sm transition ${value === t.id ? "border-accent font-semibold text-accent-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
         >
-          {t.icon && <Icon name={t.icon} size={16} />}
           {t.label}
-          {t.count !== undefined && t.count > 0 && <span className="chip">{t.count}</span>}
+          {t.count !== undefined && t.count > 0 && <span className="num text-xs text-ink-3">{t.count}</span>}
         </button>
       ))}
     </div>
@@ -264,7 +301,7 @@ export function Segments<K extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-1 rounded border border-hair bg-raised p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-0.5 rounded border border-hair p-0.5">
       {items.map((t) => (
         <button
           key={t.id}
@@ -288,14 +325,12 @@ export function Dialog({
   children,
   footer,
   wide,
-  icon,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
-  icon?: IconName;
 }) {
   const { L } = useL();
   const ref = useRef<HTMLDivElement>(null);
@@ -337,7 +372,7 @@ export function Dialog({
   if (!mounted) return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-50 grid items-end justify-items-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 grid items-end justify-items-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
@@ -347,11 +382,10 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className={`card page-in flex max-h-[92dvh] w-full flex-col rounded-b-none outline-none sm:rounded-b-lg ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}
+        className={`float page-in flex max-h-[92dvh] w-full flex-col rounded-b-none outline-none sm:rounded-b-lg ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}
       >
         <div className="card-head flex-none">
           <h2 id={id} className="card-title">
-            {icon && <Icon name={icon} size={17} />}
             {title}
           </h2>
           <button type="button" className="btn-icon" onClick={onClose} aria-label={L("إغلاق", "Close")}>
@@ -525,11 +559,9 @@ export function Switch({
         {hint && <span className="block text-xs text-ink-3">{hint}</span>}
       </span>
       <span
-        className={`relative h-6 w-11 flex-none rounded-full border transition ${on ? "border-accent bg-accent" : "border-rule bg-hover"}`}
+        className={`relative h-6 w-11 flex-none rounded-full border transition ${on ? "border-ink bg-ink" : "border-control bg-field"}`}
       >
-        <span
-          className={`absolute top-[3px] h-4 w-4 rounded-full transition-all ${on ? "end-[3px] bg-on-accent" : "end-[23px] bg-ink-2"}`}
-        />
+        <span className={`absolute top-[3px] h-4 w-4 rounded-full transition-all ${on ? "end-[3px] bg-field" : "end-[23px] bg-ink-2"}`} />
       </span>
     </button>
   );
@@ -553,7 +585,7 @@ export function Checks<K extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== o.id) : [...value, o.id])}
-            className={`min-h-[32px] rounded border px-2.5 text-xs transition ${on ? "sel border-transparent" : "border-hair bg-raised text-ink-2 hover:text-ink"}`}
+            className={`min-h-[32px] rounded border px-2.5 text-xs transition ${on ? "sel border-transparent" : "border-control text-ink-2 hover:text-ink"}`}
           >
             {o.label}
           </button>
@@ -667,47 +699,66 @@ export function TagsInput({ value, onChange }: { value: string[]; onChange: (v: 
 }
 
 // ── numbers and states
+/** The totals of a page as one line of figures. */
+export function Stats({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <dl className={`flex flex-wrap gap-x-10 gap-y-3 ${className}`}>{children}</dl>;
+}
 export function Stat({
   label,
   value,
   sub,
-  icon,
   tone,
   href,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
-  icon?: IconName;
   tone?: "up" | "down";
   href?: string;
 }) {
-  const body = (
-    <>
-      <div className="flex items-center justify-between gap-2 text-xs text-ink-2">
-        <span>{label}</span>
-        {icon && <Icon name={icon} size={17} className="text-accent" />}
-      </div>
-      <div
-        className={`mt-1.5 text-[1.35rem] font-semibold leading-tight ${tone === "up" ? "text-up-ink" : tone === "down" ? "text-down-ink" : ""}`}
-      >
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-ink-2">
+        {href ? (
+          <Link href={href} className="underline-offset-4 hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className={`mt-0.5 text-lg font-semibold leading-7 ${tone === "up" ? "text-up-ink" : tone === "down" ? "text-down-ink" : ""}`}>
         {value}
-      </div>
-      {sub && <div className="mt-1 text-xs text-ink-3">{sub}</div>}
-    </>
+      </dd>
+      {sub && <dd className="text-xs text-ink-3">{sub}</dd>}
+    </div>
   );
-  return href ? (
-    <Link href={href} className="card block p-4 transition hover:border-accent">
-      {body}
-    </Link>
-  ) : (
-    <div className="card p-4">{body}</div>
+}
+/** Names and values, one pair a line. */
+export function Rows({ rows, className = "" }: { rows: [label: ReactNode, value: ReactNode][]; className?: string }) {
+  return (
+    <dl className={`divide-y divide-hair text-sm ${className}`}>
+      {rows.map(([k, v], i) => (
+        <div key={i} className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="text-ink-2">{k}</dt>
+          <dd className="num text-end font-medium">{v ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 export function Bar({ value, label }: { value: number; label?: string }) {
+  const { L } = useL();
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className="bar" role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+    <div
+      className="bar"
+      role="progressbar"
+      aria-valuenow={Math.round(v)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label ?? L("التقدم", "Progress")}
+    >
       <i style={{ width: `${v}%` }} />
     </div>
   );
@@ -796,4 +847,29 @@ export function Prose({ text }: { text: string }) {
   }
   flush();
   return <div className="prose-tw">{out}</div>;
+}
+/** Up or down by arrow, sign and colour together. */
+export function Delta({
+  diff,
+  pct,
+  digits,
+  short,
+  wait,
+}: {
+  diff?: number | null;
+  pct?: number | null;
+  digits: number;
+  short?: boolean;
+  wait?: boolean;
+}) {
+  const { L } = useL();
+  if (wait) return <span className="text-ink-2">—</span>;
+  if (diff === undefined || diff === null || pct === undefined || pct === null)
+    return <span className="text-ink-2">{L("التغير غير متاح", "Change unavailable")}</span>;
+  return (
+    <span className={`num whitespace-nowrap ${signClass(diff)}`}>
+      {diff > 0 ? "▲ " : diff < 0 ? "▼ " : ""}
+      {short ? `${signed(pct, 2)}%` : `${signed(diff, digits)} (${signed(pct, 2)}%)`}
+    </span>
+  );
 }

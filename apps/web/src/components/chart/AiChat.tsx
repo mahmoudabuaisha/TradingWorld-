@@ -45,7 +45,11 @@ export function AiChat({ zoneId }: { zoneId?: string }) {
         {!msgs.length && (
           <div className="flex flex-wrap gap-1.5">
             {SUGGEST[locale].map((s) => (
-              <button key={s} className="chip hover:border-accent" onClick={() => void ask(s)}>
+              <button
+                key={s}
+                className="rounded border border-hair px-2 py-1 text-xs text-ink-2 hover:border-control hover:text-ink"
+                onClick={() => void ask(s)}
+              >
                 {s}
               </button>
             ))}
@@ -54,7 +58,7 @@ export function AiChat({ zoneId }: { zoneId?: string }) {
         {msgs.map((m, i) => (
           <div
             key={i}
-            className={`whitespace-pre-wrap rounded-lg px-3 py-2 leading-6 ${m.role === "user" ? "ms-6 bg-accent-wash" : m.role === "error" ? "text-down-ink" : "me-3 bg-raised"}`}
+            className={`whitespace-pre-wrap rounded px-3 py-2 leading-6 ${m.role === "user" ? "ms-6 bg-hover" : m.role === "error" ? "text-down-ink" : "me-3"}`}
           >
             {m.text}
           </div>

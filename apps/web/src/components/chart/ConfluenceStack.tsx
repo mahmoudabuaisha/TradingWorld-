@@ -62,7 +62,7 @@ export function ConfluenceStack({
                 aria-pressed={on}
                 title={f.evidence?.[locale] ?? f.label[locale]}
                 style={{ height: h, transform: on ? `translateX(${-shift * 1.5}px)` : undefined }}
-                className={`flex items-center justify-between rounded-sm border px-2 text-[11px] leading-none transition disabled:cursor-default ${on ? `${tone.border} ${tone.wash}` : dim ? "border-dashed border-rule text-ink-3 line-through" : "border-dashed border-hair text-ink-3"}`}
+                className={`flex items-center justify-between rounded-sm border px-2 text-xs leading-none transition disabled:cursor-default ${on ? `${tone.border} ${tone.wash}` : dim ? "border-dashed border-rule text-ink-3 line-through" : "border-dashed border-hair text-ink-3"}`}
               >
                 <span className="truncate">{f.label[locale]}</span>
                 <span className="mono">{on ? `+${f.contribution}` : `· ${f.weight}`}</span>
@@ -80,7 +80,7 @@ export function ConfluenceStack({
         </div>
       </div>
       {interactive && (
-        <div className="mt-2 flex items-center justify-between text-[11px] text-ink-3">
+        <div className="mt-2 flex items-center justify-between text-xs text-ink-3">
           <span>
             {modified
               ? L(`ماذا لو: ${whatIf} بدل ${score} الفعلية`, `What if: ${whatIf} instead of the actual ${score}`)

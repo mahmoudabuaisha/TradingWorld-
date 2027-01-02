@@ -81,7 +81,6 @@ function SpaceDialog({
   return (
     <Dialog
       title={cur ? L("تعديل", "Edit") : kind === "room" ? L("غرفة جديدة", "New room") : L("فريق جديد", "New team")}
-      icon="community"
       onClose={onClose}
       footer={
         <button
@@ -156,14 +155,14 @@ function Chat({ id, lead }: { id: string; lead: boolean }) {
                 {!m.mine && <IconBtn icon="flag" label={L("إبلاغ", "Report")} onClick={() => setReport(m.id)} />}
               </div>
               <p
-                className={`mt-1 whitespace-pre-line break-words rounded border px-3 py-2 text-sm leading-7 ${m.mine ? "border-accent-line bg-accent-wash" : "border-hair bg-raised"}`}
+                className={`mt-1 whitespace-pre-line break-words rounded border px-3 py-2 text-sm leading-7 ${m.mine ? "border-hair bg-hover" : "border-hair bg-raised"}`}
               >
                 {m.body}
               </p>
             </div>
           ))
         ) : (
-          <Empty icon="chat" title={L("لا رسائل بعد", "No messages yet")} />
+          <Empty title={L("لا رسائل بعد", "No messages yet")} />
         )}
       </div>
       <form
@@ -268,7 +267,7 @@ function Meetings({ id, role }: { id: string; role: SpaceRole }) {
         <Loading rows={2} />
       ) : list.length ? (
         list.map((m) => (
-          <div key={m.id} className="card p-4">
+          <div key={m.id} className="border-t border-hair py-4">
             <div className="flex flex-wrap items-center gap-2">
               <b>{m.title}</b>
               <Badge tone={m.status === "live" ? "up" : m.status === "scheduled" ? "gold" : undefined}>{L(...MSTATUS[m.status])}</Badge>
@@ -285,7 +284,7 @@ function Meetings({ id, role }: { id: string; role: SpaceRole }) {
               </span>
               <span className="ms-auto flex flex-wrap gap-2">
                 {(m.status === "scheduled" || m.status === "live") && (
-                  <button className="btn" disabled={busy} onClick={() => void join(m)}>
+                  <button className="btn-line" disabled={busy} onClick={() => void join(m)}>
                     {m.joined ? L("دخول مجددًا", "Join again") : L("دخول", "Join")}
                   </button>
                 )}
@@ -311,13 +310,12 @@ function Meetings({ id, role }: { id: string; role: SpaceRole }) {
         ))
       ) : (
         <Card>
-          <Empty icon="calendar" title={L("لا اجتماعات", "No meetings")} />
+          <Empty title={L("لا اجتماعات", "No meetings")} />
         </Card>
       )}
       {add && (
         <Dialog
           title={L("اجتماع جديد", "New meeting")}
-          icon="calendar"
           onClose={() => setAdd(false)}
           footer={
             <button
@@ -378,7 +376,6 @@ function Meetings({ id, role }: { id: string; role: SpaceRole }) {
       {sum && (
         <Dialog
           title={L("ملخص الاجتماع", "Meeting summary")}
-          icon="edit"
           onClose={() => setSum(undefined)}
           footer={
             <button
@@ -416,7 +413,6 @@ function Files({ id, lead }: { id: string; lead: boolean }) {
   return (
     <Card
       title={L("الملفات المشتركة", "Shared files")}
-      icon="file"
       actions={
         <UploadButton
           onDone={(f) =>
@@ -432,7 +428,7 @@ function Files({ id, lead }: { id: string; lead: boolean }) {
       ) : q.data.files.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {q.data.files.map((f) => (
-            <li key={f.id} className="raised overflow-hidden">
+            <li key={f.id} className="overflow-hidden border-b border-hair">
               {f.mime.startsWith("image/") ? (
                 <FileImage id={f.file} alt={f.name} className="h-36 w-full object-cover" />
               ) : (
@@ -464,11 +460,7 @@ function Files({ id, lead }: { id: string; lead: boolean }) {
           ))}
         </ul>
       ) : (
-        <Empty
-          icon="file"
-          title={L("لا ملفات", "No files")}
-          text={L("لا يراها إلا أعضاء هذه المساحة.", "Only members of this space can see them.")}
-        />
+        <Empty title={L("لا ملفات", "No files")} text={L("لا يراها إلا أعضاء هذه المساحة.", "Only members of this space can see them.")} />
       )}
     </Card>
   );
@@ -519,7 +511,7 @@ function Tasks({ id, role, members }: { id: string; role: SpaceRole; members: Me
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {(Object.keys(TSTATUS) as Task["status"][]).map((s) => (
-            <section key={s} className="matte p-3">
+            <section key={s} className="border-t border-control pt-3">
               <h3 className="mb-2 flex justify-between text-sm font-semibold">
                 {L(...TSTATUS[s])} <span className="num text-ink-3">{q.data!.tasks.filter((t) => t.status === s).length}</span>
               </h3>
@@ -527,12 +519,8 @@ function Tasks({ id, role, members }: { id: string; role: SpaceRole; members: Me
                 {q
                   .data!.tasks.filter((t) => t.status === s)
                   .map((t) => (
-                    <li key={t.id} className="card p-3">
-                      <button
-                        className="text-start text-sm font-semibold hover:text-accent-ink"
-                        disabled={!lead}
-                        onClick={() => setEdit(t)}
-                      >
+                    <li key={t.id} className="border-b border-hair py-3">
+                      <button className="text-start text-sm font-semibold hover:underline" disabled={!lead} onClick={() => setEdit(t)}>
                         {t.title}
                       </button>
                       {t.detail && <p className="mt-1 line-clamp-3 text-xs text-ink-2">{t.detail}</p>}
@@ -540,7 +528,7 @@ function Tasks({ id, role, members }: { id: string; role: SpaceRole; members: Me
                         {t.assigneeName ?? L("بلا مسؤول", "Unassigned")} {t.due && `· ${d.plain(t.due)}`}{" "}
                         {t.private && <Icon name="lock" size={11} className="inline" />}
                       </p>
-                      {t.feedback && <p className="mt-1.5 border-s-2 border-accent ps-2 text-xs">{t.feedback}</p>}
+                      {t.feedback && <p className="mt-1.5 border-s-2 border-control ps-2 text-xs">{t.feedback}</p>}
                       {(t.mine || lead) && (
                         <select
                           className="input mt-2 !h-9 text-xs"
@@ -569,7 +557,6 @@ function Tasks({ id, role, members }: { id: string; role: SpaceRole; members: Me
       {edit && (
         <Dialog
           title={edit.id ? L("تعديل المهمة", "Edit task") : L("مهمة جديدة", "New task")}
-          icon="check"
           onClose={() => setEdit(undefined)}
           footer={
             <>
@@ -653,10 +640,9 @@ function People({ d: x, reload, onLeft }: { d: Detail; reload: () => void; onLef
     <div className="space-y-4">
       <Card
         title={`${L("الأعضاء", "Members")} (${members.length})`}
-        icon="user"
         actions={
           lead && (
-            <button className="btn" onClick={() => setInv({ role: "member", hours: 72, maxUses: 1 })}>
+            <button className="btn-line" onClick={() => setInv({ role: "member", hours: 72, maxUses: 1 })}>
               {L("دعوة", "Invite")}
             </button>
           )
@@ -730,7 +716,7 @@ function People({ d: x, reload, onLeft }: { d: Detail; reload: () => void; onLef
         )}
       </Card>
       {lead && invites.length > 0 && (
-        <Card title={L("دعوات مفتوحة", "Open invites")} icon="link">
+        <Card title={L("دعوات مفتوحة", "Open invites")}>
           <ul className="space-y-2 text-sm">
             {invites.map((i) => (
               <li key={i.id} className="flex items-center gap-2">
@@ -754,7 +740,7 @@ function People({ d: x, reload, onLeft }: { d: Detail; reload: () => void; onLef
         </Card>
       )}
       {log.length > 0 && (
-        <Card title={L("سجل المساحة", "Space log")} icon="history">
+        <Card title={L("سجل المساحة", "Space log")}>
           <ul className="max-h-64 space-y-1 overflow-y-auto text-xs text-ink-2">
             {log.map((l, i) => (
               <li key={i}>
@@ -767,7 +753,6 @@ function People({ d: x, reload, onLeft }: { d: Detail; reload: () => void; onLef
       {inv && (
         <Dialog
           title={L("دعوة عضو", "Invite")}
-          icon="link"
           onClose={() => (setInv(undefined), setCode(undefined))}
           footer={
             !code && (
@@ -801,7 +786,7 @@ function People({ d: x, reload, onLeft }: { d: Detail; reload: () => void; onLef
                 aria-label={L("رابط الدعوة", "Invite link")}
               />
               <button
-                className="btn w-full"
+                className="btn-line w-full"
                 onClick={() => void navigator.clipboard?.writeText(link!).then(() => toast(L("نُسخ", "Copied"), "up"))}
               >
                 {L("نسخ الرابط", "Copy link")}
@@ -853,7 +838,7 @@ function Feed({ id }: { id: string }) {
         q.data.posts.map((p) => <PostCard key={p.id} p={p} onOpen={() => setOpen(p.id)} onChange={() => void q.reload()} />)
       ) : (
         <Card>
-          <Empty icon="community" title={L("لا منشورات بعد", "No posts yet")} />
+          <Empty title={L("لا منشورات بعد", "No posts yet")} />
         </Card>
       )}
       {add && <Composer space={id} onClose={() => setAdd(false)} onDone={() => void q.reload()} />}
@@ -869,7 +854,6 @@ function SpacePage({ id, onBack }: { id: string; onBack: () => void }) {
     return (
       <Card>
         <Empty
-          icon="lock"
           title={L("غير متاحة", "Not available")}
           text={L("هذه المساحة غير موجودة أو لست عضوًا فيها.", "This space doesn't exist or you aren't a member.")}
           action={
@@ -888,9 +872,9 @@ function SpacePage({ id, onBack }: { id: string; onBack: () => void }) {
   const lead = spaceRank(role) >= spaceRank("moderator");
   return (
     <>
-      <div className="card mb-4 overflow-hidden">
+      <div className="mb-6 overflow-hidden border-b border-hair">
         {s.cover && <FileImage id={s.cover} alt="" className="h-36 w-full object-cover" />}
-        <div className="flex flex-wrap items-start gap-3 p-4">
+        <div className="flex flex-wrap items-start gap-3 pb-4 pt-3">
           <button className="btn-icon" onClick={onBack} aria-label={L("رجوع", "Back")}>
             <Icon name="back" size={17} />
           </button>
@@ -912,12 +896,12 @@ function SpacePage({ id, onBack }: { id: string; onBack: () => void }) {
         value={cur}
         onChange={setTab}
         items={[
-          ...(team ? [{ id: "tasks", label: L("المهام", "Tasks"), icon: "check" as const }] : []),
-          { id: "chat", label: L("المحادثة", "Chat"), icon: "chat" },
-          { id: "posts", label: L("المنشورات", "Posts"), icon: "community" },
-          { id: "meetings", label: L("الاجتماعات", "Meetings"), icon: "calendar" },
-          { id: "files", label: L("الملفات", "Files"), icon: "file" },
-          { id: "people", label: L("الأعضاء", "Members"), icon: "user" },
+          ...(team ? [{ id: "tasks", label: L("المهام", "Tasks") }] : []),
+          { id: "chat", label: L("المحادثة", "Chat") },
+          { id: "posts", label: L("المنشورات", "Posts") },
+          { id: "meetings", label: L("الاجتماعات", "Meetings") },
+          { id: "files", label: L("الملفات", "Files") },
+          { id: "people", label: L("الأعضاء", "Members") },
         ]}
       />
       <div className="mt-4">
@@ -965,7 +949,6 @@ function Inner({ kind }: { kind: "room" | "team" }) {
   return (
     <>
       <PageHead
-        icon={room ? "camera" : "user"}
         title={room ? L("الغرف والاجتماعات", "Rooms and meetings") : L("الفرق", "Teams")}
         sub={
           room
@@ -986,15 +969,15 @@ function Inner({ kind }: { kind: "room" | "team" }) {
         }
       />
       {invite && (
-        <div className="card mb-4 flex flex-wrap items-center gap-3 border-accent-line p-4">
-          <Icon name="link" size={18} className="text-accent" />
+        <div className="card mb-4 flex flex-wrap items-center gap-3 border-hair p-4">
+          <Icon name="link" size={18} className="text-ink-2" />
           {L("وصلتك دعوة للانضمام.", "You have been invited to join.")}
           <button className="btn ms-auto" disabled={busy} onClick={() => join(invite)}>
             {L("قبول الدعوة", "Accept invite")}
           </button>
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[1fr_300px]">
         <div>
           {q.error ? (
             <Failed error={q.error} retry={() => void q.reload()} />
@@ -1004,13 +987,9 @@ function Inner({ kind }: { kind: "room" | "team" }) {
             <ul className="grid gap-3 sm:grid-cols-2">
               {q.data.spaces.map((s) => (
                 <li key={s.id}>
-                  <button className="tile w-full overflow-hidden !p-0 text-start" onClick={() => setId(s.id)}>
-                    {s.cover ? (
-                      <FileImage id={s.cover} alt="" className="h-24 w-full object-cover" />
-                    ) : (
-                      <div className="h-2 bg-gradient-to-r from-accent/60 to-transparent" />
-                    )}
-                    <span className="block p-4">
+                  <button className="w-full overflow-hidden border-t border-hair text-start hover:bg-sheet" onClick={() => setId(s.id)}>
+                    {s.cover && <FileImage id={s.cover} alt="" className="h-24 w-full object-cover" />}
+                    <span className="block px-1 py-4">
                       <span className="flex items-center gap-2 font-semibold">
                         {s.name}
                         <Badge tone="gold">{T(SPACE_ROLE_LABELS[s.role!])}</Badge>
@@ -1027,14 +1006,13 @@ function Inner({ kind }: { kind: "room" | "team" }) {
           ) : (
             <Card>
               <Empty
-                icon="community"
                 title={room ? L("لست في أي غرفة", "You aren't in any room") : L("لست في أي فريق", "You aren't in any team")}
                 text={L("أنشئ واحدة أو انضم برابط دعوة.", "Create one or join with an invite link.")}
               />
             </Card>
           )}
         </div>
-        <Card title={L("انضم بدعوة", "Join with an invite")} icon="link">
+        <Card title={L("انضم بدعوة", "Join with an invite")}>
           <input
             className="input"
             dir="ltr"

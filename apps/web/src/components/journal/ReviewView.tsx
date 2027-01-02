@@ -9,7 +9,6 @@ import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
 import { Ring } from "../ui/charts";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Badge, Card, Empty, fmt, Loading, Note, PageHead, Private, signClass, useAction, useDates, useL } from "../ui/kit";
 import { MODE, SideBadge, type Trade } from "./trades";
 
@@ -30,14 +29,13 @@ function Panel({ t, r, onDone }: { t: Trade; r?: WorkspaceRecord<Review>; onDone
     return (
       <Card>
         <Empty
-          icon="spark"
           title={L("لم تُراجع هذه الصفقة بعد", "Not reviewed yet")}
           text={L(
             "المراجعة تنظر إلى القرار: الوقف والسبب والمخاطرة والالتزام بقواعدك، قبل أن تنظر إلى الربح.",
             "The review looks at the decision (stop, reason, risk, your own rules) before the profit.",
           )}
           action={
-            <button className="btn" disabled={busy} onClick={() => void make()}>
+            <button className="btn-line" disabled={busy} onClick={() => void make()}>
               {L("راجع الصفقة", "Review the trade")}
             </button>
           }
@@ -48,7 +46,6 @@ function Panel({ t, r, onDone }: { t: Trade; r?: WorkspaceRecord<Review>; onDone
   return (
     <Card
       title={`${t.symbol} · v${r.version}`}
-      icon="spark"
       actions={
         <button className="btn-ghost" disabled={busy} onClick={() => void make()}>
           <Icon name="refresh" size={14} />
@@ -92,7 +89,7 @@ function Panel({ t, r, onDone }: { t: Trade; r?: WorkspaceRecord<Review>; onDone
       )}
       {v.step && (
         <div className="matte mt-3 p-3">
-          <p className="text-xs text-accent-ink">{L("خطوة واحدة للمرة القادمة", "One step for next time")}</p>
+          <p className="text-xs text-ink">{L("خطوة واحدة للمرة القادمة", "One step for next time")}</p>
           <p className="mt-1 text-sm font-semibold">{v.step}</p>
           <button
             className="btn-line mt-2"
@@ -142,7 +139,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="spark"
         title={L("مراجعة AI", "AI trade review")}
         sub={L(
           "تقييم الالتزام وجودة القرار بعيدًا عن الربح وحده. صفقة خاسرة ملتزمة أفضل من رابحة عشوائية.",
@@ -152,7 +148,7 @@ function Inner() {
       {!closed.length ? (
         <Card>
           <Empty
-            icon="spark"
+            q={q}
             title={L("لا صفقات مغلقة لمراجعتها", "No closed trades to review")}
             action={
               <Link className="btn" href="/journal">
@@ -162,10 +158,9 @@ function Inner() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[340px_1fr]">
           <Card
             title={L("الصفقات المغلقة", "Closed trades")}
-            icon="journal"
             pad={false}
             actions={
               <button className={`btn-ghost ${only ? "sel" : ""}`} aria-pressed={only} onClick={() => setOnly(!only)}>
@@ -182,7 +177,6 @@ function Inner() {
                       className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-start ${t.id === target ? "sel" : "hover:bg-hover"}`}
                       onClick={() => setTrade(t.id)}
                     >
-                      <AssetIcon symbol={t.symbol} size={26} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 text-sm font-semibold">
                           {t.symbol} <SideBadge side={t.direction} />
@@ -192,7 +186,7 @@ function Inner() {
                         </span>
                       </span>
                       {of(t.id) ? (
-                        <span className="num text-sm font-semibold text-accent-ink">{of(t.id)!.data.process ?? "—"}</span>
+                        <span className="num text-sm font-semibold text-ink">{of(t.id)!.data.process ?? "—"}</span>
                       ) : (
                         <Badge>{L("جديدة", "New")}</Badge>
                       )}

@@ -8,7 +8,6 @@ import { useRecords, type Rec } from "@/hooks/useRecords";
 import { api } from "@/lib/api";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Badge, Dialog, Empty, NumInput, PageHead, Private, useAction, useDates, useL, type Tone } from "../ui/kit";
 import { RecordDialog, type FieldDef } from "../ui/form";
 import { Actions, Facts, IconBtn, LinkChips, linksField, RecordList, RecordSelect, useRemove, Versions } from "./parts";
@@ -104,7 +103,7 @@ function CaseView({ c, title }: { c: Case; title: string }) {
   if (!c.hypothesis && !c.trigger && !c.cancel && !c.level) return null;
   return (
     <div className="matte p-3">
-      <p className="mb-2 font-semibold text-accent-ink">{title}</p>
+      <p className="mb-2 font-semibold text-ink">{title}</p>
       <Facts
         rows={[
           [L("الفرضية", "Hypothesis"), c.hypothesis],
@@ -145,7 +144,6 @@ function Detail({
   return (
     <Dialog
       title={x.title}
-      icon="trend"
       wide
       onClose={onClose}
       footer={
@@ -235,7 +233,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="trend"
         title={L("السيناريوهات", "Scenarios")}
         sub={L(
           "سيناريو أساسي وبديل وشرط إلغاء، يُكتب قبل الحركة. كل تعديل نسخة بتاريخها، والسعر وقت الكتابة لا يتغير.",
@@ -248,7 +245,6 @@ function Inner() {
         find={(x) => `${x.title} ${x.symbol}`}
         empty={
           <Empty
-            icon="trend"
             title={L("لا سيناريوهات بعد", "No scenarios yet")}
             text={L(
               "اكتب ما تتوقعه وما الذي يثبت خطأه قبل أن يتحرك السعر.",
@@ -261,11 +257,10 @@ function Inner() {
           const late = r.data.status === "planned" && r.data.validUntil && r.data.validUntil < Date.now();
           const [a, e, tone] = STATUS[late ? "expired" : r.data.status];
           return (
-            <article className="card flex h-full flex-col p-4">
+            <article className="flex h-full flex-col border-t border-hair pb-2 pt-3">
               <div className="flex items-start gap-3">
-                <AssetIcon symbol={r.data.symbol} size={34} />
                 <div className="min-w-0 flex-1">
-                  <button className="text-start font-semibold hover:text-accent-ink" onClick={() => setId(r.id)}>
+                  <button className="text-start font-semibold hover:underline" onClick={() => setId(r.id)}>
                     {r.data.title}
                   </button>
                   <p className="text-xs text-ink-3">

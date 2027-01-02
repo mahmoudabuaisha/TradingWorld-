@@ -123,7 +123,7 @@ export function ZoneDetails({
               {L("setAlert")} {alertState === "ok" ? "✓" : alertState === "err" ? "!" : ""}
             </button>
             {!token && (
-              <span className="text-[11px] text-ink-3">{locale === "ar" ? "سجّل الدخول لإنشاء تنبيه" : "Sign in to create alerts"}</span>
+              <span className="text-xs text-ink-3">{locale === "ar" ? "سجّل الدخول لإنشاء تنبيه" : "Sign in to create alerts"}</span>
             )}
           </div>
         )}

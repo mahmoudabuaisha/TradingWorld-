@@ -72,7 +72,6 @@ export function SnapshotDialog({ now, signedIn, onClose }: { now: ChartNow; sign
   return (
     <Dialog
       wide
-      icon="camera"
       title={L("لقطة للشارت", "Chart snapshot")}
       onClose={onClose}
       footer={
@@ -160,7 +159,6 @@ export function SaveAnalysisDialog({
   return (
     <Dialog
       wide
-      icon="bookmark"
       title={L("حفظ التحليل", "Save analysis")}
       onClose={onClose}
       footer={
@@ -214,7 +212,7 @@ export function SaveAnalysisDialog({
 export function AlertDialog({ symbol, price, onClose }: { symbol: string; price?: number; onClose: () => void }) {
   const { L } = useL();
   return (
-    <Dialog icon="bell" title={L("تنبيه عند مستوى", "Alert at a level")} onClose={onClose}>
+    <Dialog title={L("تنبيه عند مستوى", "Alert at a level")} onClose={onClose}>
       <AlertForm symbol={symbol} price={price} onDone={onClose} />
     </Dialog>
   );
@@ -226,12 +224,11 @@ export function DemoDialog({ start, onClose }: { start: TicketStart; onClose: ()
   const list = q.data?.accounts ?? [];
   const acc = list.find((a) => a.id === id) ?? list[0];
   return (
-    <Dialog icon="monitor" title={L("صفقة تجريبية", "Demo trade")} onClose={onClose}>
+    <Dialog title={L("صفقة تجريبية", "Demo trade")} onClose={onClose}>
       {!q.data ? (
         <Loading rows={2} />
       ) : !acc ? (
         <Empty
-          icon="monitor"
           title={L("لا حساب تجريبي بعد", "No demo account yet")}
           action={
             <Link className="btn" href="/journal/tracker">

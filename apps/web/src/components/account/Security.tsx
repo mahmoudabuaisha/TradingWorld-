@@ -21,7 +21,6 @@ function Password({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title={L("تغيير كلمة المرور", "Change password")}
-      icon="key"
       onClose={onClose}
       footer={
         <button
@@ -60,7 +59,6 @@ function TwoFactor({ on, onClose, onDone }: { on: boolean; onClose: () => void; 
     return (
       <Dialog
         title={L("إيقاف التحقق بخطوتين", "Turn off two-step verification")}
-        icon="shield"
         onClose={onClose}
         footer={
           <button
@@ -82,7 +80,7 @@ function TwoFactor({ on, onClose, onDone }: { on: boolean; onClose: () => void; 
       </Dialog>
     );
   return (
-    <Dialog title={L("التحقق بخطوتين", "Two-step verification")} icon="shield" onClose={onClose}>
+    <Dialog title={L("التحقق بخطوتين", "Two-step verification")} onClose={onClose}>
       {recovery ? (
         <div className="space-y-3">
           <Note tone="gold">
@@ -219,18 +217,18 @@ export function SecurityPanel() {
   const { busy, run } = useAction();
   const on = !!user?.twoFactor;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title={L("الدخول إلى الحساب", "Signing in")} icon="lock">
+    <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
+      <Card title={L("الدخول إلى الحساب", "Signing in")}>
         <div className="divide-y divide-hair">
           <div className="flex items-center gap-3 py-3">
-            <Icon name="key" size={18} className="text-accent" />
+            <Icon name="key" size={18} className="text-ink-2" />
             <span className="flex-1">{L("كلمة المرور", "Password")}</span>
             <button className="btn-line" onClick={() => setOpen("pass")}>
               {L("تغيير", "Change")}
             </button>
           </div>
           <div className="flex items-center gap-3 py-3">
-            <Icon name="shield" size={18} className="text-accent" />
+            <Icon name="shield" size={18} className="text-ink-2" />
             <span className="flex-1">
               {L("التحقق بخطوتين", "Two-step verification")}{" "}
               <Badge tone={on ? "up" : "warn"}>{on ? L("مفعّل", "On") : L("متوقف", "Off")}</Badge>
@@ -243,7 +241,6 @@ export function SecurityPanel() {
       </Card>
       <Card
         title={L("الأجهزة والجلسات", "Devices and sessions")}
-        icon="monitor"
         actions={
           (sessions.data?.sessions.length ?? 0) > 1 && (
             <button
@@ -265,7 +262,7 @@ export function SecurityPanel() {
         ) : (
           <ul className="space-y-2">
             {sessions.data.sessions.map((s) => (
-              <li key={s.id} className="raised flex items-center gap-3 px-3 py-2">
+              <li key={s.id} className="flex items-center gap-3 py-2 border-b border-hair">
                 <Icon name={/iPhone|Android/.test(s.device ?? "") ? "phone" : "monitor"} size={17} className="text-ink-3" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{device(s.device ?? "")}</span>
@@ -292,7 +289,7 @@ export function SecurityPanel() {
           </ul>
         )}
       </Card>
-      <Card title={L("سجل الأمان", "Security log")} icon="history">
+      <Card title={L("سجل الأمان", "Security log")}>
         {!log.data ? (
           <Loading rows={1} />
         ) : log.data.entries.length ? (
@@ -310,7 +307,7 @@ export function SecurityPanel() {
           <p className="text-sm text-ink-3">{L("لا أحداث بعد.", "No events yet.")}</p>
         )}
       </Card>
-      <Card title={L("بياناتك", "Your data")} icon="download">
+      <Card title={L("بياناتك", "Your data")}>
         <p className="text-sm leading-7 text-ink-2">
           {L(
             "ملف JSON واحد فيه كل ما حفظته: السجل والديمو والتحليلات والملاحظات والإعدادات، مع عدد كل نوع للتحقق.",
@@ -338,7 +335,6 @@ export function SecurityPanel() {
       {open === "delete" && (
         <Dialog
           title={L("حذف الحساب نهائيًا", "Delete the account for good")}
-          icon="warning"
           onClose={() => setOpen(undefined)}
           footer={
             <button

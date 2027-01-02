@@ -2,7 +2,7 @@
 import type { AnalysisResult, Zone } from "@tradingworld/analysis-engine";
 import { biasLabel, describeRegime, levelName } from "@tradingworld/analysis-engine";
 import { useApp } from "@/store/useApp";
-import { Badge, Note, useL } from "../ui/kit";
+import { Badge, useL } from "../ui/kit";
 
 export const ZONE_STATUS: Record<Zone["status"], [string, string]> = {
   DETECTED: ["مكتشفة", "Detected"],
@@ -21,13 +21,13 @@ function ZoneItem({ z, precision, selected, onSelect }: { z: Zone; precision: nu
       <button
         onClick={() => onSelect(z)}
         aria-pressed={selected === z.id}
-        className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-start transition-colors ${selected === z.id ? "border-accent bg-accent-wash" : "border-hair hover:bg-hover"} ${dead ? "opacity-60" : ""}`}
+        className={`flex w-full items-center gap-2.5 border-b border-hair px-2 py-2 text-start transition-colors ${selected === z.id ? "bg-hover" : "hover:bg-hover"} ${dead ? "opacity-60" : ""}`}
       >
-        <span className={`h-9 w-1 flex-none rounded ${z.direction === "bullish" ? "bg-up" : "bg-down"}`} />
+        <span className={`h-8 w-0.5 flex-none ${z.direction === "bullish" ? "bg-up" : "bg-down"}`} />
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-sm ${dead ? "line-through" : ""}`}>{L(z.nameAr, z.name)}</span>
           <span className="block text-xs text-ink-3">
-            {L(...ZONE_STATUS[z.status])} · <bdi className="num">{`${z.bottom.toFixed(precision)} – ${z.top.toFixed(precision)}`}</bdi>
+            {L(...ZONE_STATUS[z.status])} <bdi className="num">{`${z.bottom.toFixed(precision)} – ${z.top.toFixed(precision)}`}</bdi>
           </span>
         </span>
         {!dead && <span className="num text-base font-semibold">{z.score}</span>}
@@ -51,12 +51,7 @@ export function SidePanel({
 }) {
   const { L, T, ar } = useL();
   const { showLowQuality, toggleLowQuality, showInvalidated, toggleInvalidated } = useApp();
-  if (!analysis)
-    return (
-      <div className="p-3">
-        <Note icon="info">{empty}</Note>
-      </div>
-    );
+  if (!analysis) return <p className="px-4 py-2 text-sm leading-7 text-ink-2">{empty}</p>;
   const sweep = analysis.base.sweeps.filter((s) => s.reclaimed).at(-1);
   const event = analysis.base.structure.events.at(-1);
   const zones = [...analysis.zones].sort(
@@ -74,7 +69,7 @@ export function SidePanel({
   ];
   const head = "mb-2 text-sm font-semibold";
   return (
-    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
+    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
       <dl className="space-y-1.5 text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3">
@@ -97,7 +92,7 @@ export function SidePanel({
         <h3 className={head}>
           {L("المناطق", "Zones")} <span className="num text-ink-3">{analysis.zones.length}</span>
         </h3>
-        <ul className="space-y-1.5">
+        <ul className="-mx-2 border-t border-hair">
           {zones.map((z) => (
             <ZoneItem key={z.id} z={z} precision={precision} selected={selected} onSelect={onSelect} />
           ))}
@@ -108,7 +103,9 @@ export function SidePanel({
         <div className="mt-3 space-y-1.5 text-xs text-ink-2">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={showLowQuality} onChange={toggleLowQuality} />
-            {L("أظهر المناطق منخفضة الجودة", "Show low-quality zones")} (<span className="num">{analysis.hiddenLowQuality}</span>)
+            <span>
+              {L("أظهر المناطق منخفضة الجودة", "Show low-quality zones")} <bdi className="num">({analysis.hiddenLowQuality})</bdi>
+            </span>
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={showInvalidated} onChange={toggleInvalidated} />

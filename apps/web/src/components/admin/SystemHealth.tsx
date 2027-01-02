@@ -142,7 +142,7 @@ export function SystemHealth() {
           <span>{Math.round(o.memory / 1e6)} MB</span>
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
         {ops && <OpsPanel data={ops} token={token} locale={locale} L={L} onChange={setOps} />}
         <section className="sheet p-4 md:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -475,7 +475,7 @@ function OutcomesPanel({
         </ul>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn" disabled={busy} onClick={onRun}>
+        <button type="button" className="btn-line" disabled={busy} onClick={onRun}>
           {L("وسم المناطق المفتوحة الآن", "Label open zones now")}
         </button>
         <span className="text-xs text-ink-3">

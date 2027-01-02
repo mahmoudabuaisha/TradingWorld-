@@ -4,32 +4,31 @@ import { useRouter } from "next/navigation";
 import { isStaff, PLATFORM_MODULES } from "@tradingworld/shared";
 import { useApp } from "@/store/useApp";
 import { useApi } from "@/hooks/useApi";
-import { Icon, type IconName } from "./Icon";
 import { Dialog, Failed, useL } from "./ui/kit";
 
 export interface SearchGroup {
   type: string;
   items: { id: string; title: string; sub?: string; url: string }[];
 }
-export const GROUP_LABEL: Record<string, [IconName, string, string]> = {
-  symbol: ["trend", "الأصول", "Instruments"],
-  section: ["grid", "الأقسام", "Sections"],
-  term: ["learn", "القاموس", "Dictionary"],
-  lesson: ["cap", "المحتوى التعليمي", "Learning"],
-  strategy: ["layers", "الاستراتيجيات", "Strategies"],
-  setup: ["target", "نماذج الفرص", "Setups"],
-  scenario: ["trend", "السيناريوهات", "Scenarios"],
-  playbook: ["journal", "دفتر القواعد", "Playbook"],
-  memory: ["brain", "الذاكرة", "Memory"],
-  note: ["edit", "الملاحظات", "Notes"],
-  snapshot: ["camera", "اللقطات", "Snapshots"],
-  analysis: ["analysis", "التحليلات", "Analyses"],
-  goal: ["target", "الأهداف", "Goals"],
-  task: ["calendar", "المهام", "Tasks"],
-  trade: ["journal", "الصفقات", "Trades"],
-  space: ["chat", "الغرف والفرق", "Rooms and teams"],
-  post: ["community", "المجتمع", "Community"],
-  member: ["user", "الأعضاء", "Members"],
+export const GROUP_LABEL: Record<string, [string, string]> = {
+  symbol: ["الأصول", "Instruments"],
+  section: ["الأقسام", "Sections"],
+  term: ["القاموس", "Dictionary"],
+  lesson: ["المحتوى التعليمي", "Learning"],
+  strategy: ["الاستراتيجيات", "Strategies"],
+  setup: ["نماذج الفرص", "Setups"],
+  scenario: ["السيناريوهات", "Scenarios"],
+  playbook: ["دفتر القواعد", "Playbook"],
+  memory: ["الذاكرة", "Memory"],
+  note: ["الملاحظات", "Notes"],
+  snapshot: ["اللقطات", "Snapshots"],
+  analysis: ["التحليلات", "Analyses"],
+  goal: ["الأهداف", "Goals"],
+  task: ["المهام", "Tasks"],
+  trade: ["الصفقات", "Trades"],
+  space: ["الغرف والفرق", "Rooms and teams"],
+  post: ["المجتمع", "Community"],
+  member: ["الأعضاء", "Members"],
 };
 export function useSearch(q: string) {
   const [term, setTerm] = useState("");
@@ -69,7 +68,7 @@ export function CommandBar({ onClose }: { onClose: () => void }) {
   };
   let i = -1;
   return (
-    <Dialog title={L("البحث الشامل", "Search everything")} icon="search" onClose={onClose}>
+    <Dialog title={L("البحث الشامل", "Search everything")} onClose={onClose}>
       <input
         className="input"
         data-autofocus
@@ -92,13 +91,10 @@ export function CommandBar({ onClose }: { onClose: () => void }) {
           <p className="py-6 text-center text-sm text-ink-3">{L("لا نتائج لهذا البحث.", "No results for this search.")}</p>
         )}
         {groups.map((g) => {
-          const [icon, a, e] = GROUP_LABEL[g.type] ?? ["box", g.type, g.type];
+          const [a, e] = GROUP_LABEL[g.type] ?? [g.type, g.type];
           return (
             <div key={g.type}>
-              <p className="mb-1 flex items-center gap-1.5 text-xs text-ink-3">
-                <Icon name={icon} size={13} />
-                {L(a, e)}
-              </p>
+              <p className="mb-1 px-3 text-xs text-ink-3">{L(a, e)}</p>
               {g.items.map((x) => {
                 i++;
                 const on = i === at;

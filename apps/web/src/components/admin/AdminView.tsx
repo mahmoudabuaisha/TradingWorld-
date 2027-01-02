@@ -29,6 +29,7 @@ import {
   Private,
   Segments,
   Stat,
+  Stats,
   Switch,
   Tabs,
   useAction,
@@ -50,7 +51,6 @@ export function StaffOnly({ need, children }: { need: Permission; children: Reac
     <Card>
       <h1 className="sr-only">{L("الإدارة", "Administration")}</h1>
       <Empty
-        icon="lock"
         title={L("ليست ضمن صلاحياتك", "Not within your permissions")}
         text={L("يحتاج هذا القسم دورًا إداريًا مناسبًا.", "This section needs the right administrative role.")}
         action={
@@ -83,29 +83,22 @@ function Usage() {
   const u = q.data;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <Stats>
         <Stat
-          icon="user"
           label={L("المستخدمون", "Users")}
           value={<span className="num">{u.users}</span>}
           sub={`+${u.last7} ${L("خلال 7 أيام", "in 7 days")}`}
         />
         <Stat
-          icon="monitor"
           label={L("حسابات ديمو", "Demo accounts")}
           value={<span className="num">{u.demoAccounts}</span>}
           sub={`${u.demoOrders} ${L("أمر", "orders")}`}
         />
-        <Stat icon="community" label={L("منشورات ومساحات", "Posts and spaces")} value={<span className="num">{u.posts + u.spaces}</span>} />
-        <Stat
-          icon="flag"
-          label={L("بلاغات مفتوحة", "Open reports")}
-          href="/admin?tab=reports"
-          value={<span className="num">{u.openReports}</span>}
-        />
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title={L("حسب الدور", "By role")} icon="shield">
+        <Stat label={L("منشورات ومساحات", "Posts and spaces")} value={<span className="num">{u.posts + u.spaces}</span>} />
+        <Stat label={L("بلاغات مفتوحة", "Open reports")} href="/admin?tab=reports" value={<span className="num">{u.openReports}</span>} />
+      </Stats>
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
+        <Card title={L("حسب الدور", "By role")}>
           <ul className="space-y-1.5 text-sm">
             {Object.entries(u.byRole).map(([r, n]) => (
               <li key={r} className="flex justify-between">
@@ -114,7 +107,7 @@ function Usage() {
             ))}
           </ul>
         </Card>
-        <Card title={L("ما حفظه الأعضاء (أعداد فقط)", "What members saved (counts only)")} icon="box">
+        <Card title={L("ما حفظه الأعضاء (أعداد فقط)", "What members saved (counts only)")}>
           <ul className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
             {Object.entries(u.records)
               .filter(([, n]) => n)
@@ -162,7 +155,6 @@ function Reports() {
   return (
     <Card
       title={L("البلاغات والاعتراضات", "Reports and appeals")}
-      icon="flag"
       actions={
         <Segments
           label={L("الحالة", "Status")}
@@ -183,21 +175,21 @@ function Reports() {
       ) : q.data.reports.length ? (
         <ul className="space-y-3">
           {q.data.reports.map((r) => (
-            <li key={r.id} className="raised p-4">
+            <li key={r.id} className="py-3 border-b border-hair">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Badge tone={r.appeal ? "gold" : "warn"}>{r.appeal ? L("اعتراض", "Appeal") : T(REPORT_REASONS[r.reason])}</Badge>
                 <span>
                   {L("من", "From")} {r.by?.displayName ?? "—"}
                 </span>
                 {r.against && (
-                  <Link className="hover:text-accent-ink" href={`/u/${r.against.username}`}>
+                  <Link className="hover:underline" href={`/u/${r.against.username}`}>
                     {L("على", "About")} {r.against.displayName}
                   </Link>
                 )}
                 <span className="ms-auto text-xs text-ink-3">{d.full(r.createdAt)}</span>
               </div>
               {(r.copy.title || r.copy.body) && (
-                <blockquote className="mt-2 border-s-2 border-accent-line ps-3 text-sm text-ink-2">
+                <blockquote className="mt-2 border-s-2 border-hair ps-3 text-sm text-ink-2">
                   <b>{r.copy.title}</b> <span className="whitespace-pre-line">{r.copy.body?.slice(0, 600)}</span>
                 </blockquote>
               )}
@@ -254,7 +246,7 @@ function Reports() {
           ))}
         </ul>
       ) : (
-        <Empty icon="check" title={L("لا بلاغات هنا", "Nothing here")} />
+        <Empty title={L("لا بلاغات هنا", "Nothing here")} />
       )}
     </Card>
   );
@@ -274,7 +266,7 @@ function Flags() {
   };
   if (!q.data) return <Loading />;
   return (
-    <Card title={L("تشغيل الأقسام وإيقافها", "Sections on and off")} icon="power">
+    <Card title={L("تشغيل الأقسام وإيقافها", "Sections on and off")}>
       <Note className="mb-3">
         {L("إيقاف قسم لا يحذف بياناته، ويعود كما كان عند تشغيله.", "Stopping a section deletes nothing; it returns as it was.")}
       </Note>
@@ -314,7 +306,7 @@ export function AuditLog() {
       `${e.action} ${by.get(e.actorId ?? "") ?? ""} ${by.get(e.target ?? "") ?? e.target ?? ""}`.toLowerCase().includes(text.toLowerCase()),
   );
   return (
-    <Card title={L("سجل التدقيق", "Audit log")} icon="history">
+    <Card title={L("سجل التدقيق", "Audit log")}>
       <input
         className="input mb-3"
         placeholder={L("تصفية: إجراء أو شخص", "Filter: action or person")}
@@ -372,7 +364,6 @@ export function AdminView() {
   return (
     <>
       <PageHead
-        icon="admin"
         title={
           <span className="flex items-center gap-3">
             {L("لوحة الإدارة", "Administration")} <Badge tone="gold">{T(ROLE_LABELS[user!.role as Role])}</Badge>
@@ -399,7 +390,7 @@ export function AdminView() {
           </>
         }
       />
-      <Tabs value={cur?.id ?? ""} onChange={setTab} items={mine.map((t) => ({ id: t.id, label: L(...t.words), icon: t.icon }))} />
+      <Tabs value={cur?.id ?? ""} onChange={setTab} items={mine.map((t) => ({ id: t.id, label: L(...t.words) }))} />
       <div className="mt-4">{cur?.el}</div>
     </>
   );

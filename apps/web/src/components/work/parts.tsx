@@ -57,11 +57,9 @@ export function RecordList<K extends RecordKind>({
         </div>
       )}
       {!q.items.length ? (
-        <div className="card">{empty}</div>
+        empty
       ) : !list.length ? (
-        <div className="card">
-          <Empty icon="search" title={L("لا نتائج بهذا البحث", "Nothing matches")} />
-        </div>
+        <Empty title={L("لا نتائج بهذا البحث", "Nothing matches")} />
       ) : (
         <div className={grid}>
           {list.map((r) => (
@@ -104,7 +102,7 @@ export function Versions<K extends RecordKind>({
   const { busy, run } = useAction();
   const q = useApi<{ versions: { version: number; at: number; data: RecordData<K> }[] }>(`/records/${kind}/${record.id}/versions`);
   return (
-    <Dialog title={L("سجل الإصدارات", "Version history")} icon="history" wide onClose={onClose}>
+    <Dialog title={L("سجل الإصدارات", "Version history")} wide onClose={onClose}>
       <Async q={q}>
         {({ versions }) => {
           const all = [...versions].sort((a, b) => b.version - a.version);
@@ -119,7 +117,7 @@ export function Versions<K extends RecordKind>({
                     )
                   : [];
                 return (
-                  <li key={v.version} className="raised p-3">
+                  <li key={v.version} className="py-3 border-b border-hair">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold">
                         {L("الإصدار", "Version")} <span className="num">{v.version}</span>
@@ -181,7 +179,7 @@ export function RecordSelect<K extends RecordKind>({
   label?: string;
 }) {
   const { L } = useL();
-  const { items } = useRecords(kind);
+  const { items, error } = useRecords(kind);
   return (
     <select
       className="input"
@@ -194,7 +192,13 @@ export function RecordSelect<K extends RecordKind>({
         )
       }
     >
-      <option value="">{items.length ? "—" : L("لا يوجد عناصر محفوظة بعد", "Nothing saved yet")}</option>
+      <option value="">
+        {items.length
+          ? "—"
+          : error
+            ? L("تعذّر تحميل المحفوظ", "Could not load your saved items")
+            : L("لا يوجد عناصر محفوظة بعد", "Nothing saved yet")}
+      </option>
       {items.map((r) => (
         <option key={r.id} value={r.id}>
           {labelOf(kind, r.data) || r.id.slice(0, 8)} · v{r.version}
@@ -355,7 +359,7 @@ export function Facts({ rows }: { rows: [label: string, value: ReactNode | strin
     <dl className="space-y-3">
       {shown.map(([k, v]) => (
         <div key={k}>
-          <dt className="text-xs text-accent-ink">{k}</dt>
+          <dt className="text-xs text-ink">{k}</dt>
           <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-7">
             {Array.isArray(v) && v.every((x) => typeof x === "string") ? (
               <ul className="list-disc ps-5">

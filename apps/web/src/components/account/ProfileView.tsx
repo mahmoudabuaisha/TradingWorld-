@@ -22,14 +22,14 @@ import { useApi } from "@/hooks/useApi";
 import { useParam } from "@/hooks/useParam";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp, zoneOf } from "@/store/useApp";
-import { Icon, type IconName } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
-import { LineChart, Ring } from "../ui/charts";
+import { Icon } from "../Icon";
+import { LineChart } from "../ui/charts";
 import { Avatar, FileImage, UploadButton, useMyAvatar } from "../ui/files";
 import {
   Badge,
   Bar,
   Card,
+  DemoMark,
   Dialog,
   Empty,
   Failed,
@@ -39,17 +39,18 @@ import {
   Loading,
   money,
   Note,
-  PageHead,
   Private,
+  Rows,
   signClass,
+  signed,
   Stat,
+  Stats,
   Tabs,
   useAction,
   useDates,
   useL,
 } from "../ui/kit";
 import { RecordDialog, type FieldDef, type Words } from "../ui/form";
-import { EarthCover } from "./EarthCover";
 import { DemoView } from "../journal/DemoView";
 import { PerformancePanel } from "../journal/PerformanceView";
 import { SESSION_WORDS, type DemoAcc, type Trade } from "../journal/trades";
@@ -151,7 +152,6 @@ function EditProfile({ m, onClose, onSaved }: { m: Mine; onClose: () => void; on
     <Dialog
       wide
       title={L("تعديل الملف", "Edit profile")}
-      icon="edit"
       onClose={onClose}
       footer={
         <button className="btn" disabled={busy || f.displayName.trim().length < 2} onClick={save}>
@@ -159,7 +159,7 @@ function EditProfile({ m, onClose, onSaved }: { m: Mine; onClose: () => void; on
         </button>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
         <div className="flex items-center gap-3">
           {f.avatar ? (
             <FileImage id={f.avatar} alt="" className="h-16 w-16 rounded-full object-cover" />
@@ -181,8 +181,8 @@ function EditProfile({ m, onClose, onSaved }: { m: Mine; onClose: () => void; on
           {f.cover ? (
             <FileImage id={f.cover} alt="" className="h-16 w-28 rounded object-cover" />
           ) : (
-            <span className="relative block h-16 w-28 overflow-hidden rounded border border-hair">
-              <EarthCover />
+            <span className="grid h-16 w-28 place-items-center rounded border border-hair text-xs text-ink-2">
+              {L("بلا غلاف", "No cover")}
             </span>
           )}
           <div className="flex flex-col gap-1">
@@ -191,7 +191,7 @@ function EditProfile({ m, onClose, onSaved }: { m: Mine; onClose: () => void; on
             </UploadButton>
             {f.cover && (
               <button className="btn-ghost" onClick={() => setF({ ...f, cover: null })}>
-                {L("الغلاف الأصلي", "Default cover")}
+                {L("إزالة الغلاف", "Remove cover")}
               </button>
             )}
           </div>
@@ -221,7 +221,7 @@ function EditProfile({ m, onClose, onSaved }: { m: Mine; onClose: () => void; on
           <span className="label">{L("روابط التواصل (اختيارية)", "Links (optional)")}</span>
           <ul className="mb-2 space-y-1.5">
             {f.links.map((x, i) => (
-              <li key={i} className="raised flex items-center gap-2 px-3 py-1.5 text-sm">
+              <li key={i} className="flex items-center gap-2 border-b border-hair py-1.5 text-sm">
                 <b>{x.label}</b>
                 <span className="min-w-0 flex-1 truncate text-ink-3" dir="ltr">
                   {x.url}
@@ -297,25 +297,17 @@ export function IdentityCard() {
   const [edit, setEdit] = useState(false);
   const r = q.items[0];
   const d = r?.data;
-  const line = (icon: IconName, a: string, e: string, v: ReactNode[] | undefined) => (
-    <li className="raised flex flex-wrap items-center gap-2 px-3 py-2.5">
-      <Icon name={icon} size={17} className="text-accent" />
-      <span className="text-sm">{L(a, e)}</span>
-      <span className="ms-auto flex flex-wrap justify-end gap-1.5">
-        {v?.length ? v : <span className="text-xs text-ink-3">{L("لم يُحدد", "Not set")}</span>}
-      </span>
-    </li>
-  );
-  const chips = (v?: string[]) =>
-    v?.map((x) => (
-      <span key={x} className="chip">
-        {x}
-      </span>
-    ));
+  const words = (v?: (string | undefined)[]) => {
+    const t = (v ?? []).filter(Boolean) as string[];
+    return t.length ? (
+      <bdi className="font-sans">{t.join(L("، ", ", "))}</bdi>
+    ) : (
+      <span className="font-normal text-ink-2">{L("لم يُحدد", "Not set")}</span>
+    );
+  };
   return (
     <Card
       title={L("الهوية التداولية", "Trading identity")}
-      icon="card"
       actions={
         <button className="btn-ghost" onClick={() => setEdit(true)}>
           <Icon name="edit" size={14} />
@@ -323,28 +315,18 @@ export function IdentityCard() {
         </button>
       }
     >
-      <ul className="space-y-2">
-        {line(
-          "layers",
-          "الأصول المفضلة",
-          "Instruments",
-          d?.assets.map((s) => (
-            <span key={s} className="chip">
-              <AssetIcon symbol={s} size={14} />
-              {s}
-            </span>
-          )),
-        )}
-        {line("clock", "الجلسات المفضلة", "Sessions", chips(d?.sessions.map((s) => L(...SESSION_WORDS[s]!))))}
-        {line("analysis", "مدارس التحليل", "Schools", chips(d?.schools))}
-        {line("monitor", "الفريمات", "Timeframes", chips(d?.timeframes))}
-        {line(
-          "trend",
-          "الأسلوب والخبرة",
-          "Style and experience",
-          chips([d?.style ? L(...STYLE[d.style]!) : "", d?.years !== undefined ? `${d.years} ${L("سنوات", "years")}` : ""].filter(Boolean)),
-        )}
-      </ul>
+      <Rows
+        rows={[
+          [L("الأصول المفضلة", "Instruments"), words(d?.assets)],
+          [L("الجلسات المفضلة", "Sessions"), words(d?.sessions.map((s) => L(...SESSION_WORDS[s]!)))],
+          [L("مدارس التحليل", "Schools"), words(d?.schools)],
+          [L("الفريمات", "Timeframes"), words(d?.timeframes)],
+          [
+            L("الأسلوب والخبرة", "Style and experience"),
+            words([d?.style ? L(...STYLE[d.style]!) : "", d?.years !== undefined ? `${d.years} ${L("سنوات", "years")}` : ""]),
+          ],
+        ]}
+      />
       {d?.learningGoals && <p className="mt-3 whitespace-pre-line border-t border-hair pt-3 text-sm text-ink-2">{d.learningGoals}</p>}
       {edit && (
         <RecordDialog
@@ -366,7 +348,7 @@ function PrivacyCard({ m, reload }: { m: Mine; reload: () => void }) {
   const { run } = useAction();
   const patch = (b: object) => void run(() => call("PATCH", "/profile", b), L("حُفظ", "Saved")).then(reload);
   return (
-    <Card title={L("من يرى ماذا؟", "Who sees what?")} icon="eye">
+    <Card title={L("من يرى ماذا؟", "Who sees what?")}>
       <ul className="divide-y divide-hair">
         {PROFILE_FIELDS.map((f) => (
           <li key={f} className="flex items-center justify-between gap-3 py-2">
@@ -422,12 +404,12 @@ function Breaches() {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: zoneOf(app) });
   const list = riskBreaches(q.data.trades, rules, (s) => f.format(s * 1000), acc.data?.accounts[0]?.startBalance);
   return (
-    <Card title={L("سجل تجاوز الحدود (ديمو)", "Limits crossed (demo)")} icon="warning">
+    <Card title={L("سجل تجاوز الحدود (ديمو)", "Limits crossed (demo)")}>
       {list.length ? (
         <ul className="max-h-64 space-y-1.5 overflow-y-auto text-sm">
           {list.slice(0, 50).map((b, i) => (
-            <li key={i} className="raised flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <Link className="hover:text-accent-ink" href={`/journal?id=${b.tradeId}`}>
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-hair py-2">
+              <Link className="hover:underline" href={`/journal?id=${b.tradeId}`}>
                 {T(BREACH_WORDS[b.kind])}
               </Link>
               <span className="num text-down-ink">
@@ -447,41 +429,89 @@ function RiskCard() {
   const { L } = useL();
   const { rules } = useRiskRules();
   const [edit, setEdit] = useState(false);
-  const row = (a: string, e: string, v: string | undefined) => (
-    <li className="flex items-center justify-between gap-2 border-b border-hair py-2.5 last:border-0">
-      <span className="text-sm">{L(a, e)}</span>
-      {v ? (
-        <span className="num rounded border border-accent-line bg-accent-wash px-2.5 py-0.5 text-sm text-accent-ink">{v}</span>
-      ) : (
-        <span className="text-xs text-ink-3">{L("لم يُحدد", "Not set")}</span>
-      )}
-    </li>
-  );
+  const row = (a: string, e: string, v: string | undefined): [string, ReactNode] => [
+    L(a, e),
+    v ?? <span className="font-normal text-ink-2">{L("لم يُحدد", "Not set")}</span>,
+  ];
   return (
     <Card
       title={L("إدارة المخاطر", "Risk management")}
-      icon="scale"
       actions={
         <button className="btn-ghost" onClick={() => setEdit(true)}>
           {L("تعديل", "Edit")}
         </button>
       }
     >
-      <ul>
-        {row("حد المخاطرة لكل صفقة", "Risk per trade", rules?.perTradePercent ? `${rules.perTradePercent}%` : undefined)}
-        {row("حد المخاطرة اليومي", "Risk per day", rules?.perDayPercent ? `${rules.perDayPercent}%` : undefined)}
-        {row("أقصى خسارة يومية", "Most daily loss", rules?.maxDailyLoss ? String(rules.maxDailyLoss) : undefined)}
-        {row("أقصى عدد صفقات", "Most trades a day", rules?.maxTrades ? String(rules.maxTrades) : undefined)}
-      </ul>
+      <Rows
+        rows={[
+          row("حد المخاطرة لكل صفقة", "Risk per trade", rules?.perTradePercent ? `${rules.perTradePercent}%` : undefined),
+          row("حد المخاطرة اليومي", "Risk per day", rules?.perDayPercent ? `${rules.perDayPercent}%` : undefined),
+          row("أقصى خسارة يومية", "Most daily loss", rules?.maxDailyLoss ? String(rules.maxDailyLoss) : undefined),
+          row("أقصى عدد صفقات", "Most trades a day", rules?.maxTrades ? String(rules.maxTrades) : undefined),
+        ]}
+      />
       {!!rules?.stopRules.length && <Facts rows={[[L("أتوقف عندما", "I stop when"), rules.stopRules]]} />}
-      <Link className="btn-line mt-3 w-full" href="/tools/risk">
+      <Link className="btn-line mt-3" href="/tools/risk">
         {L("فتح الحاسبة", "Open calculator")}
       </Link>
       {edit && <RiskRulesDialog onClose={() => setEdit(false)} />}
     </Card>
   );
 }
-function Overview({ go }: { go: (t: string) => void }) {
+/** What others can open and what only the owner sees, side by side: read from the owner's own choices. */
+function WhoSees({ m, go }: { m: Mine; go: (t: string) => void }) {
+  const { L } = useL();
+  const open = PROFILE_FIELDS.filter((f) => m.profile.visibility[f] !== "private");
+  const shut = PROFILE_FIELDS.filter((f) => m.profile.visibility[f] === "private");
+  const never: Words[] = [
+    ["الرصيد", "Balance"],
+    ["الصفقات", "Trades"],
+    ["المخاطر", "Risk"],
+    ["الحالة النفسية", "State of mind"],
+    ["الرسائل", "Messages"],
+  ];
+  const list = (w: [string, string | undefined][]) => (
+    <ul className={`mt-2 text-sm leading-8 ${w.length > 7 ? "gap-x-8 lg:columns-2" : ""}`}>
+      {w.map(([t, note]) => (
+        <li key={t} className="flex break-inside-avoid justify-between gap-3 border-b border-hair">
+          {t}
+          {note && <span className="text-xs leading-8 text-ink-2">{note}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className="grid gap-y-6 border-t border-hair pt-4 md:grid-cols-2">
+      <div className="md:border-e md:border-hair md:pe-8">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <Icon name="eye" size={16} className="text-ink-2" />
+            {L("يراه الآخرون", "Others can see")}
+          </h2>
+          <button className="text-sm underline underline-offset-4" onClick={() => go("security")}>
+            {L("تغيير", "Change")}
+          </button>
+        </div>
+        {open.length ? (
+          list(open.map((f) => [L(...FIELD[f]), m.profile.visibility[f] === "team" ? L("فرقي فقط", "My teams only") : undefined]))
+        ) : (
+          <p className="mt-2 text-sm text-ink-2">{L("لا شيء. ملفك خاص بالكامل.", "Nothing. Your profile is fully private.")}</p>
+        )}
+      </div>
+      <div className="md:ps-8">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <Icon name="lock" size={16} className="text-ink-2" />
+          {L("خاص بك وحدك", "Only you")}
+        </h2>
+        {list([
+          ...never.map((w): [string, string] => [L(...w), L("دائمًا", "Always")]),
+          ...shut.map((f): [string, undefined] => [L(...FIELD[f]), undefined]),
+        ])}
+      </div>
+    </section>
+  );
+}
+function Overview({ m, go }: { m: Mine; go: (t: string) => void }) {
   const { L, T } = useL();
   const d = useDates();
   const { user } = useApp();
@@ -498,104 +528,89 @@ function Overview({ go }: { go: (t: string) => void }) {
   const got = prog.data?.achievements.filter((a) => a.at).length ?? 0;
   const level = id.items[0]?.data.level;
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <button className="tile flex items-center gap-3 text-start" onClick={() => go("demo")}>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm text-ink-2">{L("الحساب التجريبي", "Demo account")}</span>
-            <span className="num block truncate text-xl font-semibold sm:text-2xl">{main ? money(main.balance, main.currency) : "—"}</span>
-            <span className="text-xs text-ink-3">{main ? L("رصيد افتراضي", "Virtual money") : L("أنشئ حسابًا", "Create one")}</span>
-          </span>
-          <Icon name="monitor" size={30} className="hidden text-accent sm:block" />
-        </button>
-        <button className="tile flex items-center gap-3 text-start" onClick={() => go("performance")}>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm text-ink-2">{L("الالتزام بالخطة", "Following the plan")}</span>
-            <span className="num block text-xl font-semibold sm:text-2xl">{adher === null ? "—" : `${Math.round(adher * 100)}%`}</span>
-            <span className="text-xs text-ink-3">
-              {adher === null
-                ? L("يظهر بعد أول صفقة موثقة", "After your first documented trade")
-                : L("من صفقات الديمو", "From demo trades")}
-            </span>
-          </span>
-          <span className="hidden sm:block">
-            <Ring value={adher === null ? null : Math.round(adher * 100)} size={46} />
-          </span>
-        </button>
-        <button className="tile flex items-center gap-3 text-start" onClick={() => go("learning")}>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm text-ink-2">{L("المستوى التعليمي", "Learning level")}</span>
-            <span className="block text-xl font-semibold text-accent-ink sm:text-2xl">{level ? L(...LEVEL[level]) : "—"}</span>
-            <span className="text-xs text-ink-3">{level ? "" : L("حدّده باختبار قصير", "Find it with a short test")}</span>
-          </span>
-          <Icon name="cap" size={30} className="hidden text-accent sm:block" />
-        </button>
-        <Link className="tile flex items-center gap-3" href="/progress">
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm text-ink-2">{L("الإنجازات", "Achievements")}</span>
-            <span className="num block text-xl font-semibold sm:text-2xl">{prog.data ? got : "—"}</span>
-          </span>
-          <Icon name="trophy" size={30} className="hidden text-accent sm:block" />
-        </Link>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.55fr]">
+    <div className="space-y-10">
+      <section>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            {L("الأداء التجريبي", "Demo performance")} <DemoMark />
+          </h2>
+          <button className="text-sm underline underline-offset-4" onClick={() => go("performance")}>
+            {L("التفاصيل", "Details")}
+          </button>
+        </div>
+        <Stats className="mb-4 min-h-[110px] content-start sm:min-h-0">
+          <Stat
+            label={L("صافي النتائج", "Net result")}
+            value={
+              <span className={`num ${signClass(p?.net)}`}>
+                {p && p.n > 0 && p.curveUnit === "money" ? money(p.net, main?.currency ?? "USD", true) : "—"}
+              </span>
+            }
+          />
+          <Stat label={L("مجموع R", "Total R")} value={<span className={`num ${signClass(p?.totalR)}`}>{signed(p?.totalR)}</span>} />
+          <Stat
+            label={L("الالتزام بالخطة", "Following the plan")}
+            value={<span className="num">{adher === null ? "—" : `${Math.round(adher * 100)}%`}</span>}
+          />
+          <Stat
+            label={L("الحساب التجريبي", "Demo account")}
+            href="/profile?tab=demo"
+            value={<span className="num">{main ? money(main.balance, main.currency) : "—"}</span>}
+          />
+        </Stats>
+        {curve.length > 1 ? (
+          <>
+            <LineChart
+              points={curve}
+              height={260}
+              zero
+              unit={p!.curveUnit === "R" ? "R" : main?.currency}
+              label={L("تطور النتائج في الديمو", "Demo result over time")}
+            />
+            <p className="mt-1 text-xs text-ink-2">
+              {L("حساب محاكاة، ولا يمثل أرباحًا مضمونة.", "A simulated account; not a promise of profit.")}
+            </p>
+          </>
+        ) : (
+          <div className="min-h-[285px]">
+            {perf.loading ? (
+              <Loading rows={1} h={260} />
+            ) : (
+              <Empty
+                q={perf}
+                title={L("لا نتائج بعد", "No results yet")}
+                text={L("يبدأ الرسم بعد إغلاق صفقتين في الديمو.", "The chart starts after two closed demo trades.")}
+                action={
+                  <button className="btn-line" onClick={() => go("demo")}>
+                    {L("إلى الديمو", "To the demo")}
+                  </button>
+                }
+              />
+            )}
+          </div>
+        )}
+      </section>
+      <WhoSees m={m} go={go} />
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
         <IdentityCard />
+        <RiskCard />
+      </div>
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-3">
         <Card
-          title={L("الأداء التجريبي", "Demo performance")}
-          icon="trend"
+          title={L("التقدم التعليمي", "Learning")}
           actions={
-            <button className="btn-ghost" onClick={() => go("performance")}>
-              {L("التفاصيل", "Details")}
-            </button>
+            <Link className="text-sm underline underline-offset-4" href="/academy">
+              {L("متابعة التعلم", "Keep learning")}
+            </Link>
           }
         >
-          {curve.length > 1 ? (
-            <>
-              <div className="mb-3 flex flex-wrap gap-5">
-                <Stat
-                  label={L("صافي النتائج", "Net result")}
-                  value={
-                    <span className={`num ${signClass(p!.net)}`}>
-                      {p!.curveUnit === "money" ? money(p!.net, main?.currency ?? "USD", true) : "—"}
-                    </span>
-                  }
-                />
-                <Stat label={L("مجموع R", "Total R")} value={<span className={`num ${signClass(p!.totalR)}`}>{fmt(p!.totalR)}</span>} />
-              </div>
-              <LineChart
-                points={curve}
-                height={230}
-                zero
-                unit={p!.curveUnit === "R" ? "R" : main?.currency}
-                label={L("تطور النتائج في الديمو", "Demo result over time")}
-              />
-              <p className="mt-1 text-xs text-ink-3">
-                {L("حساب محاكاة، ولا يمثل أرباحًا مضمونة.", "A simulated account; not a promise of profit.")}
-              </p>
-            </>
-          ) : (
-            <Empty
-              icon="trend"
-              title={L("لا نتائج بعد", "No results yet")}
-              text={L("يبدأ الرسم بعد إغلاق صفقتين في الديمو.", "The chart starts after two closed demo trades.")}
-              action={
-                <button className="btn-line" onClick={() => go("demo")}>
-                  {L("إلى الديمو", "To the demo")}
-                </button>
-              }
-            />
-          )}
-        </Card>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card title={L("التقدم التعليمي", "Learning")} icon="learn">
           {coach.data?.total ? (
             <>
-              <p className="mb-2 flex items-baseline justify-between">
-                <span className="text-sm text-ink-2">{L("الدروس المكتملة", "Lessons done")}</span>
-                <span className="num text-xl font-semibold text-accent-ink">
-                  {Math.round((coach.data.completed / coach.data.total) * 100)}%
-                </span>
+              <p className="mb-2 flex items-baseline justify-between text-sm">
+                <span className="text-ink-2">{L("الدروس المكتملة", "Lessons done")}</span>
+                <bdi className="num">
+                  {coach.data.completed}/{coach.data.total}
+                </bdi>
               </p>
               <Bar value={(coach.data.completed / coach.data.total) * 100} />
               {coach.data.next && (
@@ -605,48 +620,62 @@ function Overview({ go }: { go: (t: string) => void }) {
               )}
             </>
           ) : (
-            <p className="text-sm text-ink-3">{L("لا دروس معتمدة بعد.", "No approved lessons yet.")}</p>
+            <Empty q={coach} title={L("لا دروس معتمدة بعد.", "No approved lessons yet.")} />
           )}
-          <Link className="btn mt-4 w-full" href="/academy">
-            {L("متابعة التعلم", "Keep learning")}
-          </Link>
+          <Rows
+            className="mt-2 border-t border-hair"
+            rows={[
+              [
+                <button key="level" className="underline underline-offset-4" onClick={() => go("learning")}>
+                  {L("المستوى التعليمي", "Learning level")}
+                </button>,
+                level ? L(...LEVEL[level]) : "—",
+              ],
+              [
+                <Link key="got" className="underline underline-offset-4" href="/progress">
+                  {L("الإنجازات", "Achievements")}
+                </Link>,
+                prog.data ? got : "—",
+              ],
+            ]}
+          />
         </Card>
-        <RiskCard />
-        <Card title={L("التحليلات المحفوظة", "Saved analyses")} icon="bookmark">
+        <Card
+          title={L("التحليلات المحفوظة", "Saved analyses")}
+          actions={
+            <button className="text-sm underline underline-offset-4" onClick={() => go("analyses")}>
+              {L("عرض الكل", "Show all")}
+            </button>
+          }
+        >
           {analyses.items.length ? (
             <ul className="divide-y divide-hair">
               {analyses.items.slice(0, 3).map((a) => (
                 <li key={a.id}>
-                  <Link href={`/chart?analysis=${a.id}`} className="flex items-center gap-2 py-2.5 hover:text-accent-ink">
-                    <AssetIcon symbol={a.data.symbol} size={22} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{a.data.title}</span>
-                      <span className="text-xs text-ink-3">{d.date(a.updatedAt)}</span>
-                    </span>
-                    <Icon name="chevron" size={14} />
+                  <Link href={`/chart?analysis=${a.id}`} className="flex items-baseline justify-between gap-3 py-2 text-sm hover:underline">
+                    <span className="min-w-0 truncate">{a.data.title}</span>
+                    <span className="flex-none text-xs text-ink-2">{d.date(a.updatedAt)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-ink-3">{L("احفظ أول تحليل من مركز التحليل.", "Save your first analysis from the chart.")}</p>
+            <Empty q={analyses} title={L("احفظ أول تحليل من مركز التحليل.", "Save your first analysis from the chart.")} />
           )}
-          <button className="btn-line mt-3 w-full" onClick={() => go("analyses")}>
-            {L("عرض الكل", "Show all")}
-          </button>
         </Card>
-        <Card title={L("الخصوصية والأمان", "Privacy and security")} icon="shield">
-          <div className="grid place-items-center py-2 text-center">
-            <Icon name="shield" size={52} className={user?.twoFactor ? "text-accent" : "text-ink-3"} />
-            <p className={`mt-2 font-semibold ${user?.twoFactor ? "text-up-ink" : "text-warn-ink"}`}>
-              {user?.twoFactor
-                ? L("حسابك محمي بخطوتين", "Protected by two steps")
-                : L("فعّل التحقق بخطوتين", "Turn on two-step verification")}
-            </p>
-          </div>
-          <button className="btn-line mt-3 w-full" onClick={() => go("security")}>
-            {L("إدارة الأمان والخصوصية", "Manage security and privacy")}
-          </button>
+        <Card
+          title={L("الخصوصية والأمان", "Privacy and security")}
+          actions={
+            <button className="text-sm underline underline-offset-4" onClick={() => go("security")}>
+              {L("إدارة", "Manage")}
+            </button>
+          }
+        >
+          <p className={`text-sm ${user?.twoFactor ? "text-up-ink" : "text-warn-ink"}`}>
+            {user?.twoFactor
+              ? L("حسابك محمي بخطوتين", "Protected by two steps")
+              : L("فعّل التحقق بخطوتين", "Turn on two-step verification")}
+          </p>
         </Card>
       </div>
     </div>
@@ -661,11 +690,10 @@ function Saved() {
   const reviews = useRecords("review");
   const alerts = useApi<{ alerts: { id: string; symbol: string; active: boolean }[] }>("/alerts");
   const counts = useApi<{ counts: Partial<Record<RecordKind, number>> }>("/records");
-  const block = (title: string, icon: IconName, href: string, rows: { id: string; text: string; at: number; href: string }[]) => (
+  const block = (title: string, href: string, rows: { id: string; text: string; at: number; href: string }[]) => (
     <Card
       key={title}
       title={title}
-      icon={icon}
       actions={
         <Link className="btn-ghost" href={href}>
           {L("فتح", "Open")}
@@ -676,7 +704,7 @@ function Saved() {
         <ul className="divide-y divide-hair text-sm">
           {rows.slice(0, 6).map((r) => (
             <li key={r.id}>
-              <Link className="flex justify-between gap-3 py-2 hover:text-accent-ink" href={r.href}>
+              <Link className="flex justify-between gap-3 py-2 hover:underline" href={r.href}>
                 <span className="truncate">{r.text}</span>
                 <span className="text-xs text-ink-3">{d.date(r.at)}</span>
               </Link>
@@ -697,8 +725,8 @@ function Saved() {
     ["alerts", ["التنبيهات", "Alerts"], "/alerts"],
   ];
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3 lg:grid-cols-6">
+    <div className="space-y-8">
+      <Stats>
         {small.map(([k, w, href]) => (
           <Stat
             key={k}
@@ -711,34 +739,30 @@ function Saved() {
             }
           />
         ))}
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      </Stats>
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
         {block(
           L("التحليلات المحفوظة", "Saved analyses"),
-          "bookmark",
           "/snapshots?tab=analysis",
           analyses.items.map((r) => ({
             id: r.id,
-            text: `${r.data.symbol} ${r.data.timeframe} · ${r.data.title}`,
+            text: `${r.data.symbol} ${r.data.timeframe} ${r.data.title}`,
             at: r.updatedAt,
             href: `/chart?analysis=${r.id}`,
           })),
         )}
         {block(
           L("استراتيجياتي", "My strategies"),
-          "target",
           "/strategies",
           strategies.items.map((r) => ({ id: r.id, text: r.data.name, at: r.updatedAt, href: `/strategies?id=${r.id}` })),
         )}
         {block(
           L("نتائج المختبر", "Lab results"),
-          "lab",
           "/lab/backtest",
           tests.items.map((r) => ({ id: r.id, text: r.data.name, at: r.createdAt, href: `/lab/backtest?id=${r.id}` })),
         )}
         {block(
           L("مراجعات الذكاء الاصطناعي", "AI reviews"),
-          "spark",
           "/journal/review",
           reviews.items.map((r) => ({
             id: r.id,
@@ -760,10 +784,9 @@ function Discipline() {
   const mistakes = perf.data?.performance.mistakes ?? [];
   const r = prog.data?.routine;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
       <Card
         title={L("الروتين هذا الأسبوع", "Routine this week")}
-        icon="calendar"
         actions={
           <Link className="btn-ghost" href="/routine">
             {L("فتح", "Open")}
@@ -783,7 +806,6 @@ function Discipline() {
       </Card>
       <Card
         title={L("حالتي النفسية (خاصة)", "State of mind (private)")}
-        icon="brain"
         actions={
           <Link className="btn-ghost" href="/journal/psychology">
             {L("فتح", "Open")}
@@ -795,8 +817,8 @@ function Discipline() {
             {mind.items.slice(0, 5).map((m) => (
               <li key={m.id} className="flex justify-between">
                 <span>
-                  {L("التركيز", "Focus")} <span className="num">{m.data.scores.focus ?? "—"}</span> · {L("القلق", "Anxiety")}{" "}
-                  <span className="num">{m.data.scores.anxiety ?? "—"}</span>
+                  {L("التركيز", "Focus")} <span className="num">{m.data.scores.focus ?? "—"}</span>
+                  {L("، القلق", ", anxiety")} <span className="num">{m.data.scores.anxiety ?? "—"}</span>
                 </span>
                 <span className="text-xs text-ink-3">{d.date(m.createdAt)}</span>
               </li>
@@ -808,7 +830,6 @@ function Discipline() {
       </Card>
       <Card
         title={L("أخطاء متكررة", "Recurring mistakes")}
-        icon="warning"
         actions={
           <Link className="btn-ghost" href="/journal/lessons">
             {L("فتح", "Open")}
@@ -829,7 +850,6 @@ function Discipline() {
       </Card>
       <Card
         title={L("الأهداف", "Goals")}
-        icon="target"
         actions={
           <Link className="btn-ghost" href="/goals">
             {L("فتح", "Open")}
@@ -861,12 +881,12 @@ function Social() {
   const spaces = useApi<{ spaces: { id: string; kind: string; name: string; role: SpaceRole }[] }>("/spaces");
   const posts = useApi<{ posts: { id: string; title: string; body: string }[] }>("/posts?mine=1");
   const { run } = useAction();
-  const list = (title: string, icon: IconName, rows: Person[] | undefined, act?: (p: Person) => ReactNode) => (
-    <Card key={title} title={`${title} (${rows?.length ?? 0})`} icon={icon}>
+  const list = (title: string, rows: Person[] | undefined, act?: (p: Person) => ReactNode) => (
+    <Card key={title} title={`${title} (${rows?.length ?? 0})`}>
       <ul className="max-h-56 space-y-2 overflow-y-auto">
         {rows?.map((p) => (
           <li key={p.username} className="flex items-center gap-2 text-sm">
-            <Link className="min-w-0 flex-1 truncate hover:text-accent-ink" href={`/u/${p.username}`}>
+            <Link className="min-w-0 flex-1 truncate hover:underline" href={`/u/${p.username}`}>
               {p.displayName} <span className="text-ink-3">@{p.username}</span>
             </Link>
             {act?.(p)}
@@ -878,9 +898,9 @@ function Social() {
   );
   const s = q.data;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
       {!!s?.requests.length &&
-        list(L("طلبات متابعة", "Follow requests"), "bell", s.requests, (p) => (
+        list(L("طلبات متابعة", "Follow requests"), s.requests, (p) => (
           <>
             <button
               className="btn-line"
@@ -896,17 +916,17 @@ function Social() {
             </button>
           </>
         ))}
-      {list(L("المتابعون", "Followers"), "user", s?.followers)}
-      {list(L("أتابعهم", "Following"), "user", s?.following, (p) => (
+      {list(L("المتابعون", "Followers"), s?.followers)}
+      {list(L("أتابعهم", "Following"), s?.following, (p) => (
         <button className="btn-ghost" onClick={() => void run(() => call("DELETE", `/u/${p.username}/follow`)).then(() => q.reload())}>
           {L("إلغاء", "Unfollow")}
         </button>
       ))}
-      <Card title={L("الغرف والفرق", "Rooms and teams")} icon="community">
+      <Card title={L("الغرف والفرق", "Rooms and teams")}>
         <ul className="space-y-2 text-sm">
           {spaces.data?.spaces.map((x) => (
             <li key={x.id} className="flex justify-between">
-              <Link className="hover:text-accent-ink" href={`/community/${x.kind === "team" ? "teams" : "rooms"}?id=${x.id}`}>
+              <Link className="hover:underline" href={`/community/${x.kind === "team" ? "teams" : "rooms"}?id=${x.id}`}>
                 {x.name}
               </Link>
               <Badge>{T(SPACE_ROLE_LABELS[x.role])}</Badge>
@@ -915,11 +935,11 @@ function Social() {
           {!spaces.data?.spaces.length && <li className="text-ink-3">{L("لم تنضم لأي مساحة.", "You haven't joined any.")}</li>}
         </ul>
       </Card>
-      <Card title={L("ما شاركته", "What I shared")} icon="chat">
+      <Card title={L("ما شاركته", "What I shared")}>
         <ul className="space-y-2 text-sm">
           {posts.data?.posts.map((p) => (
             <li key={p.id}>
-              <Link className="hover:text-accent-ink" href={`/community?post=${p.id}`}>
+              <Link className="hover:underline" href={`/community?post=${p.id}`}>
                 {p.title || p.body.slice(0, 80)}
               </Link>
             </li>
@@ -928,7 +948,7 @@ function Social() {
         </ul>
       </Card>
       {!!s?.blocked.length &&
-        list(L("محظورون", "Blocked"), "lock", s.blocked, (p) => (
+        list(L("محظورون", "Blocked"), s.blocked, (p) => (
           <button className="btn-ghost" onClick={() => void run(() => call("DELETE", `/u/${p.username}/block`)).then(() => q.reload())}>
             {L("إلغاء الحظر", "Unblock")}
           </button>
@@ -939,16 +959,16 @@ function Social() {
 function Admin({ m }: { m: Mine }) {
   const { L, T } = useL();
   const role = m.user.role;
-  const links: [boolean, string, Words, IconName][] = [
-    [can(role, "users.read"), "/admin?tab=users", ["المستخدمون والصلاحيات", "Users and roles"], "user"],
-    [can(role, "content.edit"), "/admin?tab=content", ["المحتوى", "Content"], "learn"],
-    [can(role, "community.moderate"), "/admin?tab=reports", ["البلاغات", "Reports"], "flag"],
-    [can(role, "engines.read"), "/admin/algorithms", ["محركات التحليل", "Engines"], "layers"],
-    [can(role, "audit.read"), "/admin/security", ["الأمان وسجل التدقيق", "Security and audit"], "shield"],
-    [can(role, "vault.manage"), "/intel", ["الخزنة الخاصة", "Private vault"], "lock"],
+  const links: [boolean, string, Words][] = [
+    [can(role, "users.read"), "/admin?tab=users", ["المستخدمون والصلاحيات", "Users and roles"]],
+    [can(role, "content.edit"), "/admin?tab=content", ["المحتوى", "Content"]],
+    [can(role, "community.moderate"), "/admin?tab=reports", ["البلاغات", "Reports"]],
+    [can(role, "engines.read"), "/admin/algorithms", ["محركات التحليل", "Engines"]],
+    [can(role, "audit.read"), "/admin/security", ["الأمان وسجل التدقيق", "Security and audit"]],
+    [can(role, "vault.manage"), "/intel", ["الخزنة الخاصة", "Private vault"]],
   ];
   return (
-    <Card title={L("القسم الإداري", "Administration")} icon="admin" actions={<Badge tone="gold">{T(ROLE_LABELS[role])}</Badge>}>
+    <Card title={L("القسم الإداري", "Administration")} actions={<Badge>{T(ROLE_LABELS[role])}</Badge>}>
       <Facts
         rows={[
           [L("رقم المستخدم", "User id"), m.user.id],
@@ -959,9 +979,8 @@ function Admin({ m }: { m: Mine }) {
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {links
           .filter(([ok]) => ok)
-          .map(([, href, w, icon]) => (
-            <Link key={href} href={href} className="tile flex items-center gap-2 text-sm font-semibold">
-              <Icon name={icon} size={17} className="text-accent" />
+          .map(([, href, w]) => (
+            <Link key={href} href={href} className="flex min-h-[40px] items-center border-b border-hair text-sm hover:underline">
               {L(...w)}
             </Link>
           ))}
@@ -982,91 +1001,67 @@ function Inner() {
   const { user: u, profile: p, plan } = q.data;
   const level = id.items[0]?.data.level;
   const cur = tab ?? "overview";
-  const meta = (icon: IconName, text: ReactNode) => (
-    <span className="flex items-center gap-1.5 text-sm text-ink-2">
-      <Icon name={icon} size={15} className="text-accent" />
-      {text}
-    </span>
-  );
   return (
     <>
-      <PageHead
-        icon="user"
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            {L("الملف الشخصي", "Profile")}
-            <Badge tone="gold">
-              <Icon name="lock" size={13} />
-              {L("عرض خاص", "Private view")}
-            </Badge>
-          </span>
-        }
-        sub={L("إدارة ملفك ومتابعة أدائك التعليمي والتداولي.", "Manage your profile and follow your learning and trading.")}
-        actions={
-          <>
-            <button className="btn" onClick={() => setEdit(true)}>
-              <Icon name="edit" size={16} />
-              {L("تعديل الملف", "Edit profile")}
-            </button>
-            <Link className="btn-line" href={`/u/${u.username}`}>
-              <Icon name="external" size={16} />
-              {L("معاينة الملف العام", "See public profile")}
-            </Link>
-          </>
-        }
-      />
-      <section className="card relative mb-4 overflow-hidden border-accent-line">
-        <div className="absolute inset-0">
-          {p.cover ? <FileImage id={p.cover} alt="" className="h-full w-full object-cover opacity-60" /> : <EarthCover />}
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-l from-transparent via-panel/40 to-panel/90 ltr:bg-gradient-to-r" />
-        <div className="relative flex flex-wrap items-center gap-5 p-5 sm:min-h-[180px] sm:p-7">
-          <span className="rounded-full ring-2 ring-accent">
-            <Avatar name={u.displayName} own size={104} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-2xl font-semibold sm:text-3xl">
-              {u.displayName}
-              {p.verified && (
-                <span title={L("حساب موثق", "Verified")}>
-                  <Icon name="check" size={20} className="text-accent" />
-                </span>
-              )}
-            </h2>
+      {p.cover && <FileImage id={p.cover} alt="" className="mb-4 h-24 w-full rounded object-cover md:h-32" />}
+      <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Avatar name={u.displayName} own size={56} />
+        <div className="min-w-0 flex-1 basis-[260px]">
+          <h1 className="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold leading-8">
+            <span className="break-words">{u.displayName}</span>
+            {p.verified && (
+              <span title={L("حساب موثق", "Verified")} className="self-center">
+                <Icon name="check" size={17} className="text-ink-2" />
+                <span className="sr-only">{L("حساب موثق", "Verified")}</span>
+              </span>
+            )}
             {u.username && (
-              <p className="text-ink-2">
-                <bdi dir="ltr">@{u.username}</bdi>
-              </p>
+              <bdi dir="ltr" className="text-sm font-normal text-ink-2">
+                @{u.username}
+              </bdi>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              {level && (
-                <Badge tone="gold">
-                  {L("المستوى", "Level")}: {L(...LEVEL[level])}
-                </Badge>
-              )}
-              {meta("card", <span className="num">{u.member}</span>)}
-              {p.country && meta("pin", p.country)}
-              {meta("calendar", `${L("انضم", "Joined")} ${d.date(u.createdAt)}`)}
-              {meta("clock", p.tz ?? zoneOf(app))}
-              {meta("sync", app.locale === "ar" ? "العربية" : "English")}
-              <Badge tone={u.status === "active" || !u.status ? "up" : "warn"}>
-                {L(...(STATUS_WORDS[u.status ?? "active"] ?? ["—", "—"]))}
-              </Badge>
-            </div>
-            {p.bio && <p className="mt-3 max-w-xl whitespace-pre-line text-sm leading-7">{p.bio}</p>}
-            {!!p.links?.length && (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {p.links.map((x) => (
-                  <a key={x.url} className="chip hover:border-accent" href={x.url} target="_blank" rel="noopener noreferrer">
-                    <Icon name="link" size={12} />
-                    {x.label}
-                  </a>
-                ))}
-              </div>
+          </h1>
+          <p className="flex flex-wrap items-center gap-x-4 text-xs leading-6 text-ink-2">
+            <span className={u.status === "active" || !u.status ? "text-up-ink" : "text-warn-ink"}>
+              {L(...(STATUS_WORDS[u.status ?? "active"] ?? ["—", "—"]))}
+            </span>
+            {level && (
+              <span>
+                {L("المستوى", "Level")} {L(...LEVEL[level])}
+              </span>
             )}
-          </div>
+            {u.member && <bdi className="num">{u.member}</bdi>}
+            {p.country && <span>{p.country}</span>}
+            <span>
+              {L("انضم", "Joined")} {d.date(u.createdAt)}
+            </span>
+            <bdi>{p.tz ?? zoneOf(app)}</bdi>
+            <span>{app.locale === "ar" ? "العربية" : "English"}</span>
+          </p>
         </div>
-      </section>
+        <div className="flex flex-wrap gap-2">
+          <Link className="btn-line" href={`/u/${u.username}`}>
+            {L("معاينة الملف العام", "See public profile")}
+          </Link>
+          <button className="btn" onClick={() => setEdit(true)}>
+            {L("تعديل الملف", "Edit profile")}
+          </button>
+        </div>
+      </header>
+      {(p.bio || !!p.links?.length) && (
+        <div className="mb-5 max-w-[70ch] text-sm leading-7">
+          {p.bio && <p className="whitespace-pre-line break-words">{p.bio}</p>}
+          {!!p.links?.length && (
+            <p className="flex flex-wrap gap-x-4">
+              {p.links.map((x) => (
+                <a key={x.url} className="underline underline-offset-4" href={x.url} target="_blank" rel="noopener noreferrer">
+                  {x.label}
+                </a>
+              ))}
+            </p>
+          )}
+        </div>
+      )}
       <Tabs
         value={cur}
         onChange={(t) => setTab(t === "overview" ? undefined : t)}
@@ -1085,21 +1080,21 @@ function Inner() {
           ...(isStaff(u.role) ? [{ id: "admin", label: L("الإدارة", "Administration") }] : []),
         ]}
       />
-      <div className="mt-4">
-        {cur === "overview" && <Overview go={setTab} />}
+      <div className="mt-6">
+        {cur === "overview" && <Overview m={q.data} go={setTab} />}
         {cur === "performance" && <PerformancePanel />}
         {cur === "demo" && <DemoView />}
         {cur === "risk" && (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
             <RiskCard />
             <Breaches />
           </div>
         )}
         {cur === "analyses" && <Saved />}
         {cur === "learning" && (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
             <CoachPanel />
-            <div className="space-y-4">
+            <div className="space-y-8">
               <PlacementCard />
               <Strengths />
             </div>
@@ -1113,7 +1108,7 @@ function Inner() {
         {cur === "platform" && <AppearancePanel />}
         {cur === "plan" && <PlanPanel />}
         {cur === "security" && (
-          <div className="space-y-4">
+          <div className="space-y-8">
             <SecurityPanel />
             <PrivacyCard m={q.data} reload={() => void q.reload()} />
           </div>
@@ -1122,7 +1117,7 @@ function Inner() {
       </div>
       {cur === "overview" && (
         <p className="mt-4 text-xs text-ink-3">
-          {L("الباقة", "Plan")}: {T(plan.name)} · {L("البريد", "Email")}: <span dir="ltr">{u.email}</span> (
+          {L("الباقة", "Plan")}: {T(plan.name)}. {L("البريد", "Email")}: <span dir="ltr">{u.email}</span> (
           {L("لا يظهر لأحد", "shown to nobody")})
         </p>
       )}
@@ -1139,7 +1134,7 @@ function Strengths() {
   const set = (k: "strengths" | "weaknesses") => (v: string[]) =>
     void run(() => q.save({ ...(d ?? {}), [k]: v } as Parameters<typeof q.save>[0], r));
   return (
-    <Card title={L("القوة وما أحسّنه", "Strengths and what I'm improving")} icon="scale">
+    <Card title={L("القوة وما أحسّنه", "Strengths and what I'm improving")}>
       <span className="label">{L("نقاط القوة", "Strengths")}</span>
       <ListInput value={d?.strengths ?? []} onChange={set("strengths")} />
       <span className="label mt-3">{L("ما أعمل على تحسينه", "What I'm improving")}</span>

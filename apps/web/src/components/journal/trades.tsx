@@ -336,7 +336,6 @@ export function TradeDialog({
   return (
     <Dialog
       title={trade ? L("تعديل الصفقة", "Edit trade") : L("تسجيل صفقة", "Record a trade")}
-      icon="journal"
       wide
       onClose={onClose}
       footer={
@@ -356,7 +355,7 @@ export function TradeDialog({
       <Fields defs={demo ? STORY : [...PLAN, ...RESULT, ...STORY]} data={data} onChange={setData} errors={bad} />
       {rules.length > 0 && (
         <fieldset className="matte mt-4 p-3">
-          <legend className="px-1 text-sm font-semibold text-accent-ink">
+          <legend className="px-1 text-sm font-semibold text-ink">
             {L("قواعد دفترك وقت القرار", "Your playbook at the decision")} (v{book!.version})
           </legend>
           {rules.map((r, i) => (

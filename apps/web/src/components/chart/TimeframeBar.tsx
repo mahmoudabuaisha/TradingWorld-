@@ -56,7 +56,7 @@ export function TimeframeBar({ value, onChange, compact }: { value: string; onCh
           type="button"
           onClick={() => (compact ? setOpen(!open) : onChange(id))}
           aria-pressed={id === value}
-          className={`num min-h-[34px] rounded-md px-2 text-sm ${id === value ? "sel" : "text-ink-2 hover:bg-hover hover:text-ink"} ${compact ? "" : id === value ? "" : "hidden sm:block"}`}
+          className={`num min-h-[34px] rounded px-2 text-sm ${id === value ? "sel" : "text-ink-2 hover:bg-hover hover:text-ink"} ${compact ? "" : id === value ? "" : "hidden sm:block"}`}
         >
           {id}
         </button>
@@ -71,7 +71,7 @@ export function TimeframeBar({ value, onChange, compact }: { value: string; onCh
         <Icon name="down" size={15} />
       </button>
       {open && (
-        <div className="card absolute left-0 top-full z-40 mt-1 w-[320px] max-w-[calc(100vw-24px)] p-3 shadow-sheet" dir={L("rtl", "ltr")}>
+        <div className="float absolute left-0 top-full z-40 mt-1 w-[320px] max-w-[calc(100vw-24px)] p-3" dir={L("rtl", "ltr")}>
           <div className="max-h-[50vh] space-y-3 overflow-y-auto">
             {TIMEFRAME_GROUPS.map((g) => (
               <div key={g.id}>
@@ -81,14 +81,14 @@ export function TimeframeBar({ value, onChange, compact }: { value: string; onCh
                     {[...g.items].map((id) => (
                       <span
                         key={id}
-                        className={`flex items-center rounded-md border ${id === value ? "border-accent bg-accent-wash" : "border-hair"}`}
+                        className={`flex items-center rounded border ${id === value ? "border-control bg-hover" : "border-hair"}`}
                       >
-                        <button type="button" className="num min-h-[32px] px-2 text-sm hover:text-accent-ink" onClick={() => pick(id)}>
+                        <button type="button" className="num min-h-[32px] px-2 text-sm hover:underline" onClick={() => pick(id)}>
                           {id}
                         </button>
                         <button
                           type="button"
-                          className={`px-1.5 py-2 ${pinned.includes(id) ? "text-accent" : "text-ink-3"}`}
+                          className={`px-1.5 py-2 ${pinned.includes(id) ? "text-ink-2" : "text-ink-3"}`}
                           aria-pressed={pinned.includes(id)}
                           aria-label={`${L("تثبيت", "Pin")} ${id}`}
                           onClick={() => pin(id)}
@@ -136,7 +136,7 @@ export function TimeframeBar({ value, onChange, compact }: { value: string; onCh
                 <option value="M">{L("شهر", "months")}</option>
                 <option value="Y">{L("سنة", "years")}</option>
               </select>
-              <button className="btn">{L("عرض", "Show")}</button>
+              <button className="btn-line">{L("عرض", "Show")}</button>
             </div>
             <p className={`mt-1.5 text-xs ${bad ? "text-down-ink" : "text-ink-3"}`}>
               {bad

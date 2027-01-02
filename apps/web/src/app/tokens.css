@@ -1,0 +1,175 @@
+/* ─────────────────────────────────────────────────────────────
+   Design tokens: the one place for colour, radius, type floor and time. Rules and reasons in /DESIGN.md.
+   A trading desk at night: matte surfaces, data is the brightest thing, gold is a signal and not paint.
+   Gold (--accent) means "you are here" or "this is the main action", nothing else.
+   Green and red belong to the market (or verdigris/amber with data-palette="kharita", colourblind-safe).
+   ───────────────────────────────────────────────────────────── */
+:root {
+  /* three layers: the field, a surface on it, and what floats above both */
+  --field: #0b0b0b;
+  --sheet: #1a1a1a;
+  --raised: #1a1a1a;
+  --hover: #242424;
+  --float: #242424;
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.65);
+  /* lines: --hair only divides; anything a person can press or type in gets --line-control (3:1 on every layer) */
+  --hair: #2b3036;
+  --rule: #3b424b;
+  --line-control: #6b727b;
+  --card-line: transparent;
+  --ink: #ffffff;
+  --ink-2: #a0a0a0;
+  --ink-3: #a0a0a0;
+  --accent: #d4af37;
+  --accent-hi: #e6c36c;
+  --accent-lo: #b8862b;
+  --accent-ink: #d4af37;
+  --on-accent: #0b0b0b;
+  --accent-wash: rgba(212, 175, 55, 0.12);
+  --accent-line: rgba(212, 175, 55, 0.45);
+  --up: #10b981;
+  --down: #ef4444;
+  --up-ink: #10b981;
+  --down-ink: #f26b6b;
+  --up-wash: rgba(16, 185, 129, 0.14);
+  --down-wash: rgba(239, 68, 68, 0.14);
+  --warn: #e0773a;
+  --warn-ink: #f0935c;
+  --warn-wash: rgba(224, 119, 58, 0.12);
+  --stamp: #f26b6b;
+  --flag: #ffffff;
+  --assist: #7cc4ff;
+  /* the session strip: each session is one layer of this, so an overlap is brighter by itself */
+  /* one colour per city, on the sessions page only */
+  --ses-sydney: #8c7bd8;
+  --ses-tokyo: #d98f3d;
+  --ses-london: #5b8def;
+  --ses-newyork: #2fa39a;
+  --ses-newyork-pm: #217a73;
+  --session: rgba(255, 255, 255, 0.07);
+  --session-on: rgba(255, 255, 255, 0.17);
+  --font-ui: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif;
+  /* numbers and labels: the same face with fixed-width digits */
+  --font-mono: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --r-sm: 3px;
+  --r: 5px;
+  --r-lg: 8px;
+  --t-hover: 140ms;
+  --t-panel: 200ms;
+  --t-flash: 600ms;
+  --rail-w: 220px;
+  --strip-h: 32px;
+  --strip-text: 384px;
+  --bar-h: 52px;
+  --text: 1;
+  color-scheme: dark;
+  accent-color: var(--ink);
+}
+:root[data-rail="mini"] {
+  --rail-w: 60px;
+}
+/* the other engine pair: verdigris demand, amber supply (colourblind-safe) */
+:root[data-palette="kharita"] {
+  --up: #22a08a;
+  --down: #c0821a;
+  --up-ink: #2bb39b;
+  --down-ink: #d39226;
+  --up-wash: rgba(34, 160, 138, 0.16);
+  --down-wash: rgba(192, 130, 26, 0.16);
+}
+/* day: ivory paper, the same roles */
+:root[data-theme="light"] {
+  --field: #f3efe6;
+  --sheet: #fbf9f4;
+  --raised: #ffffff;
+  --hover: #ebe4d4;
+  --float: #ffffff;
+  --shadow-float: 0 12px 32px rgba(60, 48, 20, 0.2);
+  --scrim: rgba(40, 32, 14, 0.45);
+  --hair: #e3dccb;
+  --rule: #c8bea6;
+  --line-control: #857b66;
+  --card-line: #e3dccb;
+  --ink: #17130b;
+  --ink-2: #5a5347;
+  --ink-3: #5a5347;
+  --accent: #b8892b;
+  --accent-hi: #c99a3a;
+  --accent-lo: #a67a22;
+  --accent-ink: #7d5f10;
+  --on-accent: #17130b;
+  --accent-wash: rgba(184, 137, 43, 0.14);
+  --accent-line: rgba(138, 106, 18, 0.5);
+  --up: #0f9a6b;
+  --down: #d63d3d;
+  --up-ink: #0a6e4c;
+  --down-ink: #b12c2c;
+  --up-wash: rgba(15, 154, 107, 0.14);
+  --down-wash: rgba(214, 61, 61, 0.14);
+  --warn: #b4531c;
+  --warn-ink: #93400f;
+  --warn-wash: rgba(180, 83, 28, 0.1);
+  --stamp: #b83556;
+  --flag: #17130b;
+  --assist: #14608f;
+  --session: rgba(60, 48, 20, 0.09);
+  --session-on: rgba(60, 48, 20, 0.2);
+  color-scheme: light;
+}
+:root[data-theme="light"][data-palette="kharita"] {
+  --up: #0f9a82;
+  --down: #b9781a;
+  --up-ink: #0a6e5c;
+  --down-ink: #85540d;
+  --up-wash: rgba(15, 154, 130, 0.14);
+  --down-wash: rgba(185, 120, 26, 0.14);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --field: #f3efe6;
+    --sheet: #fbf9f4;
+    --raised: #ffffff;
+    --hover: #ebe4d4;
+    --float: #ffffff;
+    --shadow-float: 0 12px 32px rgba(60, 48, 20, 0.2);
+    --scrim: rgba(40, 32, 14, 0.45);
+    --hair: #e3dccb;
+    --rule: #c8bea6;
+    --line-control: #857b66;
+    --card-line: #e3dccb;
+    --ink: #17130b;
+    --ink-2: #5a5347;
+    --ink-3: #5a5347;
+    --accent: #b8892b;
+    --accent-hi: #c99a3a;
+    --accent-lo: #a67a22;
+    --accent-ink: #7d5f10;
+    --on-accent: #17130b;
+    --accent-wash: rgba(184, 137, 43, 0.14);
+    --accent-line: rgba(138, 106, 18, 0.5);
+    --up: #0f9a6b;
+    --down: #d63d3d;
+    --up-ink: #0a6e4c;
+    --down-ink: #b12c2c;
+    --up-wash: rgba(15, 154, 107, 0.14);
+    --down-wash: rgba(214, 61, 61, 0.14);
+    --warn: #b4531c;
+    --warn-ink: #93400f;
+    --warn-wash: rgba(180, 83, 28, 0.1);
+    --stamp: #b83556;
+    --flag: #17130b;
+    --assist: #14608f;
+    --session: rgba(60, 48, 20, 0.09);
+    --session-on: rgba(60, 48, 20, 0.2);
+    color-scheme: light;
+  }
+  :root:not([data-theme="dark"])[data-palette="kharita"] {
+    --up: #0f9a82;
+    --down: #b9781a;
+    --up-ink: #0a6e5c;
+    --down-ink: #85540d;
+    --up-wash: rgba(15, 154, 130, 0.14);
+    --down-wash: rgba(185, 120, 26, 0.14);
+  }
+}

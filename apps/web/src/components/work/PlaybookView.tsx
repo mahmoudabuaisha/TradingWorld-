@@ -46,7 +46,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="journal"
         title={L("دفتر التداول", "Playbook")}
         sub={
           cur
@@ -112,7 +111,6 @@ function Inner() {
       {!b ? (
         <Card>
           <Empty
-            icon="journal"
             title={L("لا دفتر قواعد بعد", "No playbook yet")}
             text={L(
               "اكتب قواعدك بيدك. المراجعة الآلية تقيس التزامك بها لا برأيها.",
@@ -131,21 +129,21 @@ function Inner() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: "rules", label: L("القواعد", "Rules"), icon: "journal", count: b.rules.length },
-              { id: "lists", label: L("قائمة الفحص", "Checklist"), icon: "check" },
+              { id: "rules", label: L("القواعد", "Rules"), count: b.rules.length },
+              { id: "lists", label: L("قائمة الفحص", "Checklist") },
             ]}
           />
           {tab === "rules" ? (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
               {SECTIONS.map(([s, a, e]) => {
                 const list = b.rules.filter((r) => r.section === s);
                 if (!draft && !list.length) return null;
                 return (
-                  <Card key={s} title={L(a, e)} icon={s === "forbidden" ? "warning" : "check"}>
+                  <Card key={s} title={L(a, e)}>
                     <ol className="space-y-2">
                       {list.map((r) => (
                         <li key={r.id} className="flex items-start gap-2.5 text-sm">
-                          <span className="num mt-0.5 grid h-6 min-w-6 flex-none place-items-center rounded border border-accent-line text-xs font-semibold text-accent-ink">
+                          <span className="num mt-0.5 grid h-6 min-w-6 flex-none place-items-center rounded border border-hair text-xs font-semibold text-ink">
                             {no(r.id)}
                           </span>
                           {draft ? (
@@ -188,14 +186,14 @@ function Inner() {
               })}
               {!draft && !b.rules.length && (
                 <Card>
-                  <Empty icon="journal" title={L("لا قواعد مكتوبة", "No rules written")} />
+                  <Empty title={L("لا قواعد مكتوبة", "No rules written")} />
                 </Card>
               )}
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-x-8 gap-y-8 lg:grid-cols-3">
               {LISTS.map(([k, a, e]) => (
-                <Card key={k} title={L(a, e)} icon="check">
+                <Card key={k} title={L(a, e)}>
                   <ul className="space-y-1.5">
                     {b[k].map((c) => (
                       <li key={c.id}>

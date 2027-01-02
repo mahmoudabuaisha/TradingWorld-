@@ -61,15 +61,14 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="layers"
         title={L("مختبر الاستراتيجية", "Strategy lab")}
         sub={L(
           "قارن إصدارات استراتيجيتك على نفس الشموع ونفس التكاليف، مع جزء لم تُصمَّم عليه.",
           "Compare versions of your strategy on the same bars and costs, with a part they were not designed on.",
         )}
       />
-      <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
-        <Card title={L("المقارنة", "Comparison")} icon="scale">
+      <div className="grid gap-x-8 gap-y-8 xl:grid-cols-[380px_1fr]">
+        <Card title={L("المقارنة", "Comparison")}>
           <div className="space-y-4">
             <Field label={L("الاستراتيجية", "Strategy")}>
               <RecordSelect kind="strategy" value={id} onChange={setId} />
@@ -113,7 +112,6 @@ function Inner() {
             ) : (
               <Card>
                 <Empty
-                  icon="layers"
                   title={L("اختر استراتيجية وإصداراتها", "Choose a strategy and versions")}
                   text={L(
                     "كل تعديل على الاستراتيجية يُحفظ كإصدار يمكن اختباره هنا.",
@@ -145,7 +143,7 @@ function Inner() {
                             {v.map((x, i) => (
                               <td
                                 key={i}
-                                className={`num ${best && v.length > 1 && x === top ? "font-semibold text-accent-ink" : unit === "R" ? signClass(x) : ""}`}
+                                className={`num ${best && v.length > 1 && x === top ? "font-semibold text-ink" : unit === "R" ? signClass(x) : ""}`}
                               >
                                 {x === null || x === undefined ? "—" : `${fmt(x, unit === "%" ? 1 : unit ? 2 : 0)}${unit}`}
                               </td>
