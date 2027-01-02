@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { DEFAULT_INSTRUMENTS, findInstrument, RISK_MESSAGES, sizePosition, tradingSpec, type SizeResult } from "@tradingworld/shared";
-import { useApi } from "@/hooks/useApi";
+import { useApi, useMounted } from "@/hooks/useApi";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { api } from "@/lib/api";
@@ -16,17 +16,18 @@ import {
   Field,
   fmt,
   ListInput,
+  Loading,
   money,
   Note,
   NumInput,
   PageHead,
+  Rows,
   Segments,
   useAction,
   useDates,
   useL,
 } from "../ui/kit";
 import { SymbolSelect } from "../ui/form";
-import { AssetIcon } from "../ui/AssetIcon";
 import { IconBtn } from "../work/parts";
 
 export const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "ILS", "JOD", "SAR", "AED", "KWD", "EGP"];
@@ -48,7 +49,6 @@ export function RiskRulesDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title={L("حدود المخاطرة", "Risk limits")}
-      icon="shield"
       onClose={onClose}
       footer={
         <button
@@ -82,7 +82,11 @@ interface Acc {
   id: string;
   data: { name: string; currency: string; balance: number; leverage: number };
 }
-export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }) {
+/** It opens on the instrument saved in this browser, which the server cannot know: it draws after the first paint. */
+export function RiskCalculator(p: { mode?: "risk" | "position" }) {
+  return useMounted() ? <Calculator {...p} /> : <Loading />;
+}
+function Calculator({ mode = "risk" }: { mode?: "risk" | "position" }) {
   const { L, T, ar } = useL();
   const d = useDates();
   const token = useApp((s) => s.token);
@@ -124,9 +128,8 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
       <NumInput value={f[k]} onChange={set(k)} min={0} />
     </Field>
   );
-  const out: [string, string, string?][] = r?.ok
+  const out: [string, string][] = r?.ok
     ? [
-        [L("الخسارة عند الوقف", "Loss at the stop"), money(-r.lossAtStop, cur)],
         [L("المخاطرة من الرصيد", "Share of the balance"), `${fmt((r.lossAtStop / f.balance!) * 100, 2)}%`],
         [L("مسافة الوقف", "Stop distance"), `${r.stopDistance} (${fmt(r.stopPips, 1)} ${L("نقطة", "pips")})`],
         [L("قيمة النقطة لهذا الحجم", "Pip value at this size"), money(r.pipValue, cur)],
@@ -140,7 +143,6 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
   return (
     <>
       <PageHead
-        icon={mode === "risk" ? "scale" : "wallet"}
         title={mode === "risk" ? L("حاسبة المخاطرة", "Risk calculator") : L("حجم الصفقة", "Position size")}
         sub={
           mode === "risk"
@@ -162,10 +164,9 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
           )
         }
       />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={L("المدخلات", "Inputs")} icon="edit">
+      <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+        <Card title={L("المدخلات", "Inputs")}>
           <div className="mb-4 flex items-center gap-3">
-            <AssetIcon symbol={symbol} size={40} />
             <div className="min-w-0 flex-1">
               <SymbolSelect
                 value={symbol}
@@ -192,6 +193,21 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
                 ))}
               </select>
             </Field>
+            {!!accounts.data?.accounts.length && (
+              <p className="col-span-2 -mt-1 flex flex-wrap items-center gap-x-3 text-xs text-ink-2">
+                {L("خذ الرصيد من حساب تجريبي", "Take the balance from a demo account")}
+                {accounts.data.accounts.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className="min-h-[28px] text-ink underline underline-offset-4"
+                    onClick={() => (setCur(a.currency), setF({ ...f, balance: a.balance, leverage: a.leverage }))}
+                  >
+                    {a.name} <span className="num">{fmt(a.balance)}</span>
+                  </button>
+                ))}
+              </p>
+            )}
             <div className="col-span-2 grid grid-cols-[auto_1fr] items-end gap-3">
               <Segments
                 label={L("طريقة المخاطرة", "Risk by")}
@@ -273,16 +289,16 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
             </div>
           </details>
           <p className="mt-3 text-xs text-ink-3">
-            {L("مواصفات الأداة", "Instrument specs")}: {L("العقد", "contract")} <span className="num">{spec.contractSize}</span> {spec.base}{" "}
-            · {L("النقطة", "pip")} <span className="num">{spec.pipSize}</span> · {L("أقل حجم", "min lot")}{" "}
-            <span className="num">{spec.minLot}</span> · {L("الخطوة", "step")} <span className="num">{spec.lotStep}</span>.{" "}
+            {L("مواصفات الأداة", "Instrument specs")}: {L("العقد", "contract")} <span className="num">{spec.contractSize}</span> {spec.base}
+            {L("، النقطة", ", pip")} <span className="num">{spec.pipSize}</span>
+            {L("، أقل حجم", ", min lot")} <span className="num">{spec.minLot}</span>
+            {L("، الخطوة", ", step")} <span className="num">{spec.lotStep}</span>.{" "}
             {L("طابقها مع وسيطك.", "Check them against your broker.")}
           </p>
         </Card>
-        <Card title={L("النتيجة", "Result")} icon={mode === "risk" ? "scale" : "wallet"}>
+        <Card panel className="lg:sticky lg:top-[calc(var(--bar-h)+16px)] lg:max-w-[680px]">
           {!r ? (
             <Empty
-              icon="scale"
               title={L("أدخل الدخول والوقف", "Enter the entry and the stop")}
               text={L("تظهر النتيجة فورًا أثناء الكتابة.", "The result shows as you type.")}
             />
@@ -295,22 +311,31 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
               ))}
               {r.ok && (
                 <>
-                  <div className="matte flex flex-wrap items-end justify-between gap-3 p-4">
+                  <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3" aria-live="polite">
                     <div>
-                      <p className="text-xs text-ink-2">{L("الحجم (لوت)", "Size (lots)")}</p>
-                      <p className="num text-4xl font-semibold text-accent-ink">{r.lots}</p>
-                      <p className="text-xs text-ink-3">
+                      <h2 className="text-sm text-ink-2">{L("حجم الصفقة", "Position size")}</h2>
+                      <p className="flex items-baseline gap-2">
+                        <span className="num text-[56px] font-semibold leading-[1.15]">{r.lots}</span>
+                        <span className="text-base text-ink-2">{L("لوت", "lots")}</span>
+                      </p>
+                      <p className="text-xs text-ink-2">
                         {L("قبل التقريب", "Before rounding")} <span className="num">{r.exactLots}</span>
                       </p>
                     </div>
-                    {r.rr !== undefined && (
-                      <div className="text-end">
-                        <p className="text-xs text-ink-2">{L("العائد إلى المخاطرة", "Reward to risk")}</p>
-                        <p className="num text-2xl font-semibold">{r.rr}R</p>
+                    <dl className="flex gap-8">
+                      <div>
+                        <dt className="text-xs text-ink-2">{L("الخسارة عند الوقف", "Loss at the stop")}</dt>
+                        <dd className="num text-xl font-semibold">{money(-r.lossAtStop, cur)}</dd>
                       </div>
-                    )}
+                      {r.rr !== undefined && (
+                        <div>
+                          <dt className="text-xs text-ink-2">{L("العائد إلى المخاطرة", "Reward to risk")}</dt>
+                          <dd className="num text-xl font-semibold">{r.rr}R</dd>
+                        </div>
+                      )}
+                    </dl>
                   </div>
-                  <div className="rounded border border-hair bg-field p-2" dir="ltr">
+                  <div className="rounded bg-field p-2" dir="ltr">
                     <Dimension
                       entry={f.entry!}
                       stop={f.stop!}
@@ -331,14 +356,7 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
                       <Bar value={(r.riskPercent / rules.perTradePercent) * 100} />
                     </div>
                   )}
-                  <dl className="grid grid-cols-2 gap-2">
-                    {out.map(([k, v]) => (
-                      <div key={k} className="raised p-2.5">
-                        <dt className="text-xs text-ink-3">{k}</dt>
-                        <dd className="num text-sm font-semibold">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <Rows className="sm:columns-2 sm:gap-x-8 [&>div]:break-inside-avoid" rows={out} />
                   {r.targets.length > 0 && (
                     <table className="table">
                       <thead>
@@ -405,12 +423,12 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
         </Card>
       </div>
       {mine.length > 0 && (
-        <Card className="mt-4" title={L("حسابات محفوظة", "Saved calculations")} icon="history">
+        <Card className="mt-8" title={L("حسابات محفوظة", "Saved calculations")}>
           <ul className="divide-y divide-hair">
             {mine.slice(0, 12).map((x) => (
               <li key={x.id} className="flex items-center gap-3 py-2 text-sm">
                 <button
-                  className="num flex-1 text-start hover:text-accent-ink"
+                  className="num flex-1 text-start hover:underline"
                   onClick={() => {
                     const i = x.data.input as Record<string, unknown>;
                     setSymbol(x.data.symbol ?? symbol);
@@ -429,20 +447,6 @@ export function RiskCalculator({ mode = "risk" }: { mode?: "risk" | "position" }
             ))}
           </ul>
         </Card>
-      )}
-      {!!accounts.data?.accounts.length && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
-          {L("خذ الرصيد من حساب تجريبي", "Take the balance from a demo account")}:
-          {accounts.data.accounts.map((a) => (
-            <button
-              key={a.id}
-              className="btn-ghost"
-              onClick={() => (setCur(a.currency), setF({ ...f, balance: a.balance, leverage: a.leverage }))}
-            >
-              {a.name} · <span className="num">{fmt(a.balance)}</span>
-            </button>
-          ))}
-        </div>
       )}
       <p className="mt-4 text-xs text-ink-3">
         {ar

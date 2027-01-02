@@ -7,7 +7,7 @@ import { useApp } from "@/store/useApp";
 import { useEffect, useState } from "react";
 import type { AdminBackups } from "@/lib/api";
 import { Icon } from "../Icon";
-import { Badge, Card, Note, PageHead, Stat, useL } from "../ui/kit";
+import { Badge, Card, Note, PageHead, Stat, Stats, useL } from "../ui/kit";
 import { AuditLog, StaffOnly } from "./AdminView";
 import { BackupPanel } from "./BackupPanel";
 
@@ -62,26 +62,23 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="shield"
         title={L("الأمان والصلاحيات", "Security and permissions")}
         sub={L("من يستطيع ماذا، وما الذي حدث، وما يحتاج انتباهك.", "Who can do what, what happened, and what needs you.")}
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat icon="shield" label={L("طاقم الإدارة", "Staff")} value={<span className="num">{staff.length}</span>} />
+      <Stats className="mb-4">
+        <Stat label={L("طاقم الإدارة", "Staff")} value={<span className="num">{staff.length}</span>} />
         <Stat
-          icon="key"
           label={L("بلا خطوتين", "Without two-step")}
           value={<span className={`num ${no2fa ? "text-warn-ink" : ""}`}>{users.data ? no2fa : "—"}</span>}
         />
-        <Stat icon="warning" label={L("دخول فاشل (24 س)", "Failed sign-ins (24h)")} value={<span className="num">{failed ?? "—"}</span>} />
+        <Stat label={L("دخول فاشل (24 س)", "Failed sign-ins (24h)")} value={<span className="num">{failed ?? "—"}</span>} />
         <Stat
-          icon="lock"
           label={L("حسابات موقوفة", "Suspended")}
           value={<span className="num">{users.data?.users.filter((u) => u.status === "suspended").length ?? "—"}</span>}
         />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={L("قائمة الفحص", "Checklist")} icon="check">
+      </Stats>
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
+        <Card title={L("قائمة الفحص", "Checklist")}>
           <ul className="space-y-2 text-sm">
             {checks.map(([ok, name, why]) => (
               <li key={name} className="flex items-start gap-2">
@@ -99,7 +96,7 @@ function Inner() {
           </ul>
         </Card>
         {b && <BackupPanel data={b} L={L} />}
-        <Card title={L("الأدوار والصلاحيات", "Roles and permissions")} icon="key" className="lg:col-span-2">
+        <Card title={L("الأدوار والصلاحيات", "Roles and permissions")} className="lg:col-span-2">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
@@ -118,11 +115,7 @@ function Inner() {
                     <td className="p-2">{L(...WORDS[p]!)}</td>
                     {ROLES.map((r) => (
                       <td key={r} className="p-2 text-center">
-                        {can(r, p) ? (
-                          <Icon name="check" size={15} className="mx-auto text-accent" />
-                        ) : (
-                          <span className="text-ink-3">·</span>
-                        )}
+                        {can(r, p) ? <Icon name="check" size={15} className="mx-auto text-ink-2" /> : <span className="text-ink-3">·</span>}
                       </td>
                     ))}
                   </tr>

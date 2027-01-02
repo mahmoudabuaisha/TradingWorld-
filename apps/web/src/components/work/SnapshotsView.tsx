@@ -48,7 +48,6 @@ function Upload({ q, onClose }: { q: ReturnType<typeof useRecords<"snapshot">>; 
   return (
     <Dialog
       title={L("إضافة لقطة من جهازك", "Add a snapshot from your device")}
-      icon="camera"
       onClose={onClose}
       footer={
         <button
@@ -130,7 +129,6 @@ function View({ r, q, onClose }: { r: Rec<"snapshot">; q: ReturnType<typeof useR
   return (
     <Dialog
       title={`${r.data.symbol} · ${r.data.timeframe}`}
-      icon="camera"
       wide
       onClose={onClose}
       footer={
@@ -208,7 +206,6 @@ function Analyses() {
         find={(x) => `${x.title} ${x.symbol} ${x.summary}`}
         empty={
           <Empty
-            icon="analysis"
             title={L("لا تحليلات محفوظة", "No saved analyses")}
             text={L(
               "افتح الشارت واضغط «حفظ التحليل» ليُحفظ برسوماته ومستوياته وسعر لحظته.",
@@ -222,7 +219,7 @@ function Analyses() {
           />
         }
         render={(r) => (
-          <article className="card flex h-full flex-col p-4">
+          <article className="flex h-full flex-col border-t border-hair pb-2 pt-3">
             <div className="flex items-center gap-1.5">
               <Badge tone={BIAS[r.data.bias][2]}>{L(BIAS[r.data.bias][0], BIAS[r.data.bias][1])}</Badge>
               <span className="chip">
@@ -230,7 +227,7 @@ function Analyses() {
               </span>
               <span className="chip">v{r.version}</span>
             </div>
-            <button className="mt-2 text-start font-semibold hover:text-accent-ink" onClick={() => setId(r.id)}>
+            <button className="mt-2 text-start font-semibold hover:underline" onClick={() => setId(r.id)}>
               {r.data.title}
             </button>
             <p className="mt-1 line-clamp-3 flex-1 text-sm text-ink-2">{r.data.summary}</p>
@@ -248,7 +245,6 @@ function Analyses() {
       {cur && !edit && !hist && (
         <Dialog
           title={cur.data.title}
-          icon="analysis"
           wide
           onClose={() => setId(undefined)}
           footer={
@@ -344,7 +340,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="camera"
         title={L("لقطات الشارت", "Chart snapshots")}
         sub={L(
           "قبل وبعد، بتاريخ وسعر ومصدر لا يتغيران بعد الحفظ.",
@@ -367,8 +362,8 @@ function Inner() {
         value={tab === "analysis" ? "analysis" : "snaps"}
         onChange={(t) => setTab(t === "analysis" ? "analysis" : undefined)}
         items={[
-          { id: "snaps", label: L("اللقطات", "Snapshots"), icon: "camera", count: q.items.length },
-          { id: "analysis", label: L("التحليلات المحفوظة", "Saved analyses"), icon: "analysis" },
+          { id: "snaps", label: L("اللقطات", "Snapshots"), count: q.items.length },
+          { id: "analysis", label: L("التحليلات المحفوظة", "Saved analyses") },
         ]}
       />
       {tab === "analysis" ? (
@@ -388,7 +383,6 @@ function Inner() {
           }
           empty={
             <Empty
-              icon="camera"
               title={L("لا لقطات بعد", "No snapshots yet")}
               text={L(
                 "التقط الشارت قبل الدخول وبعد الخروج لتراجع قرارك كما كان.",

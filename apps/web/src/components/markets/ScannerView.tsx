@@ -7,7 +7,6 @@ import { useParam } from "@/hooks/useParam";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Badge, Card, Checks, Dialog, Empty, Field, Loading, NumInput, PageHead, Switch, useAction, useDates, useL } from "../ui/kit";
 import { IconBtn, RecordSelect } from "../work/parts";
 import { CheckRows, DEFAULT_RULES, RuleBuilder, type CheckSheet } from "../work/RuleBuilder";
@@ -86,16 +85,15 @@ export function ScannerView() {
   return (
     <>
       <PageHead
-        icon="search"
         title={L("فاحص الأسواق", "Market scanner")}
         sub={L(
           "اختر الشروط، ويعرض الفاحص أين تحققت ولماذا وما الناقص. كل شرط يُحكم عليه على شمعة مغلقة.",
           "Choose conditions; the scanner shows where they hold, why, and what is missing. Every condition is judged on closed bars.",
         )}
       />
-      <div className="grid gap-4 xl:grid-cols-[420px_1fr]">
+      <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="space-y-4">
-          <Card title={L("الفلاتر", "Filters")} icon="filter">
+          <Card panel title={L("الفلاتر", "Filters")}>
             <div className="space-y-4">
               {token && (
                 <Field label={L("ابدأ من استراتيجية", "Start from a strategy")}>
@@ -122,7 +120,7 @@ export function ScannerView() {
               <Field label={L("اعرض ما تحقق منه على الأقل (عدد الشروط)", "Show rows with at least this many conditions")}>
                 <NumInput value={min} onChange={setMin} min={1} max={12} />
               </Field>
-              <div className="flex gap-2">
+              <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-hair bg-sheet px-4 py-3 md:-mx-5 md:px-5">
                 <button className="btn flex-1" disabled={busy} onClick={scan}>
                   <Icon name="search" size={16} />
                   {busy ? L("يفحص…", "Scanning…") : L("افحص الآن", "Scan now")}
@@ -136,7 +134,7 @@ export function ScannerView() {
             </div>
           </Card>
           {scans.items.length > 0 && (
-            <Card title={L("بحوثي المحفوظة", "Saved scans")} icon="bookmark">
+            <Card title={L("بحوثي المحفوظة", "Saved scans")}>
               <ul className="space-y-1.5">
                 {scans.items.map((s) => (
                   <li key={s.id} className="flex items-center gap-2">
@@ -156,7 +154,6 @@ export function ScannerView() {
         </div>
         <Card
           title={L("النتائج", "Results")}
-          icon="target"
           pad={false}
           actions={res && <span className="text-xs text-ink-3">{d.time(res.generatedAt)}</span>}
         >
@@ -166,13 +163,11 @@ export function ScannerView() {
             </div>
           ) : !res ? (
             <Empty
-              icon="search"
               title={L("لم يُجرَ فحص بعد", "Nothing scanned yet")}
               text={L("اضبط الشروط ثم اضغط «افحص الآن».", "Set the conditions and press Scan now.")}
             />
           ) : !res.rows.length ? (
             <Empty
-              icon="search"
               title={L("لا مطابقات الآن", "No matches now")}
               text={L(
                 `فُحص ${res.scanned} سوقًا وفريمًا. جرّب شروطًا أقل.`,
@@ -181,38 +176,37 @@ export function ScannerView() {
             />
           ) : (
             <>
-              <p className="px-4 pb-2 text-sm text-ink-2">
+              <p className="pb-2 text-sm text-ink-2">
                 {L(`${full} مطابقة كاملة من ${res.rows.length} نتيجة`, `${full} full matches of ${res.rows.length} rows`)}
               </p>
               <ul className="divide-y divide-hair border-t border-hair">
                 {res.rows.map((r) => (
                   <li key={r.id}>
                     <button
-                      className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-start hover:bg-hover"
+                      className="flex w-full flex-wrap items-center gap-3 px-2 py-3 text-start hover:bg-hover"
                       aria-expanded={open === r.id}
                       onClick={() => setOpen(open === r.id ? undefined : r.id)}
                     >
-                      <AssetIcon symbol={r.symbol} size={32} />
                       <span className="min-w-[90px]">
                         <span className="block font-semibold">{r.symbol}</span>
                         <span className="num text-xs text-ink-3">
-                          {r.timeframe} · {r.price.toFixed(findInstrument(r.symbol)?.pricePrecision ?? 2)}
+                          {r.timeframe} {r.price.toFixed(findInstrument(r.symbol)?.pricePrecision ?? 2)}
                         </span>
                       </span>
                       <Badge tone={r.dir === 1 ? "up" : "down"}>{r.dir === 1 ? L("شراء", "Long") : L("بيع", "Short")}</Badge>
                       <span className="flex items-center gap-1" aria-label={`${r.met}/${r.total}`}>
                         {Array.from({ length: r.total }, (_, i) => (
-                          <span key={i} className={`h-2 w-4 rounded-sm ${i < r.met ? "bg-accent" : "bg-hair"}`} />
+                          <span key={i} className={`h-2 w-4 rounded-sm ${i < r.met ? "bg-ink" : "bg-hair"}`} />
                         ))}
                         <span className="num ms-1 text-xs">
                           {r.met}/{r.total}
                         </span>
                       </span>
-                      {r.pass && <Badge tone="gold">{L("مطابقة كاملة", "Full match")}</Badge>}
+                      {r.pass && <Badge>{L("مطابقة كاملة", "Full match")}</Badge>}
                       <Icon name="down" size={15} className={`ms-auto transition-transform ${open === r.id ? "rotate-180" : ""}`} />
                     </button>
                     {open === r.id && (
-                      <div className="matte mx-4 mb-3 p-3">
+                      <div className="px-2 pb-4">
                         <CheckRows r={r} />
                         <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-hair pt-2">
                           <FeedBadge {...r.feed} />
@@ -227,8 +221,8 @@ export function ScannerView() {
                 ))}
               </ul>
               {res.missing.length > 0 && (
-                <p className="border-t border-hair px-4 py-3 text-xs text-warn-ink">
-                  {L("بلا بيانات كافية", "Not enough data")}: {res.missing.map((m) => `${m.symbol} ${m.timeframe}`).join(" · ")}
+                <p className="border-t border-hair py-3 text-xs text-warn-ink">
+                  {L("بلا بيانات كافية", "Not enough data")}: {res.missing.map((m) => `${m.symbol} ${m.timeframe}`).join(", ")}
                 </p>
               )}
             </>
@@ -238,7 +232,6 @@ export function ScannerView() {
       {name !== undefined && (
         <Dialog
           title={L("حفظ البحث", "Save scan")}
-          icon="bookmark"
           onClose={() => setName(undefined)}
           footer={
             <button className="btn" disabled={busy || !name.trim()} onClick={save}>

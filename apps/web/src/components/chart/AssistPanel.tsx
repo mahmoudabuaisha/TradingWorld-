@@ -4,7 +4,7 @@ import type { DrawStep, ReviewNote } from "@tradingworld/analysis-engine";
 import type { Drawing } from "@tradingworld/shared";
 import { get } from "@/lib/client";
 import { blank, saveRecord } from "@/hooks/useRecords";
-import { Icon, type IconName } from "../Icon";
+import { Icon } from "../Icon";
 import { Note, useAction, useL } from "../ui/kit";
 import { AiChat } from "./AiChat";
 import { TOOLS } from "./DrawingToolbar";
@@ -68,14 +68,7 @@ export function useAssistant(symbol: string, frame: string, source?: string) {
     notes: review ? (plan?.notes ?? []) : [],
   };
 }
-const KIND: Record<DrawStep["kind"], IconName> = {
-  structure: "trend",
-  level: "hline",
-  zone: "rect",
-  invalidation: "warning",
-  scenario: "ray",
-};
-const TONE = { ok: ["check", "text-up-ink"], check: ["warning", "text-accent-ink"], nodata: ["info", "text-ink-3"] } as const;
+const TONE = { ok: ["check", "text-up-ink"], check: ["warning", "text-ink"], nodata: ["info", "text-ink-3"] } as const;
 
 export function AssistPanel({
   a,
@@ -124,7 +117,7 @@ export function AssistPanel({
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="max-h-[60%] flex-none space-y-3 overflow-y-auto border-b border-hair p-3">
+      <div className="max-h-[60%] flex-none space-y-3 overflow-y-auto border-b border-hair px-4 pb-4">
         <div className="grid grid-cols-2 gap-2">
           <button className="btn" disabled={busy} onClick={() => void run(a.draw)}>
             <Icon name="spark" size={16} />
@@ -149,18 +142,17 @@ export function AssistPanel({
           </Note>
         )}
         {a.shown > 0 && a.plan && (
-          <ol className="space-y-1" aria-live="polite">
+          <ol className="-mx-2 border-t border-hair" aria-live="polite">
             {a.steps.map((s, i) => (
               <li key={s.id}>
                 <button
                   type="button"
                   onClick={() => (a.setPlaying(false), a.setActive(a.active === s.id ? undefined : s.id))}
                   aria-expanded={a.active === s.id}
-                  className={`w-full rounded-lg border p-2.5 text-start text-sm transition-colors ${a.active === s.id ? "border-accent bg-accent-wash" : "border-hair hover:bg-hover"}`}
+                  className={`w-full border-b border-hair px-2 py-2.5 text-start text-sm transition-colors ${a.active === s.id ? "bg-hover" : "hover:bg-hover"}`}
                 >
                   <span className="flex items-center gap-2 font-medium">
                     <span className="num text-xs text-ink-3">{i + 1}</span>
-                    <Icon name={KIND[s.kind]} size={15} className="text-accent" />
                     {T(s.title)}
                   </span>
                   {a.active === s.id && <span className="mt-1 block leading-6 text-ink-2">{T(s.explain)}</span>}
@@ -170,8 +162,8 @@ export function AssistPanel({
           </ol>
         )}
         {a.review && (
-          <div className="space-y-1.5">
-            <p className="text-xs text-ink-3">
+          <div className="-mx-2">
+            <p className="border-b border-hair px-2 pb-2 text-xs text-ink-3">
               {L("ملاحظات على رسوماتك. رسوماتك لم تتغير.", "Notes on your drawings. Nothing of yours was changed.")}
             </p>
             {a.notes.map((n) => {
@@ -182,7 +174,7 @@ export function AssistPanel({
                   key={n.drawingId}
                   type="button"
                   onClick={() => onSelectDrawing(n.drawingId)}
-                  className="flex w-full gap-2 rounded-lg border border-hair p-2.5 text-start text-sm hover:bg-hover"
+                  className="flex w-full gap-2 border-b border-hair px-2 py-2.5 text-start text-sm hover:bg-hover"
                 >
                   <Icon name={TONE[n.tone][0]} size={16} className={`mt-1 flex-none ${TONE[n.tone][1]}`} />
                   <span>

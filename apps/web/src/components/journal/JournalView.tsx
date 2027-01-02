@@ -7,12 +7,11 @@ import { useApi } from "@/hooks/useApi";
 import { useParam } from "@/hooks/useParam";
 import { useApp } from "@/store/useApp";
 import { useRecords } from "@/hooks/useRecords";
+import { useWide } from "@/hooks/useWide";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { FileImage } from "../ui/files";
 import {
   Badge,
-  Card,
   confirm,
   Dialog,
   Empty,
@@ -25,10 +24,13 @@ import {
   NumInput,
   PageHead,
   Private,
+  Rows,
   Segments,
   signClass,
+  signed,
   signTone,
   Stat,
+  Stats,
   useAction,
   useDates,
   useL,
@@ -38,6 +40,11 @@ import { Facts, IconBtn, LinkChips } from "../work/parts";
 import { MODE, SESSION_WORDS, SideBadge, STATUS, TradeDialog, type Trade } from "./trades";
 
 export type Mode = "real" | "demo" | "imported";
+const KIND_OF_RECORD: Record<Mode, [string, string]> = {
+  real: ["صفقات حقيقية", "Real trades"],
+  demo: ["صفقات تجريبية", "Demo trades"],
+  imported: ["صفقات مستوردة", "Imported trades"],
+};
 export function ModeTabs({ value, onChange }: { value: Mode; onChange: (m: Mode) => void }) {
   const { L } = useL();
   return (
@@ -60,7 +67,6 @@ function ExitDialog({ t, onClose, onSaved }: { t: Trade; onClose: () => void; on
   return (
     <Dialog
       title={L("إغلاق كامل أو جزئي", "Close all or part")}
-      icon="wallet"
       onClose={onClose}
       footer={
         <button
@@ -102,8 +108,11 @@ export function TradeView({
   onClose,
   onChange,
   onRemoved,
+  beside,
 }: {
   t: Trade;
+  /** drawn next to the ledger instead of over it */
+  beside?: boolean;
   onClose: () => void;
   onChange: (t: Trade) => void;
   onRemoved: () => void;
@@ -123,59 +132,49 @@ export function TradeView({
   const rules = books.items.find((b) => b.id === m.playbookId)?.data.rules ?? [];
   if (edit) return <TradeDialog trade={t} onClose={() => setEdit(false)} onSaved={onChange} />;
   if (exit) return <ExitDialog t={t} onClose={() => setExit(false)} onSaved={onChange} />;
-  return (
-    <Dialog
-      title={`${t.symbol} · ${d.date(t.openedAt * 1000)}`}
-      icon="journal"
-      wide
-      onClose={onClose}
-      footer={
-        <>
-          {t.mode !== "demo" && (
-            <button
-              className="btn-ghost"
-              onClick={() =>
-                void confirm({
-                  title: L("حذف الصفقة؟", "Delete this trade?"),
-                  text: L(
-                    "ستُحذف من السجل والإحصائيات. لا يمكن التراجع.",
-                    "It leaves the journal and the statistics. This can't be undone.",
-                  ),
-                  yes: L("حذف", "Delete"),
-                  danger: true,
-                }).then(
-                  (ok) =>
-                    ok &&
-                    void run(() => call("DELETE", `/journal/${t.id}`).then(() => true), L("حُذفت", "Deleted")).then(
-                      (r) => r && onRemoved(),
-                    ),
-                )
-              }
-            >
-              <Icon name="trash" size={15} />
-              {L("حذف", "Delete")}
-            </button>
-          )}
-          {t.status === "closed" && (
-            <Link className="btn-line" href={`/journal/review?trade=${t.id}`}>
-              <Icon name="spark" size={15} />
-              {L("مراجعة", "Review")}
-            </Link>
-          )}
-          {t.mode !== "demo" && t.status === "open" && (
-            <button className="btn-line" onClick={() => setExit(true)}>
-              {L("إغلاق كامل أو جزئي", "Close all or part")}
-            </button>
-          )}
-          <button className="btn" onClick={() => setEdit(true)}>
-            <Icon name="edit" size={15} />
-            {L("تعديل", "Edit")}
-          </button>
-        </>
-      }
-    >
+  const title = `${t.symbol}، ${d.date(t.openedAt * 1000)}`.replace("،", L("،", ","));
+  const footer = (
+    <>
+      {t.mode !== "demo" && (
+        <button
+          className="btn-ghost"
+          onClick={() =>
+            void confirm({
+              title: L("حذف الصفقة؟", "Delete this trade?"),
+              text: L("ستُحذف من السجل والإحصائيات. لا يمكن التراجع.", "It leaves the journal and the statistics. This can't be undone."),
+              yes: L("حذف", "Delete"),
+              danger: true,
+            }).then(
+              (ok) =>
+                ok &&
+                void run(() => call("DELETE", `/journal/${t.id}`).then(() => true), L("حُذفت", "Deleted")).then((r) => r && onRemoved()),
+            )
+          }
+        >
+          <Icon name="trash" size={15} />
+          {L("حذف", "Delete")}
+        </button>
+      )}
+      {t.status === "closed" && (
+        <Link className="btn-line" href={`/journal/review?trade=${t.id}`}>
+          <Icon name="spark" size={15} />
+          {L("مراجعة", "Review")}
+        </Link>
+      )}
+      {t.mode !== "demo" && t.status === "open" && (
+        <button className="btn-line" onClick={() => setExit(true)}>
+          {L("إغلاق كامل أو جزئي", "Close all or part")}
+        </button>
+      )}
+      <button className="btn-line" onClick={() => setEdit(true)}>
+        <Icon name="edit" size={15} />
+        {L("تعديل", "Edit")}
+      </button>
+    </>
+  );
+  const body = (
+    <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <AssetIcon symbol={t.symbol} size={36} />
         <SideBadge side={t.direction} />
         <Badge tone={tone}>{L(a, e)}</Badge>
         <Badge>{L(...MODE[t.mode])}</Badge>
@@ -184,23 +183,19 @@ export function TradeView({
           {t.net !== undefined ? money(t.net, t.currency, true) : t.rMultiple !== undefined ? `${fmt(t.rMultiple)}R` : ""}
         </span>
       </div>
-      <dl className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
+      <Rows
+        className={`mb-4 ${beside ? "" : "sm:columns-2 sm:gap-x-8 [&>div]:break-inside-avoid"}`}
+        rows={[
           [L("الدخول", "Entry"), t.entry],
           [L("الوقف", "Stop"), t.stopLoss],
           [L("الهدف", "Target"), t.takeProfit],
-          [L("الحجم", "Size"), t.size],
           [L("الخروج", "Exit"), t.exitPrice],
-          ["R", t.rMultiple],
+          ["R", t.rMultiple === undefined || t.rMultiple === null ? "—" : signed(t.rMultiple)],
+          [L("الحجم", "Size"), t.size],
           [L("الرسوم", "Fees"), t.fees],
           [L("المخاطرة", "At risk"), t.riskAmount],
-        ].map(([k, v]) => (
-          <div key={k as string} className="raised p-2">
-            <dt className="text-xs text-ink-3">{k}</dt>
-            <dd className="num text-sm font-semibold">{v ?? "—"}</dd>
-          </div>
-        ))}
-      </dl>
+        ]}
+      />
       {(file(m.snapshotBefore) || file(m.snapshotAfter)) && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
           {(
@@ -270,6 +265,26 @@ export function TradeView({
           </ul>
         </details>
       )}
+    </>
+  );
+  // on a wide screen the ledger stays in view and the trade is read beside it
+  return beside ? (
+    <aside
+      aria-label={title}
+      className="card sticky top-[calc(var(--bar-h)+16px)] flex max-h-[calc(100vh-var(--bar-h)-var(--strip-h)-32px)] flex-col"
+    >
+      <div className="card-head flex-none">
+        <h2 className="card-title">{title}</h2>
+        <button type="button" className="btn-icon" onClick={onClose} aria-label={L("إغلاق المراجعة", "Close the trade")}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">{body}</div>
+      <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-hair p-3">{footer}</div>
+    </aside>
+  ) : (
+    <Dialog title={title} wide onClose={onClose} footer={footer}>
+      {body}
     </Dialog>
   );
 }
@@ -296,15 +311,23 @@ function Inner() {
           .includes(f.q.toLowerCase())),
   );
   const done = () => (void q.reload(), void perf.reload());
+  const wide = useWide();
+  const trade = id && one.data?.trade.id === id ? one.data.trade : undefined;
+  const beside = wide && !!trade;
+  const view = trade && (
+    <TradeView
+      beside={beside}
+      t={trade}
+      onClose={() => setId(undefined)}
+      onChange={(t) => (one.setData(() => ({ trade: t })), done())}
+      onRemoved={() => (setId(undefined), done())}
+    />
+  );
   return (
     <>
       <PageHead
-        icon="journal"
         title={L("سجل التداول", "Trade journal")}
-        sub={L(
-          "المصدر الواحد لصفقاتك. الأداء والمراجعة والدروس تقرأ من هنا، والتجريبي لا يختلط بالحقيقي.",
-          "The single record of your trades. Performance, reviews and lessons read from here; demo never mixes with real.",
-        )}
+        status={<ModeTabs value={mode} onChange={setMode} />}
         actions={
           <>
             <button
@@ -328,10 +351,43 @@ function Inner() {
           </>
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <ModeTabs value={mode} onChange={setMode} />
+      {/* which record this is, in words, with its totals on the same line */}
+      <div className="mb-4 flex flex-wrap items-start gap-x-10 gap-y-3 border-y border-hair py-3">
+        <p className="min-w-[150px]">
+          <span className="block text-xs text-ink-2">{L("أنت تقرأ", "You are reading")}</span>
+          <b className="text-lg font-semibold leading-7">{L(...KIND_OF_RECORD[mode])}</b>
+        </p>
+        {p && p.n > 0 && (
+          <Stats>
+            <Stat label={L("صفقات مغلقة", "Closed trades")} value={<span className="num">{p.n}</span>} />
+            <Stat
+              label={L("نسبة النجاح", "Win rate")}
+              value={<span className="num">{p.winRate === null ? "—" : `${fmt(p.winRate * 100, 1)}%`}</span>}
+              sub={p.smallSample ? L("عينة صغيرة", "Small sample") : undefined}
+            />
+            <Stat
+              label={L("الصافي", "Net")}
+              tone={signTone(p.net)}
+              value={<span className="num">{money(p.net, q.data?.trades.find((t) => t.currency)?.currency, true)}</span>}
+            />
+            <Stat label={L("متوسط R", "Average R")} tone={signTone(p.avgR)} value={<span className="num">{signed(p.avgR)}</span>} />
+            <Stat
+              label={L("الالتزام بالخطة", "Plan followed")}
+              value={<span className="num">{p.planRate === null ? "—" : `${fmt(p.planRate * 100, 0)}%`}</span>}
+              sub={`${p.planSample} ${L("صفقة مقيّمة", "trades judged")}`}
+            />
+          </Stats>
+        )}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="w-48">
-          <SymbolSelect value={f.symbol} optional onChange={(symbol) => setF({ ...f, symbol })} label={L("الأصل", "Instrument")} />
+          <SymbolSelect
+            value={f.symbol}
+            optional
+            none={L("كل الأصول", "All instruments")}
+            onChange={(symbol) => setF({ ...f, symbol })}
+            label={L("الأصل", "Instrument")}
+          />
         </div>
         <select
           className="input w-36"
@@ -354,115 +410,94 @@ function Inner() {
           aria-label={L("بحث", "Search")}
         />
       </div>
-      {p && p.n > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <Stat label={L("صفقات مغلقة", "Closed trades")} value={<span className="num">{p.n}</span>} />
-          <Stat
-            label={L("نسبة النجاح", "Win rate")}
-            value={<span className="num">{p.winRate === null ? "—" : `${fmt(p.winRate * 100, 1)}%`}</span>}
-            sub={p.smallSample ? L("عينة صغيرة", "Small sample") : undefined}
-          />
-          <Stat
-            label={L("الصافي", "Net")}
-            tone={signTone(p.net)}
-            value={<span className="num">{money(p.net, q.data?.trades.find((t) => t.currency)?.currency, true)}</span>}
-          />
-          <Stat label={L("متوسط R", "Average R")} tone={signTone(p.avgR)} value={<span className="num">{fmt(p.avgR)}</span>} />
-          <Stat
-            label={L("الالتزام بالخطة", "Plan followed")}
-            value={<span className="num">{p.planRate === null ? "—" : `${fmt(p.planRate * 100, 0)}%`}</span>}
-            sub={`${p.planSample} ${L("صفقة مقيّمة", "trades judged")}`}
-          />
-        </div>
-      )}
       {!!q.error && <Failed error={q.error} retry={() => void q.reload()} />}
-      <Card pad={false}>
-        {q.loading && !q.data ? (
-          <div className="p-4">
-            <Loading />
-          </div>
-        ) : list.length ? (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  {[
-                    L("الأصل", "Instrument"),
-                    L("الاتجاه", "Side"),
-                    L("الحالة", "Status"),
-                    L("الدخول", "Entry"),
-                    L("الوقف", "Stop"),
-                    L("الخروج", "Exit"),
-                    "R",
-                    L("الصافي", "Net"),
-                    L("الجلسة", "Session"),
-                    L("التاريخ", "Date"),
-                    "",
-                  ].map((h, i) => (
-                    <th key={i}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((t) => (
-                  <tr key={t.id} className="cursor-pointer" onClick={() => setId(t.id)}>
-                    <td>
-                      <button className="flex items-center gap-2 font-semibold" onClick={() => setId(t.id)}>
-                        <AssetIcon symbol={t.symbol} size={22} />
-                        {t.symbol}
-                      </button>
-                    </td>
-                    <td>
-                      <SideBadge side={t.direction} />
-                    </td>
-                    <td>{L(STATUS[t.status][0], STATUS[t.status][1])}</td>
-                    <td className="num">{t.entry}</td>
-                    <td className="num">{t.stopLoss}</td>
-                    <td className="num">{t.exitPrice ?? "—"}</td>
-                    <td className={`num ${signClass(t.rMultiple)}`}>{fmt(t.rMultiple)}</td>
-                    <td className={`num ${signClass(t.net)}`}>{money(t.net, t.currency, true)}</td>
-                    <td className="text-xs text-ink-2">
-                      {L(...(SESSION_WORDS[(t.meta as { session?: string }).session ?? ""] ?? ["—", "—"]))}
-                    </td>
-                    <td className="whitespace-nowrap text-xs text-ink-2">{d.full(t.openedAt * 1000)}</td>
-                    <td>
-                      <IconBtn icon="chevron" label={L("فتح", "Open")} onClick={() => setId(t.id)} />
-                    </td>
+      <div className={beside ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" : ""}>
+        <div className="min-w-0">
+          {q.loading && !q.data ? (
+            <Loading rows={8} h={40} />
+          ) : list.length ? (
+            <div className="ledger">
+              <table className="table">
+                <thead>
+                  <tr>
+                    {[
+                      L("الأصل", "Instrument"),
+                      L("التاريخ", "Date"),
+                      L("الاتجاه", "Side"),
+                      ...(beside ? [] : [L("الحالة", "Status")]),
+                      L("الدخول", "Entry"),
+                      L("الوقف", "Stop"),
+                      L("الخروج", "Exit"),
+                      "R",
+                      L("الصافي", "Net"),
+                      ...(beside ? [] : [L("الجلسة", "Session"), ""]),
+                    ].map((h, i) => (
+                      <th key={i}>{h}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty
-            icon="journal"
-            title={
-              q.data?.trades.length ? L("لا نتائج بهذه الفلاتر", "Nothing matches these filters") : L("السجل فارغ", "The journal is empty")
-            }
-            text={
-              mode === "demo"
-                ? L("صفقات الديمو تُسجل هنا وحدها عند تنفيذها.", "Demo trades are recorded here by themselves.")
-                : L("لا إحصائيات قبل أول صفقة. سجّل صفقة أو جرّب الديمو.", "No statistics before the first trade. Record one, or try demo.")
-            }
-            action={
-              mode !== "demo" && (
-                <button className="btn" onClick={() => setAdd(true)}>
-                  {L("تسجيل صفقة", "Record a trade")}
-                </button>
-              )
-            }
-          />
-        )}
-      </Card>
+                </thead>
+                <tbody>
+                  {list.map((t) => (
+                    <tr key={t.id} className="cursor-pointer" aria-selected={t.id === id} onClick={() => setId(t.id)}>
+                      <td>
+                        <button className="min-h-[32px] font-semibold underline-offset-4 hover:underline" onClick={() => setId(t.id)}>
+                          {t.symbol}
+                        </button>
+                      </td>
+                      <td className="whitespace-nowrap text-ink-2">{beside ? d.date(t.openedAt * 1000) : d.full(t.openedAt * 1000)}</td>
+                      <td>
+                        <SideBadge side={t.direction} />
+                      </td>
+                      {!beside && <td>{L(STATUS[t.status][0], STATUS[t.status][1])}</td>}
+                      <td className="num">{t.entry}</td>
+                      <td className="num">{t.stopLoss}</td>
+                      <td className="num">{t.exitPrice ?? "—"}</td>
+                      <td className={`num ${signClass(t.rMultiple)}`}>{signed(t.rMultiple)}</td>
+                      <td className={`num font-semibold ${signClass(t.net)}`}>{money(t.net, t.currency, true)}</td>
+                      {!beside && (
+                        <td className="text-ink-2">
+                          {L(...(SESSION_WORDS[(t.meta as { session?: string }).session ?? ""] ?? ["—", "—"]))}
+                        </td>
+                      )}
+                      {!beside && (
+                        <td className="w-10">
+                          <IconBtn icon="chevron" label={`${L("فتح", "Open")} ${t.symbol}`} onClick={() => setId(t.id)} />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty
+              title={
+                q.data?.trades.length
+                  ? L("لا نتائج بهذه الفلاتر", "Nothing matches these filters")
+                  : L("السجل فارغ", "The journal is empty")
+              }
+              text={
+                mode === "demo"
+                  ? L("صفقات الديمو تُسجل هنا وحدها عند تنفيذها.", "Demo trades are recorded here by themselves.")
+                  : L(
+                      "لا إحصائيات قبل أول صفقة. سجّل صفقة أو جرّب الديمو.",
+                      "No statistics before the first trade. Record one, or try demo.",
+                    )
+              }
+              action={
+                mode !== "demo" && (
+                  <button className="btn-line" onClick={() => setAdd(true)}>
+                    {L("تسجيل صفقة", "Record a trade")}
+                  </button>
+                )
+              }
+            />
+          )}
+        </div>
+        {beside && view}
+      </div>
+      {!beside && view}
       {add && <TradeDialog initial={{ mode }} onClose={() => setAdd(false)} onSaved={done} />}
-      {id && one.data?.trade.id === id && (
-        <TradeView
-          t={one.data.trade}
-          onClose={() => setId(undefined)}
-          onChange={(t) => (one.setData(() => ({ trade: t })), done())}
-          onRemoved={() => (setId(undefined), done())}
-        />
-      )}
     </>
   );
 }

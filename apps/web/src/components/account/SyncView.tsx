@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { RECORD_KINDS, RECORD_META, type RecordKind } from "@tradingworld/shared";
 import { download, get } from "@/lib/client";
 import { useApi } from "@/hooks/useApi";
+import { useOnline } from "@/hooks/useOnline";
 import { Icon } from "../Icon";
 import { Badge, Card, Loading, Note, PageHead, Private, useAction, useDates, useL } from "../ui/kit";
 
@@ -10,7 +11,7 @@ export function SyncPanel() {
   const { L, T } = useL();
   const d = useDates();
   const q = useApi<{ counts: Partial<Record<RecordKind, number>>; limit: number }>("/records", 30_000);
-  const [online, setOnline] = useState(true);
+  const online = useOnline();
   const [check, setCheck] = useState<{ at: number; ms: number }>();
   const sessions = useApi<{ sessions: { id: string; current: boolean; lastSeenAt: number }[] }>("/account/sessions");
   const { busy, run } = useAction();
@@ -21,22 +22,13 @@ export function SyncPanel() {
     return true;
   };
   useEffect(() => {
-    const f = () => setOnline(navigator.onLine);
-    f();
-    window.addEventListener("online", f);
-    window.addEventListener("offline", f);
     void ping().catch(() => undefined);
-    return () => {
-      window.removeEventListener("online", f);
-      window.removeEventListener("offline", f);
-    };
   }, []);
   const kinds = RECORD_KINDS.filter((k) => q.data?.counts[k]);
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
+    <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[1fr_1.3fr]">
       <Card
         title={L("الحالة", "Status")}
-        icon="sync"
         actions={
           <Badge tone={online && check ? "up" : "down"}>{online && check ? L("متصل", "Connected") : L("غير متصل", "Offline")}</Badge>
         }
@@ -66,14 +58,14 @@ export function SyncPanel() {
           </button>
         </div>
       </Card>
-      <Card title={L("المحفوظ على حسابك", "Saved to your account")} icon="box">
+      <Card title={L("المحفوظ على حسابك", "Saved to your account")}>
         {!q.data ? (
           <Loading rows={1} />
         ) : kinds.length ? (
           <ul className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
             {kinds.map((k) => (
-              <li key={k} className="raised flex justify-between px-3 py-2">
-                {T(RECORD_META[k].title)} <span className="num text-accent-ink">{q.data!.counts[k]}</span>
+              <li key={k} className="flex justify-between py-2 border-b border-hair">
+                {T(RECORD_META[k].title)} <span className="num text-ink">{q.data!.counts[k]}</span>
               </li>
             ))}
           </ul>
@@ -103,7 +95,6 @@ export function SyncView() {
   return (
     <Private>
       <PageHead
-        icon="sync"
         title={L("المزامنة", "Sync")}
         sub={L("بياناتك وتفضيلاتك نفسها على الهاتف والتابلت والكمبيوتر.", "The same data and preferences on phone, tablet and computer.")}
       />

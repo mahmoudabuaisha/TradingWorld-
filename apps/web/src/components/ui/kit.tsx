@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { create } from "zustand";
@@ -81,82 +81,68 @@ export function useAction() {
 }
 
 // ── page parts
-export function PageHead({ icon, title, sub, actions }: { icon: IconName; title: ReactNode; sub?: string; actions?: ReactNode }) {
+/** One line: what the page is, what state its data is in, and the page's own action. */
+export function PageHead({
+  title,
+  sub,
+  status,
+  actions,
+}: {
+  title: ReactNode;
+  sub?: string;
+  /** the state of the data: demo, delayed, closed */
+  status?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 grid h-11 w-11 flex-none place-items-center rounded-lg border border-accent-line bg-accent-wash text-accent-ink">
-          <Icon name={icon} size={22} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold leading-tight md:text-2xl">{title}</h1>
-          {sub && <p className="mt-1 max-w-[70ch] text-sm text-ink-2">{sub}</p>}
-        </div>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="text-xl font-semibold leading-8">{title}</h1>
+        {status}
+        {sub && <p className="max-w-[80ch] text-sm text-ink-2">{sub}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
-/** Inside it a card is a section of the page: a line above it, no surface, no icon. For a page that reads as one sheet. */
-const Plain = createContext(false);
-export const PlainCards = ({ children }: { children: ReactNode }) => <Plain.Provider value={true}>{children}</Plain.Provider>;
+/** A section of the page: a line above it and its title. `panel` puts it on a surface: for the one thing being worked on. */
 export function Card({
-  icon,
   title,
   actions,
   children,
   className = "",
   pad = true,
+  panel,
   id,
 }: {
-  icon?: IconName;
   title?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
   pad?: boolean;
+  panel?: boolean;
   id?: string;
 }) {
-  const plain = useContext(Plain);
-  if (plain)
-    return (
-      <section id={id} className={`plain min-w-0 ${className}`}>
-        <div className="plain-head">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
-        {children}
-      </section>
-    );
+  const head = (title || actions) && (
+    <div className="plain-head">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
   return (
-    <section id={id} className={`card min-w-0 ${className}`}>
-      {(title || actions) && (
-        <div className="card-head">
-          <h2 className="card-title">
-            {icon && <Icon name={icon} size={17} />}
-            {title}
-          </h2>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
-      )}
-      <div className={pad ? "p-4" : ""}>{children}</div>
+    <section id={id} className={`min-w-0 ${panel ? `card ${pad ? "p-4 md:p-5" : ""}` : "plain"} ${className}`}>
+      {panel && !pad ? head && <div className="px-4 pt-3">{head}</div> : head}
+      {children}
     </section>
   );
 }
-export function Empty({ icon = "box", title, text, action }: { icon?: IconName; title: string; text?: string; action?: ReactNode }) {
-  if (useContext(Plain))
-    return (
-      <div className="space-y-2 text-sm">
-        <p className="text-ink-2">{[title, text].filter(Boolean).join(". ")}</p>
-        {action}
-      </div>
-    );
+/** Nothing here yet: what it is, and the way to start. */
+export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
-    <div className="grid place-items-center gap-2 px-4 py-10 text-center">
-      <Icon name={icon} size={26} className="mb-1 text-ink-2" />
-      <p className="font-semibold">{title}</p>
-      {text && <p className="max-w-[46ch] text-sm text-ink-2">{text}</p>}
-      {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
+    <div className="space-y-1.5 py-2">
+      <p className="font-medium">{title}</p>
+      {text && <p className="max-w-[60ch] text-sm text-ink-2">{text}</p>}
+      {action && <div className="flex flex-wrap gap-2 pt-1.5">{action}</div>}
     </div>
   );
 }
@@ -201,6 +187,20 @@ export function Failed({ error, retry }: { error: unknown; retry?: () => void })
     </Note>
   );
 }
+/** The last answer is still on screen but the newest one did not arrive. */
+export function Stale({ retry }: { retry?: () => void }) {
+  const { L } = useL();
+  return (
+    <p role="status" className="mb-3 flex flex-wrap items-center gap-2 text-sm text-warn-ink">
+      {L("تعذّر التحديث. المعروض آخر قراءة ناجحة.", "Could not refresh. This is the last successful reading.")}
+      {retry && (
+        <button className="underline underline-offset-4" onClick={retry}>
+          {L("إعادة المحاولة", "Try again")}
+        </button>
+      )}
+    </p>
+  );
+}
 /** Loading, failure, or the content: every page shows the same three states. */
 export function Async<T>({
   q,
@@ -211,7 +211,13 @@ export function Async<T>({
   children: (d: T) => ReactNode;
   rows?: number;
 }) {
-  if (q.data !== undefined) return <>{children(q.data)}</>;
+  if (q.data !== undefined)
+    return (
+      <>
+        {!!q.error && <Stale retry={q.reload} />}
+        {children(q.data)}
+      </>
+    );
   if (q.error) return <Failed error={q.error} retry={q.reload} />;
   return <Loading rows={rows} />;
 }
@@ -225,7 +231,6 @@ export function Private({ children, why }: { children: ReactNode; why?: string }
   return (
     <Card>
       <Empty
-        icon="lock"
         title={L("هذا القسم خاص بحسابك", "This section belongs to your account")}
         text={why ?? L("سجّل الدخول لتحفظ عملك وتجده على كل أجهزتك.", "Sign in to keep your work and find it on every device.")}
         action={
@@ -243,14 +248,14 @@ export function Tabs<K extends string>({
   onChange,
   label,
 }: {
-  items: { id: K; label: string; icon?: IconName; count?: number }[];
+  items: { id: K; label: string; count?: number }[];
   value: K;
   onChange: (k: K) => void;
   label?: string;
 }) {
   const refs = useRef<Partial<Record<K, HTMLButtonElement | null>>>({});
   return (
-    <div role="tablist" aria-label={label} className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-hair">
+    <div role="tablist" aria-label={label} className="no-print mb-5 flex gap-1 overflow-x-auto border-b border-hair">
       {items.map((t, i) => (
         <button
           key={t.id}
@@ -272,9 +277,8 @@ export function Tabs<K extends string>({
           }}
           className={`flex min-h-[42px] flex-none items-center gap-2 border-b-2 px-3 text-sm transition ${value === t.id ? "border-accent font-semibold text-accent-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
         >
-          {t.icon && <Icon name={t.icon} size={16} />}
           {t.label}
-          {t.count !== undefined && t.count > 0 && <span className="chip">{t.count}</span>}
+          {t.count !== undefined && t.count > 0 && <span className="num text-xs text-ink-3">{t.count}</span>}
         </button>
       ))}
     </div>
@@ -317,14 +321,12 @@ export function Dialog({
   children,
   footer,
   wide,
-  icon,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
-  icon?: IconName;
 }) {
   const { L } = useL();
   const ref = useRef<HTMLDivElement>(null);
@@ -380,7 +382,6 @@ export function Dialog({
       >
         <div className="card-head flex-none">
           <h2 id={id} className="card-title">
-            {icon && <Icon name={icon} size={17} />}
             {title}
           </h2>
           <button type="button" className="btn-icon" onClick={onClose} aria-label={L("إغلاق", "Close")}>
@@ -694,41 +695,52 @@ export function TagsInput({ value, onChange }: { value: string[]; onChange: (v: 
 }
 
 // ── numbers and states
+/** The totals of a page as one line of figures. */
+export function Stats({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <dl className={`flex flex-wrap gap-x-10 gap-y-3 ${className}`}>{children}</dl>;
+}
 export function Stat({
   label,
   value,
   sub,
-  icon,
   tone,
   href,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
-  icon?: IconName;
   tone?: "up" | "down";
   href?: string;
 }) {
-  const body = (
-    <>
-      <div className="flex items-center justify-between gap-2 text-xs text-ink-2">
-        <span>{label}</span>
-        {icon && <Icon name={icon} size={17} className="text-accent" />}
-      </div>
-      <div
-        className={`mt-1.5 text-[1.35rem] font-semibold leading-tight ${tone === "up" ? "text-up-ink" : tone === "down" ? "text-down-ink" : ""}`}
-      >
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-ink-2">
+        {href ? (
+          <Link href={href} className="underline-offset-4 hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className={`mt-0.5 text-lg font-semibold leading-7 ${tone === "up" ? "text-up-ink" : tone === "down" ? "text-down-ink" : ""}`}>
         {value}
-      </div>
-      {sub && <div className="mt-1 text-xs text-ink-3">{sub}</div>}
-    </>
+      </dd>
+      {sub && <dd className="text-xs text-ink-3">{sub}</dd>}
+    </div>
   );
-  return href ? (
-    <Link href={href} className="card block p-4 transition hover:border-accent">
-      {body}
-    </Link>
-  ) : (
-    <div className="card p-4">{body}</div>
+}
+/** Names and values, one pair a line. */
+export function Rows({ rows, className = "" }: { rows: [label: ReactNode, value: ReactNode][]; className?: string }) {
+  return (
+    <dl className={`divide-y divide-hair text-sm ${className}`}>
+      {rows.map(([k, v], i) => (
+        <div key={i} className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="text-ink-2">{k}</dt>
+          <dd className="num text-end font-medium">{v ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 export function Bar({ value, label }: { value: number; label?: string }) {
@@ -823,4 +835,29 @@ export function Prose({ text }: { text: string }) {
   }
   flush();
   return <div className="prose-tw">{out}</div>;
+}
+/** Up or down by arrow, sign and colour together. */
+export function Delta({
+  diff,
+  pct,
+  digits,
+  short,
+  wait,
+}: {
+  diff?: number | null;
+  pct?: number | null;
+  digits: number;
+  short?: boolean;
+  wait?: boolean;
+}) {
+  const { L } = useL();
+  if (wait) return <span className="text-ink-2">—</span>;
+  if (diff === undefined || diff === null || pct === undefined || pct === null)
+    return <span className="text-ink-2">{L("التغير غير متاح", "Change unavailable")}</span>;
+  return (
+    <span className={`num whitespace-nowrap ${signClass(diff)}`}>
+      {diff > 0 ? "▲ " : diff < 0 ? "▼ " : ""}
+      {short ? `${signed(pct, 2)}%` : `${signed(diff, digits)} (${signed(pct, 2)}%)`}
+    </span>
+  );
 }

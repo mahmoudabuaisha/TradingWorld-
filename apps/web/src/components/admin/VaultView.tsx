@@ -98,7 +98,6 @@ function Editor({ item, onClose, onSaved }: { item?: Item; onClose: () => void; 
   return (
     <Dialog
       wide
-      icon="lock"
       title={item ? item.title : L("عنصر جديد في الخزنة", "New vault item")}
       onClose={onClose}
       footer={
@@ -134,11 +133,11 @@ function History({ item, onClose }: { item: Item; onClose: () => void }) {
   const d = useDates();
   const q = useApi<{ versions: { version: number; at: number; data: { title: string; body: string } }[] }>(`/vault/${item.id}/versions`);
   return (
-    <Dialog wide icon="history" title={`${L("نسخ", "Versions of")} ${item.title}`} onClose={onClose}>
+    <Dialog wide title={`${L("نسخ", "Versions of")} ${item.title}`} onClose={onClose}>
       {q.data ? (
         <ul className="space-y-2">
           {q.data.versions.map((v) => (
-            <li key={v.version} className="raised p-3">
+            <li key={v.version} className="py-3 border-b border-hair">
               <p className="mb-1 text-xs text-ink-3">
                 v{v.version} · {d.full(v.at)}
               </p>
@@ -168,7 +167,6 @@ function OwnerVault() {
   return (
     <>
       <PageHead
-        icon="lock"
         title={L("المعلومات الخاصة", "Private knowledge")}
         sub={L(
           "خزنتك أنت. لا تظهر في بحث أو قائمة أو مساعد أي شخص آخر، حتى الإدارة.",
@@ -204,14 +202,9 @@ function OwnerVault() {
       ) : !q.data ? (
         <Loading />
       ) : items.length ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
           {items.map((i) => (
-            <Card
-              key={i.id}
-              title={i.title}
-              icon="file"
-              actions={<Badge tone={ST[i.status][2]}>{L(ST[i.status][0], ST[i.status][1])}</Badge>}
-            >
+            <Card key={i.id} title={i.title} actions={<Badge tone={ST[i.status][2]}>{L(ST[i.status][0], ST[i.status][1])}</Badge>}>
               <p className="line-clamp-3 min-h-[3.5rem] text-sm text-ink-2">{i.description || i.body}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <span className="chip">{L(...(TYPE[i.type] ?? ["", ""]))}</span>
@@ -262,7 +255,6 @@ function OwnerVault() {
       ) : (
         <Card>
           <Empty
-            icon="lock"
             title={L("الخزنة فارغة", "The vault is empty")}
             text={L(
               "أضف قواعدك واستراتيجياتك وملفاتك الخاصة. تبدأ مسودة خاصة ولا يستعملها شيء قبل اعتمادك.",
@@ -293,7 +285,6 @@ function Shared() {
   return (
     <>
       <PageHead
-        icon="lock"
         title={L("المعلومات الخاصة", "Private knowledge")}
         sub={L(
           "هذا القسم للمالك. يظهر لك هنا فقط ما شاركه معك بالاسم.",
@@ -305,14 +296,14 @@ function Shared() {
       ) : q.data.items.length ? (
         <div className="space-y-3">
           {q.data.items.map((i) => (
-            <Card key={i.id} title={i.title} icon="file">
+            <Card key={i.id} title={i.title}>
               <Prose text={i.body || i.description} />
             </Card>
           ))}
         </div>
       ) : (
         <Card>
-          <Empty icon="lock" title={L("لا شيء مشترك معك", "Nothing is shared with you")} />
+          <Empty title={L("لا شيء مشترك معك", "Nothing is shared with you")} />
         </Card>
       )}
     </>

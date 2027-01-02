@@ -6,7 +6,6 @@ import { useParam } from "@/hooks/useParam";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Badge, Card, Empty, Field, Note, PageHead, useAction, useDates, useL } from "../ui/kit";
 import { SymbolSelect, TimeframeSelect } from "../ui/form";
 import { RecordSelect } from "../work/parts";
@@ -38,15 +37,14 @@ export function ConfluenceView() {
   return (
     <>
       <PageHead
-        icon="layers"
         title={L("توافق التحليل", "Confluence")}
         sub={L(
           "النتيجة بالأدلة: ما توافق، ما تعارض، وما لا تكفي بياناته. لا رقم سحري واحد.",
           "The result with its evidence: what agrees, what conflicts, and what lacks data. No single magic number.",
         )}
       />
-      <div className="grid gap-4 xl:grid-cols-[400px_1fr]">
-        <Card title={L("ما نفحصه", "What to check")} icon="filter">
+      <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <Card panel title={L("ما نفحصه", "What to check")}>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <Field label={L("الأصل", "Instrument")}>
@@ -71,19 +69,17 @@ export function ConfluenceView() {
         {!res ? (
           <Card>
             <Empty
-              icon="layers"
               title={L("اختر الشروط ثم افحص", "Choose conditions, then check")}
               text={L("تظهر كل نتيجة مع قيمتها ووقتها.", "Every result shows its value and time.")}
             />
           </Card>
         ) : (
           <div className="space-y-4">
-            <div className="card flex flex-wrap items-center gap-3 p-4">
-              <AssetIcon symbol={sym} size={36} />
+            <div className="flex flex-wrap items-baseline gap-3 border-t border-hair pt-3">
               <span className="font-semibold">
                 {sym} <span className="num text-ink-2">{tf}</span>
               </span>
-              <span className="num text-lg">{res.price}</span>
+              <span className="num text-xl font-semibold">{res.price}</span>
               <FeedBadge {...res.feed} />
               {res.time && (
                 <span className="ms-auto text-xs text-ink-3">
@@ -91,13 +87,9 @@ export function ConfluenceView() {
                 </span>
               )}
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
               {res.results.map((r) => (
-                <Card
-                  key={r.dir}
-                  title={r.dir === 1 ? L("جهة الشراء", "Long side") : L("جهة البيع", "Short side")}
-                  icon={r.dir === 1 ? "trend" : "down"}
-                >
+                <Card key={r.dir} title={r.dir === 1 ? L("جهة الشراء", "Long side") : L("جهة البيع", "Short side")}>
                   <div className="mb-2 flex flex-wrap gap-1.5">
                     <Badge tone="up">
                       {r.met}/{r.total} {L("متحقق", "met")}

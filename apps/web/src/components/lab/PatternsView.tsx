@@ -22,6 +22,7 @@ import {
   signClass,
   signTone,
   Stat,
+  Stats,
   useAction,
   useDates,
   useL,
@@ -73,16 +74,15 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="search"
         title={L("الأنماط التاريخية", "Historical patterns")}
         sub={L(
           "ابحث في الماضي عن شكل مشابه أو عن نفس الشروط، وانظر ماذا حدث بعدها كل مرة.",
           "Search the past for a similar shape or the same conditions, and see what followed each time.",
         )}
       />
-      <div className="grid gap-4 xl:grid-cols-[400px_1fr]">
+      <div className="grid gap-x-8 gap-y-8 xl:grid-cols-[400px_1fr]">
         <div className="space-y-4">
-          <Card title={L("ما نبحث عنه", "What to look for")} icon="filter">
+          <Card title={L("ما نبحث عنه", "What to look for")}>
             <div className="space-y-4">
               <Segments
                 label={L("الطريقة", "Method")}
@@ -145,7 +145,7 @@ function Inner() {
             </div>
           </Card>
           {saved.items.length > 0 && (
-            <Card title={L("بحوث محفوظة", "Saved searches")} icon="bookmark">
+            <Card title={L("بحوث محفوظة", "Saved searches")}>
               <ul className="space-y-1.5">
                 {saved.items.map((s) => (
                   <li key={s.id} className="flex items-center gap-2">
@@ -175,7 +175,6 @@ function Inner() {
                 <Loading rows={3} />
               ) : (
                 <Empty
-                  icon="search"
                   title={L("لا نتائج بعد", "No results yet")}
                   text={L(
                     "التشابه في الشكل لا يعني تشابه النتيجة. لذلك نعرض كل الحالات، الناجحة والفاشلة.",
@@ -186,7 +185,7 @@ function Inner() {
             </Card>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Stats>
                 <Stat
                   label={L("حالات", "Cases")}
                   value={<span className="num">{ans.matches.length}</span>}
@@ -208,13 +207,12 @@ function Inner() {
                   }
                   sub="ATR"
                 />
-              </div>
+              </Stats>
               {known.length < 20 && (
                 <Note tone="warn">{L("أقل من 20 حالة: لا يكفي لاستنتاج.", "Fewer than 20 cases: too few to conclude from.")}</Note>
               )}
               <Card
                 title={L("الحالات", "Cases")}
-                icon="history"
                 pad={false}
                 actions={
                   <button
@@ -276,7 +274,6 @@ function Inner() {
                   </div>
                 ) : (
                   <Empty
-                    icon="search"
                     title={L("لا حالات مطابقة", "No matching cases")}
                     text={L("خفّض التشابه أو الشروط.", "Lower the similarity or use fewer conditions.")}
                   />

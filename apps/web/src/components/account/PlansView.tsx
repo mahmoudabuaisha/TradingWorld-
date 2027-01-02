@@ -44,9 +44,9 @@ export function PlanPanel() {
     );
   const mb = (files.data?.used ?? 0) / 1048576;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title={L("باقتك", "Your plan")} icon="card" actions={<Badge tone="up">{L("فعّالة", "Active")}</Badge>}>
-        <p className="text-2xl font-semibold text-accent-ink">{T(cur.name)}</p>
+    <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
+      <Card title={L("باقتك", "Your plan")} actions={<Badge tone="up">{L("فعّالة", "Active")}</Badge>}>
+        <p className="text-2xl font-semibold text-ink">{T(cur.name)}</p>
         <p className="text-sm text-ink-2">{T(cur.audience)}</p>
         <dl className="mt-3 space-y-1.5 text-sm">
           {ROWS.map(([k, w]) => (
@@ -66,9 +66,8 @@ export function PlanPanel() {
           <Bar value={(mb / cur.limits.filesMb) * 100} />
         </div>
       </Card>
-      <Card title={L("التجديد والفواتير", "Renewal and invoices")} icon="file">
+      <Card title={L("التجديد والفواتير", "Renewal and invoices")}>
         <Empty
-          icon="file"
           title={L("لا فواتير", "No invoices")}
           text={L(
             "لا دفع في المنصة حاليًا، فلا تجديد ولا رسوم على حسابك.",
@@ -101,7 +100,6 @@ export function PlansView() {
   return (
     <>
       <PageHead
-        icon="card"
         title={L("الباقات", "Plans")}
         sub={L(
           "حقوق وصول واضحة للأدوات والمحتوى. لا باقة تعد بأرباح أو نتائج.",
@@ -120,11 +118,11 @@ export function PlansView() {
               "Payment isn't available yet: no provider or prices have been approved. Until then the administration sets plans by hand.",
             )}
           </Note>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-x-8 gap-y-8 md:grid-cols-3">
             {q.data.plans.map((p) => {
               const on = p.id === q.data!.current;
               return (
-                <section key={p.id} className={`card p-5 ${on ? "border-accent" : ""}`}>
+                <section key={p.id} className={`card p-5 ${on ? "border-control" : ""}`}>
                   <div className="flex items-center justify-between">
                     <h2 className="text-xl font-semibold">{T(p.name)}</h2>
                     {on && <Badge tone="gold">{L("باقتك", "Yours")}</Badge>}

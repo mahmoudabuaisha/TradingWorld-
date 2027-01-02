@@ -17,7 +17,6 @@ import { useApi } from "@/hooks/useApi";
 import { useParam } from "@/hooks/useParam";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { LineChart } from "../ui/charts";
 import {
   Badge,
@@ -38,6 +37,7 @@ import {
   signClass,
   signTone,
   Stat,
+  Stats,
   Tabs,
   toast,
   useAction,
@@ -106,7 +106,6 @@ export function AccountDialog({ acc, onClose, onSaved }: { acc?: DemoAcc; onClos
   return (
     <Dialog
       title={acc ? L("إعدادات الحساب", "Account settings") : L("حساب تجريبي جديد", "New demo account")}
-      icon="briefcase"
       onClose={onClose}
       footer={
         <button
@@ -235,7 +234,6 @@ export function OrderTicket({ acc, start, onDone }: { acc: DemoAcc; start?: Tick
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <AssetIcon symbol={symbol} size={36} />
         <div className="flex-1">
           <SymbolSelect
             value={symbol}
@@ -245,7 +243,7 @@ export function OrderTicket({ acc, start, onDone }: { acc: DemoAcc; start?: Tick
         </div>
         <span className="text-end">
           <span className="num block font-semibold">{last?.price.toFixed(inst.pricePrecision) ?? "…"}</span>
-          <span className="text-[11px] text-ink-3">
+          <span className="text-xs text-ink-3">
             {last && (last.provider === "synthetic" || last.provider === "demo" ? L("بيانات تجريبية", "Demo data") : last.provider)}
           </span>
         </span>
@@ -350,7 +348,7 @@ export function OrderTicket({ acc, start, onDone }: { acc: DemoAcc; start?: Tick
       <button className="btn w-full" disabled={busy || !lots || (type !== "market" && !price)} onClick={() => void send()}>
         {L("تنفيذ تجريبي", "Place demo order")}
       </button>
-      <p className="text-center text-[11px] text-ink-3">
+      <p className="text-center text-xs text-ink-3">
         {L("أمر افتراضي. لا يصل إلى أي وسيط.", "A virtual order. It never reaches a broker.")}
       </p>
     </div>
@@ -367,7 +365,7 @@ function OrderDialog({ o, currency, onClose, onDone }: { o: DemoOrderOut; curren
   const { busy, run } = useAction();
   const act = (f: () => Promise<unknown>, text: string) => void run(f, text).then((r) => r && (onDone(), onClose()));
   return (
-    <Dialog title={`${o.symbol} · ${L(ST[o.status][0], ST[o.status][1])}`} icon="briefcase" onClose={onClose}>
+    <Dialog title={`${o.symbol} · ${L(ST[o.status][0], ST[o.status][1])}`} onClose={onClose}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SideBadge side={o.side} />
         <span className="chip">
@@ -539,14 +537,13 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="briefcase"
         title={L("المتابعة والديمو", "Demo and tracking")}
         sub={L(
           "رصيد وهمي وأسعار المنصة الحية. الوقف والأهداف تُنفذ على الخادم حتى لو أغلقت الصفحة.",
           "Virtual money on the platform's live prices. Stops and targets run on the server even with the page closed.",
         )}
         actions={
-          <button className="btn" onClick={() => setDlg("new")}>
+          <button className="btn-line" onClick={() => setDlg("new")}>
             <Icon name="plus" size={16} />
             {L("حساب جديد", "New account")}
           </button>
@@ -555,7 +552,6 @@ function Inner() {
       {!acc ? (
         <Card>
           <Empty
-            icon="briefcase"
             title={L("لا حسابات تجريبية بعد", "No demo account yet")}
             text={L("أنشئ حسابًا برصيد وهمي وتدرّب بلا مخاطرة.", "Make an account with virtual money and practise without risk.")}
             action={
@@ -579,7 +575,7 @@ function Inner() {
               <IconBtn icon="trash" label={L("حذف", "Delete")} onClick={() => danger("delete")} />
             </span>
           </div>
-          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+          <Stats className="mb-4">
             <Stat
               label={L("الرصيد", "Balance")}
               value={<span className="num whitespace-nowrap max-sm:text-lg">{money(s?.balance, cur)}</span>}
@@ -610,9 +606,9 @@ function Inner() {
                 </span>
               }
             />
-          </div>
-          <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
-            <Card title={L("أمر جديد", "New order")} icon="plus">
+          </Stats>
+          <div className="grid gap-x-8 gap-y-8 xl:grid-cols-[360px_1fr]">
+            <Card title={L("أمر جديد", "New order")}>
               <OrderTicket key={acc.id} acc={acc} start={Object.fromEntries(params.entries()) as Record<string, string>} onDone={done} />
             </Card>
             <div className="min-w-0 space-y-4">
@@ -656,10 +652,7 @@ function Inner() {
                         {groups[tab].map((o) => (
                           <tr key={o.id} className="cursor-pointer" onClick={() => setOpen(o.id)}>
                             <td>
-                              <button className="flex items-center gap-2 font-semibold">
-                                <AssetIcon symbol={o.symbol} size={22} />
-                                {o.symbol}
-                              </button>
+                              <button className="flex items-center gap-2 font-semibold">{o.symbol}</button>
                             </td>
                             <td>
                               <SideBadge side={o.side} />
@@ -684,7 +677,6 @@ function Inner() {
                   </div>
                 ) : (
                   <Empty
-                    icon="briefcase"
                     title={
                       tab === "live"
                         ? L("لا مراكز مفتوحة", "No open positions")
@@ -696,7 +688,7 @@ function Inner() {
                 )}
               </Card>
               {closed.length > 1 && (
-                <Card title={L("منحنى الرصيد", "Balance curve")} icon="trend">
+                <Card title={L("منحنى الرصيد", "Balance curve")}>
                   <LineChart points={curve} unit={cur} label={L("منحنى الرصيد", "Balance curve")} />
                 </Card>
               )}

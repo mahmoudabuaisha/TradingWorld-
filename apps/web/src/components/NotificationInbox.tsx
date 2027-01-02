@@ -70,7 +70,6 @@ export function NotificationInbox({ refreshKey = 0 }: { refreshKey?: number }) {
     <Card
       id="inbox"
       pad={false}
-      icon="chat"
       title={
         <>
           {L("صندوق الإشعارات", "Inbox")} {unread > 0 && <Badge tone="gold">{unread}</Badge>}
@@ -85,11 +84,11 @@ export function NotificationInbox({ refreshKey = 0 }: { refreshKey?: number }) {
       {items.length ? (
         <ul className="divide-y divide-hair">
           {items.map((n) => (
-            <li key={n.id} className={`px-4 py-3 ${n.readAt ? "" : "border-s-2 border-s-accent"}`}>
+            <li key={n.id} className={`px-4 py-3 ${n.readAt ? "" : "border-s-2 border-s-ink"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className={`text-sm ${n.readAt ? "" : "font-semibold"}`}>
                   {n.url ? (
-                    <Link href={n.url} className="hover:text-accent-ink">
+                    <Link href={n.url} className="hover:underline">
                       {T(n.title)}
                     </Link>
                   ) : (
@@ -118,7 +117,6 @@ export function NotificationInbox({ refreshKey = 0 }: { refreshKey?: number }) {
         </ul>
       ) : (
         <Empty
-          icon="chat"
           title={L("لا إشعارات بعد", "No notifications yet")}
           text={L("يظهر هنا كل تنبيه أو تذكير عند انطلاقه.", "Alerts and reminders show up here when they fire.")}
         />

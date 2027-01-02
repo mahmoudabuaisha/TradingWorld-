@@ -3,7 +3,7 @@ import { useState } from "react";
 import { analyze, resolveOutcome, OUTCOME_VERSION, type Candle, type Zone } from "@tradingworld/analysis-engine";
 import { findInstrument, type Timeframe } from "@tradingworld/shared";
 import { api } from "@/lib/api";
-import { Card, Failed, Field, fmt, Note, NumInput, Stat, useL } from "../ui/kit";
+import { Card, Failed, Field, fmt, Note, NumInput, Stat, Stats, useL } from "../ui/kit";
 import { SymbolSelect, TimeframeSelect } from "../ui/form";
 
 /** One zone followed for `horizon` bars. `outcome` is what happened first; `invalidated` is whether it was eventually closed through. */
@@ -141,8 +141,8 @@ export function ZoneTest() {
     </Field>
   );
   return (
-    <div className="space-y-4">
-      <Card title={L("كيف تصرف السعر عند مناطق المحرك؟", "How did price behave at the engine's zones?")} icon="lab">
+    <div className="space-y-6">
+      <Card panel title={L("كيف تصرف السعر عند مناطق المحرك؟", "How did price behave at the engine's zones?")}>
         <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-6">
           <Field label={L("الأصل", "Instrument")}>
             <SymbolSelect value={symbol} onChange={setSymbol} />
@@ -167,7 +167,7 @@ export function ZoneTest() {
       {!!error && <Failed error={error} retry={() => void run()} />}
       {res && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stats>
             <Stat label={L("مناطق", "Zones")} value={<span className="num">{res.length}</span>} sub={OUTCOME_VERSION} />
             <Stat
               label={L("تفاعلت", "Reacted")}
@@ -180,8 +180,8 @@ export function ZoneTest() {
               sub={L("إغلاق خلف حدها البعيد", "A close through the far edge")}
             />
             <Stat label={L("لم تُلمس", "Untouched")} value={<span className="num">{pct((o) => o.outcome === "UNTOUCHED")}</span>} />
-          </div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          </Stats>
+          <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
             {table(
               L("حسب الجودة", "By quality"),
               group((o) => o.zone.quality),

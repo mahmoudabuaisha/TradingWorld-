@@ -69,7 +69,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="layers"
         title={L("الخوارزميات والمحركات", "Engines")}
         sub={L(
           "كل محرك مستقل بعقده وإصداره واختباره. لا تظهر هنا أكواد ولا أوزان.",
@@ -98,12 +97,11 @@ function Inner() {
         {L("إصدار المحرك", "Engine version")} <b className="num">{q.data.version}</b> · {L("إصدار التقييم", "Scoring version")}{" "}
         <b className="num">{q.data.scoring}</b>
       </p>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
         {q.data.engines.map((e) => (
           <Card
             key={e.id}
             title={ar ? e.ar : e.en}
-            icon="layers"
             actions={<Badge tone={e.enabled ? "up" : "down"}>{e.enabled ? L("يعمل", "Running") : L("متوقف", "Stopped")}</Badge>}
           >
             <Facts
@@ -158,7 +156,7 @@ function Inner() {
         )}
       </Note>
       {q.data.errors.length > 0 && (
-        <Card title={L("سجل الأخطاء", "Error log")} icon="warning" className="mt-4">
+        <Card title={L("سجل الأخطاء", "Error log")} className="mt-4">
           <ul className="space-y-1.5 text-sm">
             {q.data.errors.map((e, i) => (
               <li key={i} className="flex justify-between gap-3">

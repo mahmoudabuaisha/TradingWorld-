@@ -33,6 +33,7 @@ import { ChartLink } from "./link";
 import { SavedPanel } from "./SavedPanel";
 import { SidePanel } from "./SidePanel";
 import { SourceBar } from "./SourceBar";
+import { useDismiss } from "@/hooks/useDismiss";
 import { StatusLine } from "./StatusLine";
 import { TimeframeBar } from "./TimeframeBar";
 import { TradingChart, type ChartHandle } from "./TradingChart";
@@ -89,6 +90,7 @@ export function ChartWorkspace() {
   const [dialog, setDialog] = useState<"save" | "snapshot" | "alert" | "demo">();
   const [textFor, setTextFor] = useState<{ place: (t: string) => void; text: string }>();
   const [menu, setMenu] = useState<"layers" | "layout">();
+  const tools = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -240,6 +242,8 @@ export function ChartWorkspace() {
     setSelected((s) => (s && analysis?.zones.find((z) => z.id === s.id)) || s);
   }, [analysis]);
 
+  useDismiss(tools, !!menu, () => setMenu(undefined));
+
   // measure the callout so the overlay can draw the leader line
   useLayoutEffect(() => {
     const host = hostRef.current,
@@ -305,8 +309,8 @@ export function ChartWorkspace() {
         {L("مركز التحليل", "Analysis center")} {symbol}
       </h1>
       {/* what is on screen */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hair px-3 py-2">
-        <div className="w-40">
+      <div className="relative z-20 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-hair px-3 py-1.5">
+        <div className="w-[148px]">
           <SymbolSelect value={symbol} onChange={(s) => (setSymbol(s), setSavedId(undefined), setAt(undefined))} />
         </div>
         <span className="flex items-baseline gap-2">
@@ -317,16 +321,24 @@ export function ChartWorkspace() {
             </span>
           )}
         </span>
+        <SourceBar
+          symbol={symbol}
+          timeframe={data.frame.base}
+          precision={p}
+          locale={app.locale}
+          pinned={pinned}
+          feed={data.feed}
+          onPick={(source) => setSource(symbol, source)}
+        />
         <TimeframeBar value={frameId} onChange={setFrame} />
         <span className="flex-1" />
-        <div className="relative flex items-center gap-0.5">
+        <div ref={tools} className="relative flex items-center gap-0.5">
           <button
             type="button"
             aria-pressed={mode === "ai"}
             onClick={() => setMode(mode === "ai" ? "manual" : "ai")}
-            className={`chip !min-h-[34px] ${mode === "ai" ? "sel" : ""}`}
+            className={`btn-ghost ${mode === "ai" ? "sel" : ""}`}
           >
-            <Icon name="spark" size={14} />
             {mode === "ai" ? L("تحليل آلي", "Auto analysis") : L("يدوي", "Manual")}
           </button>
           {act("layers", L("الطبقات", "Layers"), () => setMenu(menu === "layers" ? undefined : "layers"), menu === "layers")}
@@ -348,7 +360,7 @@ export function ChartWorkspace() {
           )}
           {act("menu", side ? L("إخفاء اللوحة", "Hide the panel") : L("إظهار اللوحة", "Show the panel"), () => setSide(!side), side)}
           {menu && (
-            <div className="card absolute end-0 top-full z-40 mt-1 w-64 space-y-2 p-3 text-sm shadow-sheet">
+            <div className="float absolute end-0 top-full z-40 mt-1 w-64 space-y-2 p-3 text-sm">
               {menu === "layers" ? (
                 LAYERS.map(([k, a, e]) => (
                   <label key={k} className="flex min-h-[32px] cursor-pointer items-center gap-2.5">
@@ -393,14 +405,6 @@ export function ChartWorkspace() {
           )}
         </div>
       </div>
-      <SourceBar
-        symbol={symbol}
-        timeframe={data.frame.base}
-        precision={p}
-        locale={app.locale}
-        pinned={pinned}
-        onPick={(source) => setSource(symbol, source)}
-      />
       {data.error && data.error !== "SOURCE_UNAVAILABLE" && (
         <div role="alert" className="flex items-center gap-3 border-b border-hair px-4 py-2 text-sm text-down-ink">
           <Icon name="warning" size={16} />
@@ -411,7 +415,7 @@ export function ChartWorkspace() {
         </div>
       )}
       {at && (
-        <div className="flex items-center gap-3 border-b border-hair bg-accent-wash px-4 py-1.5 text-sm">
+        <div className="flex items-center gap-3 border-b border-hair bg-hover px-4 py-1.5 text-sm">
           <Icon name="history" size={15} />
           <span className="flex-1">
             {L("تعرض لحظة سابقة", "Showing a past moment")}: {d.full(at * 1000)}
@@ -422,7 +426,7 @@ export function ChartWorkspace() {
         </div>
       )}
       {rec && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair bg-accent-wash px-4 py-1.5 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair bg-hover px-4 py-1.5 text-sm">
           <Icon name="bookmark" size={15} />
           <b>{rec.data.title}</b>
           <span className="text-ink-2">{d.full(rec.createdAt)}</span>
@@ -499,7 +503,7 @@ export function ChartWorkspace() {
               locale={app.locale}
             />
             {tool !== "select" && (
-              <span role="status" className="card absolute start-3 top-3 z-[6] px-3 py-1.5 text-xs">
+              <span role="status" className="float absolute start-3 top-3 z-[6] px-3 py-1.5 text-xs">
                 {HINT[tool] ? L(...HINT[tool]!) : L("انقر النقطة الأولى ثم الثانية", "Click the first point, then the second")} · Esc
               </span>
             )}
@@ -551,7 +555,7 @@ export function ChartWorkspace() {
           })}
         </div>
         {side && (
-          <aside className="flex min-h-0 flex-col border-t border-hair lg:w-[330px] lg:flex-none lg:border-s lg:border-t-0">
+          <aside className="flex min-h-0 flex-col border-t border-hair lg:w-[320px] lg:flex-none lg:border-s lg:border-t-0">
             <Tabs
               value={tab}
               onChange={(v) => setPanel(v === "zones" ? undefined : v)}
@@ -602,7 +606,7 @@ export function ChartWorkspace() {
           </aside>
         )}
       </div>
-      <StatusLine feed={data.feed} last={now.barTime} daily={/[dwMY]$/.test(frameId)} analysis={read} />
+      <StatusLine last={now.barTime} daily={/[dwMY]$/.test(frameId)} analysis={read} />
 
       {dialog === "save" && <SaveAnalysisDialog now={now} onClose={() => setDialog(undefined)} onSaved={() => setPanel("saved")} />}
       {dialog === "snapshot" && <SnapshotDialog now={now} signedIn={!!token} onClose={() => setDialog(undefined)} />}
@@ -612,7 +616,6 @@ export function ChartWorkspace() {
       {dialog === "demo" && <DemoDialog start={{ symbol, price: price?.toFixed(p) }} onClose={() => setDialog(undefined)} />}
       {textFor && (
         <Dialog
-          icon="text"
           title={L("نص على الشارت", "Text on the chart")}
           onClose={() => setTextFor(undefined)}
           footer={

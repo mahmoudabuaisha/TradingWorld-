@@ -121,7 +121,7 @@ function Sources({ value, onChange }: { value: ContentData["sources"]; onChange:
       <span className="label">{L("المصادر", "Sources")}</span>
       <ul className="mb-2 space-y-1 text-sm">
         {value.map((x, i) => (
-          <li key={i} className="raised flex items-center gap-2 px-3 py-1.5">
+          <li key={i} className="flex items-center gap-2 py-1.5 border-b border-hair">
             <span className="min-w-0 flex-1 truncate">
               {x.title} {x.author && <span className="text-ink-3">· {x.author}</span>}
             </span>
@@ -188,7 +188,6 @@ function Editor({ item, kind, onClose, onSaved }: { item?: Item; kind: ContentKi
   return (
     <Dialog
       wide
-      icon="edit"
       title={`${item ? L("تحرير", "Edit") : L("جديد", "New")}: ${L(...KIND[kind])}`}
       onClose={onClose}
       footer={
@@ -274,7 +273,6 @@ export function ContentPanel() {
   return (
     <Card
       title={L("المحتوى", "Content")}
-      icon="learn"
       actions={
         <button className="btn" onClick={() => setEdit("new")}>
           <Icon name="plus" size={15} />
@@ -343,7 +341,7 @@ export function ContentPanel() {
                   onChange={() => setPicked(picked.includes(i.id) ? picked.filter((x) => x !== i.id) : [...picked, i.id])}
                 />
               )}
-              <button className="min-w-0 flex-1 text-start hover:text-accent-ink" onClick={() => setEdit(i)}>
+              <button className="min-w-0 flex-1 text-start hover:underline" onClick={() => setEdit(i)}>
                 <span className="block truncate font-medium">{T(i.draft.title)}</span>
                 <span className="text-xs text-ink-3">
                   {L(...KIND[i.draft.kind])} · v{i.version} · {d.date(i.updatedAt)}
@@ -371,7 +369,7 @@ export function ContentPanel() {
           ))}
         </ul>
       ) : (
-        <Empty icon="learn" title={L("لا عناصر بهذه الشروط", "Nothing matches")} />
+        <Empty title={L("لا عناصر بهذه الشروط", "Nothing matches")} />
       )}
       {edit && (
         <Editor

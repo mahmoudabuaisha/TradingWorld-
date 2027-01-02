@@ -144,7 +144,7 @@ export function Attachments({ ids, onChange }: { ids: string[]; onChange?: (ids:
             <button
               type="button"
               onClick={() => void open(id)}
-              className="grid h-20 w-full place-items-center text-accent"
+              className="grid h-20 w-full place-items-center text-ink-2"
               aria-label={names[id].name}
             >
               <Icon name="file" size={26} />
@@ -152,7 +152,7 @@ export function Attachments({ ids, onChange }: { ids: string[]; onChange?: (ids:
           ) : (
             <FileImage id={id} alt={names[id]?.name ?? ""} className="h-20 w-full" onClick={() => void open(id)} />
           )}
-          <p className="truncate px-1.5 py-1 text-[11px] text-ink-3">{names[id]?.name ?? "…"}</p>
+          <p className="truncate px-1.5 py-1 text-xs text-ink-3">{names[id]?.name ?? "…"}</p>
           {onChange && (
             <button
               type="button"

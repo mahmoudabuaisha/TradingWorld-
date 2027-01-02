@@ -31,22 +31,25 @@ export function SymbolSelect({
   value,
   onChange,
   optional,
+  none = "—",
   id,
   label,
 }: {
   value: string;
   onChange: (s: string) => void;
   optional?: boolean;
+  /** what an empty choice means here, e.g. "All instruments" */
+  none?: string;
   id?: string;
   label?: string;
 }) {
   const { ar } = useL();
   return (
     <select id={id} className="input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {optional && <option value="">—</option>}
+      {optional && <option value="">{none}</option>}
       {DEFAULT_INSTRUMENTS.map((i) => (
         <option key={i.symbol} value={i.symbol}>
-          {i.symbol} · {ar ? i.nameAr : i.name}
+          {i.symbol} {ar ? i.nameAr : i.name}
         </option>
       ))}
     </select>
@@ -90,7 +93,7 @@ export function Fields({
         if (f.when && !f.when(data)) return null;
         if (f.type === "heading")
           return (
-            <h3 key={f.name} className="mt-2 border-b border-hair pb-1 text-sm font-semibold text-accent-ink sm:col-span-2">
+            <h3 key={f.name} className="mt-2 border-b border-hair pb-1 text-sm font-semibold text-ink sm:col-span-2">
               {L(...f.label)}
             </h3>
           );

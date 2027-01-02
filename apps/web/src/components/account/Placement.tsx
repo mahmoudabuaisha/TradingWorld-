@@ -16,7 +16,6 @@ export function PlacementDialog({ onClose, onDone }: { onClose: () => void; onDo
   return (
     <Dialog
       wide
-      icon="target"
       title={L("اختبار تحديد المستوى", "Placement test")}
       onClose={onClose}
       footer={
@@ -41,8 +40,8 @@ export function PlacementDialog({ onClose, onDone }: { onClose: () => void; onDo
     >
       {res ? (
         <div className="space-y-4">
-          <div className="matte flex items-center gap-4 p-4">
-            <span className="num text-4xl font-semibold text-accent-ink">{res.score}%</span>
+          <div className="flex items-center gap-4 border-y border-hair py-4">
+            <span className="num text-4xl font-semibold text-ink">{res.score}%</span>
             <div>
               <p className="font-semibold">
                 {L("المستوى المقترح", "Suggested level")}: {L(...LEVEL[res.suggested])}
@@ -60,7 +59,7 @@ export function PlacementDialog({ onClose, onDone }: { onClose: () => void; onDo
               <p className="mb-2 text-sm font-semibold">{L("ما يستحق المراجعة", "Worth reviewing")}</p>
               <ul className="space-y-2">
                 {PLACEMENT.filter((q) => res.wrong.includes(q.id)).map((q) => (
-                  <li key={q.id} className="raised p-3 text-sm">
+                  <li key={q.id} className="py-3 text-sm border-b border-hair">
                     <p>{T(q.text)}</p>
                     <p className="mt-1 text-up-ink">{T(q.options[q.answer]!)}</p>
                   </li>
@@ -106,15 +105,15 @@ export function PlacementCard() {
   if (!token) return null;
   const me = q.items[0]?.data;
   return (
-    <Card title={L("مستواك", "Your level")} icon="target" actions={me?.level && <Badge tone="gold">{L(...LEVEL[me.level])}</Badge>}>
+    <Card title={L("مستواك", "Your level")} actions={me?.level && <Badge>{L(...LEVEL[me.level])}</Badge>}>
       {me?.test ? (
         <p className="text-sm text-ink-2">
-          {L("آخر اختبار", "Last test")}: <span className="num">{me.test.score}%</span> · {d.date(me.test.at)}
+          {L("آخر اختبار", "Last test")}: <bdi className="num">{me.test.score}%</bdi> <bdi>{d.date(me.test.at)}</bdi>
         </p>
       ) : (
         <Note>{L("اختبار قصير من تسعة أسئلة يقترح نقطة البداية المناسبة.", "A short nine-question test suggests where to start.")}</Note>
       )}
-      <button className="btn-line mt-3 w-full" onClick={() => setOpen(true)}>
+      <button className="btn-line mt-3" onClick={() => setOpen(true)}>
         {me?.test ? L("إعادة الاختبار", "Retake the test") : L("حدّد مستواي", "Find my level")}
       </button>
       {open && <PlacementDialog onClose={() => setOpen(false)} onDone={() => void q.reload()} />}

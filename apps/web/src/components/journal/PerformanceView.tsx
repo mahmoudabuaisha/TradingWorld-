@@ -4,7 +4,23 @@ import { MIN_SAMPLE, type Bucket, type Performance } from "@tradingworld/shared"
 import { useApi } from "@/hooks/useApi";
 import { useApp } from "@/store/useApp";
 import { LineChart } from "../ui/charts";
-import { Card, Empty, Failed, fmt, Loading, money, Note, PageHead, Private, Segments, signClass, signTone, Stat, useL } from "../ui/kit";
+import {
+  Card,
+  Empty,
+  Failed,
+  fmt,
+  Loading,
+  money,
+  Note,
+  PageHead,
+  Private,
+  Segments,
+  signClass,
+  signTone,
+  Stat,
+  Stats,
+  useL,
+} from "../ui/kit";
 import { ModeTabs, type Mode } from "./JournalView";
 import { SESSION_WORDS, type DemoAcc } from "./trades";
 
@@ -119,7 +135,6 @@ export function PerformancePanel({ compact }: { compact?: boolean }) {
       ) : !p.n ? (
         <Card>
           <Empty
-            icon="trend"
             title={L("لا صفقات مغلقة هنا", "No closed trades here")}
             text={L(
               "تظهر الأرقام بعد أول صفقة مغلقة. لا نعرض أرقامًا افتراضية.",
@@ -137,7 +152,7 @@ export function PerformancePanel({ compact }: { compact?: boolean }) {
               )}
             </Note>
           )}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stats>
             <Stat
               label={L("عدد الصفقات", "Trades")}
               value={<span className="num">{p.n}</span>}
@@ -194,9 +209,9 @@ export function PerformancePanel({ compact }: { compact?: boolean }) {
                 />
               </>
             )}
-          </div>
+          </Stats>
           {p.curve.length > 1 && (
-            <Card title={L("منحنى النتائج", "Result curve")} icon="trend">
+            <Card title={L("منحنى النتائج", "Result curve")}>
               <LineChart
                 points={p.curve.map((c) => ({ t: c.t * 1000, value: c.value }))}
                 unit={p.curveUnit === "R" ? "R" : unit}
@@ -206,7 +221,7 @@ export function PerformancePanel({ compact }: { compact?: boolean }) {
               />
             </Card>
           )}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
             {(
               [
                 [p.bySymbol, L("حسب الأصل", "By instrument")],
@@ -221,7 +236,7 @@ export function PerformancePanel({ compact }: { compact?: boolean }) {
             ))}
           </div>
           {p.mistakes.length > 0 && (
-            <Card title={L("الأخطاء المتكررة", "Repeated mistakes")} icon="warning">
+            <Card title={L("الأخطاء المتكررة", "Repeated mistakes")}>
               <div className="flex flex-wrap gap-2">
                 {p.mistakes.map((m) => (
                   <span key={m.key} className="chip">
@@ -241,7 +256,6 @@ export function PerformanceView() {
   return (
     <Private>
       <PageHead
-        icon="trend"
         title={L("الأداء", "Performance")}
         sub={L(
           "صافي النتائج وR والتراجع والالتزام، محسوبة من سجلك مباشرة. الحقيقي والتجريبي لا يُجمعان أبدًا.",

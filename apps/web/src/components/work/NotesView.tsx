@@ -129,7 +129,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="edit"
         title={L("الملاحظات", "Notes")}
         sub={L(
           "محرر واحد لكل ما تكتبه، بمرفقات ووسوم وربط بأي صفقة أو تحليل أو درس.",
@@ -143,7 +142,7 @@ function Inner() {
         }
       />
       {!!q.error && <Failed error={q.error} retry={() => void q.reload()} />}
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[320px_1fr]">
         <div className={open ? "hidden lg:block" : ""}>
           <input
             className="input mb-2"
@@ -168,11 +167,11 @@ function Inner() {
                 <li key={r.id}>
                   <button className={`tile w-full text-start ${id === r.id ? "sel" : ""}`} onClick={() => setId(r.id)}>
                     <span className="flex items-center gap-2 font-semibold">
-                      {r.data.pinned && <Icon name="pin" size={13} className="text-accent" />}
+                      {r.data.pinned && <Icon name="pin" size={13} className="text-ink-2" />}
                       <span className="truncate">{r.data.title}</span>
                     </span>
                     <span className="mt-1 line-clamp-2 block text-xs text-ink-2">{r.data.body}</span>
-                    <span className="mt-1.5 block text-[11px] text-ink-3">
+                    <span className="mt-1.5 block text-xs text-ink-3">
                       {d.date(r.updatedAt)} {r.data.folder && `· ${r.data.folder}`}
                     </span>
                   </button>
@@ -188,9 +187,8 @@ function Inner() {
           {open && (id === "new" || cur) ? (
             <Editor key={cur ? `${cur.id}${cur.version}` : "new"} r={cur} q={q} onDone={setId} />
           ) : (
-            <div className="card">
+            <div className="border-t border-hair">
               <Empty
-                icon="edit"
                 title={q.items.length ? L("اختر ملاحظة", "Choose a note") : L("لا ملاحظات بعد", "No notes yet")}
                 text={L("كل حفظ إصدار تستطيع الرجوع إليه.", "Every save is a version you can return to.")}
               />

@@ -86,8 +86,8 @@ export function SessionStrip({ now, tz, split = 12 }: { now: number; tz: string;
         true,
       )}
       <div className="grid grid-cols-[96px_1fr] gap-2 sm:grid-cols-[130px_1fr]">
-        <span className="text-[11px] text-ink-3">{L("بتوقيتك", "Your time")}</span>
-        <div className="num flex justify-between text-[10px] text-ink-3" dir="ltr">
+        <span className="text-xs text-ink-3">{L("بتوقيتك", "Your time")}</span>
+        <div className="num flex justify-between text-xs text-ink-3" dir="ltr">
           {[0, 6, 12, 18, 24].map((h) => (
             <span key={h}>{String(h).padStart(2, "0")}:00</span>
           ))}
@@ -163,9 +163,9 @@ export function TradingClock() {
       />
     );
     return (
-      <div key={zone + label} className={`card flex items-center gap-4 p-4 ${big ? "sm:col-span-2" : ""}`}>
+      <div key={zone + label} className={`flex items-center gap-4 ${big ? "sm:col-span-2" : "border-t border-hair pt-4"}`}>
         <svg width={big ? 116 : 72} height={big ? 116 : 72} viewBox="0 0 100 100" aria-hidden="true" className="flex-none">
-          <circle cx={50} cy={50} r={47} fill="var(--field)" stroke="var(--accent-line)" strokeWidth={2} />
+          <circle cx={50} cy={50} r={47} fill="var(--field)" stroke="var(--line-control)" strokeWidth={2} />
           {Array.from({ length: 12 }, (_, i) => (
             <line
               key={i}
@@ -179,8 +179,8 @@ export function TradingClock() {
           ))}
           {hand(h, 24, 3.6, "var(--ink)")}
           {hand(m, 34, 2.4, "var(--ink)")}
-          {hand(s, 38, 1, "var(--accent)")}
-          <circle cx={50} cy={50} r={3} fill="var(--accent)" />
+          {hand(s, 38, 1, "var(--ink)")}
+          <circle cx={50} cy={50} r={3} fill="var(--ink)" />
         </svg>
         <div className="min-w-0">
           <p className="truncate text-sm text-ink-2">{label}</p>
@@ -196,19 +196,18 @@ export function TradingClock() {
   };
   return (
     <>
-      <PageHead icon="clock" title={L("ساعة التداول", "Trading clock")} sub={d.day(now)} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <PageHead title={L("ساعة التداول", "Trading clock")} sub={d.day(now)} />
+      <div className="grid gap-x-8 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
         {face(`${L("توقيتك", "Your time")} · ${tz.split("/").pop()!.replace(/_/g, " ")}`, tz, true)}
         {face("UTC", "UTC", true)}
         {FX_SESSIONS.map((s) => face(T(s.name), s.tz))}
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_2fr]">
-        <Card title={L("العدّاد", "Countdown")} icon="timer">
+        <Card title={L("العدّاد", "Countdown")}>
           <NextSession now={now} />
         </Card>
         <Card
           title={L("جلسات اليوم", "Today's sessions")}
-          icon="sun"
           actions={
             <Link className="btn-ghost" href="/tools/sessions">
               {L("التفاصيل", "Details")}
@@ -220,7 +219,7 @@ export function TradingClock() {
       </div>
       <p className="mt-3 text-xs text-ink-3">
         {L("المنطقة الزمنية تُضبط من", "Set your time zone in")}{" "}
-        <Link className="text-accent-ink underline" href="/settings">
+        <Link className="underline" href="/settings">
           {L("الإعدادات", "Settings")}
         </Link>
         .
@@ -245,15 +244,14 @@ export function SessionsView() {
   return (
     <>
       <PageHead
-        icon="sun"
         title={L("الجلسات", "Sessions")}
         sub={L(
           "سيدني وطوكيو ولندن ونيويورك. الأوقات تُحسب من توقيت كل مدينة، فالتوقيت الصيفي مضبوط تلقائيًا.",
           "Sydney, Tokyo, London and New York, worked out from each city's own clock, so summer time is always right.",
         )}
       />
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <Card title={`${L("اليوم بتوقيتك", "Today in your time")} · ${tz}`} icon="sun">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[2fr_1fr]">
+        <Card title={`${L("اليوم بتوقيتك", "Today in your time")} · ${tz}`}>
           <SessionStrip now={now} tz={tz} split={split} />
           {token && (
             <label className="mt-4 flex flex-wrap items-center gap-2 border-t border-hair pt-3 text-sm text-ink-2">
@@ -274,11 +272,11 @@ export function SessionsView() {
             </label>
           )}
         </Card>
-        <Card title={L("الآن", "Now")} icon="timer">
+        <Card title={L("الآن", "Now")}>
           <NextSession now={now} />
         </Card>
       </div>
-      <Card className="mt-4" title={L("مواعيد كل جلسة", "Session times")} icon="clock" pad={false}>
+      <Card className="mt-4" title={L("مواعيد كل جلسة", "Session times")} pad={false}>
         <div className="overflow-x-auto">
           <table className="table">
             <thead>
@@ -322,10 +320,10 @@ export function SessionsView() {
           </table>
         </div>
       </Card>
-      <Card className="mt-4" title={L("عطل السوق الأمريكي القادمة", "Coming US market holidays")} icon="calendar">
+      <Card className="mt-4" title={L("عطل السوق الأمريكي القادمة", "Coming US market holidays")}>
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {holidays.map((h) => (
-            <li key={h.date} className="raised flex justify-between gap-2 px-3 py-2 text-sm">
+            <li key={h.date} className="flex justify-between gap-2 py-2 text-sm border-b border-hair">
               {T(h.name)}
               <span className="text-xs text-ink-3">{d.plain(h.date)}</span>
             </li>

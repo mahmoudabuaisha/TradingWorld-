@@ -33,7 +33,6 @@ export function MemoryView() {
     <Private>
       <Board
         kind="memory"
-        icon="brain"
         title={["ذاكرة المتداول", "Trader memory"]}
         sub={[
           "دروسك وأخطاؤك وتفضيلاتك. كلها خاصة بك، ولا يقرأ المساعد إلا ما تسمح به عنصرًا بعنصر.",
@@ -85,9 +84,9 @@ export function MemoryView() {
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone={r.data.kind === "mistake" ? "down" : "gold"}>{L(...MEM[r.data.kind])}</Badge>
               {r.data.symbol && <span className="chip">{r.data.symbol}</span>}
-              {r.data.pinned && <Icon name="pin" size={14} className="text-accent" />}
+              {r.data.pinned && <Icon name="pin" size={14} className="text-ink-2" />}
               <button
-                className={`chip ms-auto ${r.data.useForAi ? "text-accent-ink" : ""}`}
+                className={`chip ms-auto ${r.data.useForAi ? "text-ink" : ""}`}
                 aria-pressed={r.data.useForAi}
                 onClick={() => void run(() => q.save({ ...r.data, useForAi: !r.data.useForAi }, r))}
               >
@@ -124,7 +123,6 @@ export function LessonsView() {
     <Private>
       <Board
         kind="lesson"
-        icon="learn"
         title={["التعلّم من الصفقات", "Learning from trades"]}
         sub={[
           "حوّل كل خطأ إلى قاعدة وتمرين. الدرس لا يُعتمد إلا بقرارك.",
@@ -181,7 +179,7 @@ export function LessonsView() {
                 {!r.data.approved && <Badge>{L("بانتظار اعتمادك", "Awaiting your approval")}</Badge>}
               </div>
               <h3 className="mt-2 font-semibold">{r.data.title}</h3>
-              {r.data.rule && <p className="mt-1 text-sm text-accent-ink">{r.data.rule}</p>}
+              {r.data.rule && <p className="mt-1 text-sm text-ink">{r.data.rule}</p>}
               <p className="mt-1 line-clamp-3 text-sm text-ink-2">{r.data.next || r.data.mistake}</p>
               {r.data.exercise && (
                 <p className="mt-2 text-xs text-ink-3">
@@ -244,7 +242,6 @@ export function GoalsView() {
     <Private>
       <Board
         kind="goal"
-        icon="target"
         title={["الأهداف", "Goals"]}
         sub={[
           "أهداف تُقاس بما تفعله: دروس ومراجعات والتزام. لا أهداف ربح، لأن النتيجة ليست بيدك.",

@@ -38,7 +38,7 @@ function Pad() {
   };
   const key = (k: string) => (k === "=" ? eq() : k === "C" ? setSrc("") : k === "⌫" ? setSrc(src.slice(0, -1)) : setSrc(src + k));
   return (
-    <Card title={L("الحاسبة", "Calculator")} icon="tools">
+    <Card title={L("الحاسبة", "Calculator")}>
       <input
         className="input num !block text-lg"
         dir="ltr"
@@ -48,7 +48,7 @@ function Pad() {
         aria-label={L("العملية", "Expression")}
         placeholder="(2650 − 2645) × 100"
       />
-      <p className={`num my-2 min-h-[28px] text-end text-xl font-semibold ${r.ok ? "text-accent-ink" : "text-sm text-ink-3"}`}>
+      <p className={`num my-2 min-h-[28px] text-end text-xl font-semibold ${r.ok ? "text-ink" : "text-sm text-ink-3"}`}>
         {r.ok
           ? r.value.toLocaleString("en-US", { maximumFractionDigits: 10 })
           : src
@@ -123,7 +123,7 @@ function Trading() {
     }
   }
   return (
-    <Card title={L("حسابات المتداول", "Trader's sums")} icon="scale">
+    <Card title={L("حسابات المتداول", "Trader's sums")}>
       <Segments
         label={L("الحساب", "Calculation")}
         value={tab}
@@ -179,7 +179,7 @@ function Trading() {
       </div>
       {r ? (
         <div className="matte mt-4 p-3">
-          <p className="num text-2xl font-semibold text-accent-ink">
+          <p className="num text-2xl font-semibold text-ink">
             {r.value}
             {unit}
           </p>
@@ -245,11 +245,10 @@ export function CalculatorView() {
   return (
     <>
       <PageHead
-        icon="tools"
         title={L("الحاسبة العامة", "Calculator")}
         sub={L("التغير والتعويض وR ومتوسط السعر، مع خطوات الحساب.", "Change, recovery, R and average price, with the working shown.")}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
         <Trading />
         <Pad />
       </div>
@@ -313,15 +312,14 @@ export function ConverterView() {
   return (
     <>
       <PageHead
-        icon="clock"
         title={L("محول الوقت", "Time converter")}
         sub={L(
           "يحسب الفرق حسب التاريخ الذي تختاره، فيراعي التوقيت الصيفي في كل بلد.",
           "Works out the difference for the date you pick, so summer time is right in every country.",
         )}
       />
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
-        <Card title={L("الوقت الأصلي", "Original time")} icon="calendar">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[360px_1fr]">
+        <Card title={L("الوقت الأصلي", "Original time")}>
           <div className="space-y-3">
             <Field label={L("التاريخ والساعة", "Date and time")}>
               <input className="input" type="datetime-local" value={val} onChange={(e) => setAt(e.target.value)} />
@@ -339,10 +337,10 @@ export function ConverterView() {
             />
           </div>
         </Card>
-        <Card title={L("في المناطق الأخرى", "Elsewhere")} icon="clock">
+        <Card title={L("في المناطق الأخرى", "Elsewhere")}>
           <ul className="grid gap-3 sm:grid-cols-2">
             {r.rows.map((x) => (
-              <li key={x.tz} className="raised flex items-center justify-between gap-3 p-3">
+              <li key={x.tz} className="flex items-center justify-between gap-3 py-3 border-b border-hair">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold" dir="ltr">
                     {x.tz.replace(/_/g, " ")}

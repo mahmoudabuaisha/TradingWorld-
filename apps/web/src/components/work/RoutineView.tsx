@@ -203,7 +203,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="calendar"
         title={L("الروتين", "Routine")}
         sub={L(
           "مهامك قبل الجلسة وأثناءها وبعدها، متكررة ومرتبطة بأهدافك.",
@@ -246,7 +245,6 @@ function Inner() {
       {!r.tasks.items.length ? (
         <Card>
           <Empty
-            icon="calendar"
             title={L("لا روتين بعد", "No routine yet")}
             text={L(
               "ابدأ بأربع مهام أساسية وعدّلها كما يناسبك، أو أضف مهمتك الأولى.",
@@ -288,12 +286,12 @@ function Inner() {
           />
         </Card>
       ) : view === "day" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
           {(Object.keys(PHASE) as (keyof typeof PHASE)[]).map((p) => {
             const list = r.due(date).filter((t) => t.data.phase === p);
             if (!list.length && p === "any") return null;
             return (
-              <Card key={p} title={L(...PHASE[p])} icon="calendar">
+              <Card key={p} title={L(...PHASE[p])}>
                 {list.length ? (
                   <ul className="divide-y divide-hair">
                     {list.map((t) => (
@@ -317,11 +315,11 @@ function Inner() {
               <button
                 key={x}
                 onClick={() => (setDate(x), setView("day"))}
-                className={`tile min-h-[74px] !p-2 text-start align-top ${x === today ? "!border-accent" : ""} ${off ? "opacity-40" : ""}`}
+                className={`tile min-h-[74px] !p-2 text-start align-top ${x === today ? "!border-control" : ""} ${off ? "opacity-40" : ""}`}
               >
                 <span className="num text-xs font-semibold">{+x.slice(8)}</span>
                 {list.length > 0 && (
-                  <span className={`mt-1 block text-[11px] ${ok === list.length ? "text-up-ink" : "text-ink-2"}`}>
+                  <span className={`mt-1 block text-xs ${ok === list.length ? "text-up-ink" : "text-ink-2"}`}>
                     <span className="num">
                       {ok}/{list.length}
                     </span>
@@ -330,7 +328,7 @@ function Inner() {
                 {view === "week" && (
                   <span className="mt-1 hidden space-y-0.5 sm:block">
                     {list.slice(0, 5).map((t) => (
-                      <span key={t.id} className="block truncate text-[11px] text-ink-2">
+                      <span key={t.id} className="block truncate text-xs text-ink-2">
                         {t.data.title}
                       </span>
                     ))}

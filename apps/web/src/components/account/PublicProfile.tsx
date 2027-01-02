@@ -5,13 +5,11 @@ import { call } from "@/lib/client";
 import { useApi } from "@/hooks/useApi";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Avatar, FileImage } from "../ui/files";
 import { Badge, Card, confirm, Empty, Failed, Loading, Note, useAction, useDates, useL } from "../ui/kit";
 import { ReportDialog } from "../community/posts";
 import { LEVEL } from "../learn/library";
 import { SESSION_WORDS } from "../journal/trades";
-import { EarthCover } from "./EarthCover";
 
 interface Pub {
   profile: {
@@ -57,35 +55,30 @@ export function PublicProfile({ name }: { name: string }) {
     ...(id?.timeframes ?? []),
   ];
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-[860px] space-y-8">
       {mine && (
-        <Note tone="gold">
+        <Note>
           {L("هكذا يرى الآخرون ملفك. ما لا يظهر هنا يبقى خاصًا.", "This is how others see you. What isn't here stays private.")}{" "}
           <Link className="underline" href="/profile?tab=security">
             {L("تحكّم بما يظهر", "Choose what shows")}
           </Link>
         </Note>
       )}
-      <section className="card relative overflow-hidden border-accent-line">
-        <div className="absolute inset-0">
-          {p.cover ? <FileImage id={p.cover} alt="" className="h-full w-full object-cover opacity-60" /> : <EarthCover />}
-        </div>
-        <div className="absolute inset-0 bg-panel/50" />
-        <div className="relative flex flex-wrap items-center gap-5 p-6">
-          <span className="rounded-full ring-2 ring-accent">
-            <Avatar name={p.displayName} file={p.avatar} size={96} />
-          </span>
+      <section>
+        {p.cover && <FileImage id={p.cover} alt="" className="mb-4 h-28 w-full rounded object-cover md:h-40" />}
+        <div className="flex flex-wrap items-center gap-5">
+          <Avatar name={p.displayName} file={p.avatar} size={72} />
           <div className="min-w-0 flex-1">
             <h1 className="flex items-center gap-2 text-2xl font-semibold">
               {p.displayName}
-              {p.verified && <Icon name="check" size={18} className="text-accent" />}
+              {p.verified && <Icon name="check" size={18} className="text-ink-2" />}
             </h1>
             <p className="text-ink-2" dir="ltr">
               @{p.username}
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
               {p.level && (
-                <Badge tone="gold">
+                <Badge>
                   {L("المستوى", "Level")}: {L(...LEVEL[p.level])}
                 </Badge>
               )}
@@ -142,13 +135,13 @@ export function PublicProfile({ name }: { name: string }) {
           )}
         </div>
       </section>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
         {(p.bio || p.links?.length) && (
-          <Card title={L("نبذة", "About")} icon="user">
+          <Card title={L("نبذة", "About")}>
             {p.bio && <p className="whitespace-pre-line text-sm leading-7">{p.bio}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {p.links?.map((x) => (
-                <a key={x.url} className="chip hover:border-accent" href={x.url} target="_blank" rel="noopener noreferrer nofollow">
+                <a key={x.url} className="chip hover:border-control" href={x.url} target="_blank" rel="noopener noreferrer nofollow">
                   <Icon name="link" size={12} />
                   {x.label}
                 </a>
@@ -157,11 +150,10 @@ export function PublicProfile({ name }: { name: string }) {
           </Card>
         )}
         {id && (
-          <Card title={L("الهوية التداولية", "Trading identity")} icon="card">
+          <Card title={L("الهوية التداولية", "Trading identity")}>
             <div className="flex flex-wrap gap-1.5">
               {id.assets?.map((s) => (
                 <span key={s} className="chip">
-                  <AssetIcon symbol={s} size={14} />
                   {s}
                 </span>
               ))}
@@ -174,11 +166,10 @@ export function PublicProfile({ name }: { name: string }) {
           </Card>
         )}
         {p.watchlist && (
-          <Card title={L("قائمة المتابعة", "Watchlist")} icon="eye">
+          <Card title={L("قائمة المتابعة", "Watchlist")}>
             <div className="flex flex-wrap gap-1.5">
               {p.watchlist.map((s) => (
-                <Link key={s} className="chip hover:border-accent" href={`/chart?symbol=${s}`}>
-                  <AssetIcon symbol={s} size={14} />
+                <Link key={s} className="chip hover:border-control" href={`/chart?symbol=${s}`}>
                   {s}
                 </Link>
               ))}
@@ -186,7 +177,7 @@ export function PublicProfile({ name }: { name: string }) {
           </Card>
         )}
         {(p.achievements || p.learning) && (
-          <Card title={L("التعلم والإنجازات", "Learning and achievements")} icon="trophy">
+          <Card title={L("التعلم والإنجازات", "Learning and achievements")}>
             {p.learning && (
               <p className="mb-2 text-sm">
                 {L("دروس مكتملة", "Lessons done")}: <b className="num">{p.learning.completed}</b>
@@ -204,11 +195,11 @@ export function PublicProfile({ name }: { name: string }) {
         )}
       </div>
       {!!p.posts?.length && (
-        <Card title={L("المنشورات", "Posts")} icon="chat">
+        <Card title={L("المنشورات", "Posts")}>
           <ul className="divide-y divide-hair">
             {p.posts.map((x) => (
               <li key={x.id}>
-                <Link className="flex justify-between gap-3 py-2.5 hover:text-accent-ink" href={`/community?post=${x.id}`}>
+                <Link className="flex justify-between gap-3 py-2.5 hover:underline" href={`/community?post=${x.id}`}>
                   <span className="truncate">{x.title || x.body.slice(0, 90)}</span>
                   <span className="text-xs text-ink-3">{d.date(x.createdAt)}</span>
                 </Link>
@@ -220,7 +211,6 @@ export function PublicProfile({ name }: { name: string }) {
       {!p.shows.length && (
         <Card>
           <Empty
-            icon="lock"
             title={L("ملف خاص", "Private profile")}
             text={L("لم يختر صاحب الملف إظهار تفاصيل.", "This member hasn't chosen to show details.")}
           />

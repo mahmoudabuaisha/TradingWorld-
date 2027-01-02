@@ -148,7 +148,6 @@ function Detail({ r, onClose, onEdit, onVersions }: { r: Rec<"setup">; onClose: 
   return (
     <Dialog
       title={x.name}
-      icon="target"
       wide
       onClose={onClose}
       footer={
@@ -165,7 +164,7 @@ function Detail({ r, onClose, onEdit, onVersions }: { r: Rec<"setup">; onClose: 
       }
     >
       <div className="space-y-4">
-        <Card title={L("هل النموذج مكتمل الآن؟", "Is the setup complete right now?")} icon="check">
+        <Card title={L("هل النموذج مكتمل الآن؟", "Is the setup complete right now?")}>
           <ul className="space-y-1">
             {x.conditions.map((c) => (
               <li key={c.id}>
@@ -235,7 +234,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="target"
         title={L("نماذج الفرص", "Setups")}
         sub={L(
           "قوالب مرتبطة باستراتيجيتك، بقائمة شروط وأمثلة نجاح وفشل من صفقاتك.",
@@ -243,7 +241,7 @@ function Inner() {
         )}
         actions={make}
       />
-      <Card title={L("ابدأ من قالب", "Start from a template")} icon="copy" className="mb-4">
+      <Card title={L("ابدأ من قالب", "Start from a template")} className="mb-4">
         <div className="flex flex-wrap gap-2">
           {TEMPLATES.map((t) => (
             <button
@@ -270,15 +268,14 @@ function Inner() {
         find={(d) => `${d.name} ${d.market} ${d.tags.join(" ")}`}
         empty={
           <Empty
-            icon="target"
             title={L("لا نماذج بعد", "No setups yet")}
             text={L("اختر قالبًا من الأعلى أو ابدأ من الصفر.", "Pick a template above or start from nothing.")}
             action={make}
           />
         }
         render={(r) => (
-          <article className="card flex h-full flex-col p-4">
-            <button className="text-start font-semibold hover:text-accent-ink" onClick={() => setId(r.id)}>
+          <article className="flex h-full flex-col border-t border-hair pb-2 pt-3">
+            <button className="text-start font-semibold hover:underline" onClick={() => setId(r.id)}>
               {r.data.name}
             </button>
             <p className="mt-1 line-clamp-2 flex-1 text-sm text-ink-2">{r.data.context}</p>

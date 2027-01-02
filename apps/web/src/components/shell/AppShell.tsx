@@ -12,6 +12,7 @@ import { ConfirmHost, Loading, Toasts } from "../ui/kit";
 import { ConflictHost } from "../ui/ConflictHost";
 import { TimerHost } from "../tools/TimerHost";
 import { usePrefsSync } from "@/hooks/usePrefsSync";
+import { useOnline } from "@/hooks/useOnline";
 
 /** The frame of every page: the trading day on top, the menu on the start side, the bar, the page, the disclaimer under it. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -19,6 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [cmdOpen, setCmdOpen] = useState(false);
   usePrefsSync();
+  const online = useOnline();
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -57,6 +59,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Rail />
         <div className="flex min-w-0 flex-1 flex-col">
           <SheetBar onSearch={() => setCmdOpen(true)} />
+          {!online && (
+            <p role="status" className="border-b border-hair bg-warn-wash px-3 py-2 text-sm text-warn-ink md:px-6">
+              {locale === "ar"
+                ? "لا يوجد اتصال. الأسعار المعروضة متوقفة عند آخر قراءة، وتعود وحدها مع عودة الاتصال."
+                : "No connection. Prices on screen stopped at their last reading and resume when you are back online."}
+            </p>
+          )}
           <main id="main" key={pathname} className="mx-auto w-full max-w-[1680px] flex-1 px-3 py-4 md:px-6 md:py-6">
             <Suspense fallback={<Loading />}>{children}</Suspense>
           </main>

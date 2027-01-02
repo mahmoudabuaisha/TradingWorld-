@@ -5,7 +5,6 @@ import { useApi } from "@/hooks/useApi";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { Icon, type IconName } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Bar, Card, Empty, Loading, PageHead, Private, useDates, useL } from "../ui/kit";
 import { SideBadge, TradeDialog, type Trade } from "./trades";
 
@@ -67,7 +66,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="link"
         title={L("ربط الصفقة", "Trade links")}
         sub={L(
           "من التحليل إلى السيناريو إلى الصفقة إلى المراجعة، بالإصدار الذي كان وقت القرار.",
@@ -77,7 +75,6 @@ function Inner() {
       {!trades.length ? (
         <Card>
           <Empty
-            icon="link"
             title={L("لا صفقات لربطها", "No trades to link")}
             action={
               <Link className="btn" href="/journal">
@@ -87,15 +84,14 @@ function Inner() {
           />
         </Card>
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-hair border-t border-hair">
           {trades.slice(0, 100).map((t) => {
             const s = steps(t);
             const n = s.filter((x) => x.label).length;
             return (
-              <li key={t.id} className="card p-4">
+              <li key={t.id} className="py-4">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <AssetIcon symbol={t.symbol} size={30} />
-                  <Link className="font-semibold hover:text-accent-ink" href={`/journal?id=${t.id}`}>
+                  <Link className="font-semibold hover:underline" href={`/journal?id=${t.id}`}>
                     {t.symbol}
                   </Link>
                   <SideBadge side={t.direction} />
@@ -113,25 +109,22 @@ function Inner() {
                     {L("إكمال الربط", "Complete links")}
                   </button>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+                <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-3 xl:grid-cols-6">
                   {s.map((x) => {
                     const body = (
                       <>
-                        <span className="flex items-center gap-1.5 text-xs text-ink-3">
-                          <Icon name={x.icon} size={13} />
-                          {x.name}
-                        </span>
+                        <span className="block text-xs text-ink-3">{x.name}</span>
                         <span className={`mt-0.5 block truncate text-sm ${x.label ? "" : "text-ink-3"}`}>
                           {x.label ?? L("غير مربوط", "Not linked")}
                         </span>
                       </>
                     );
                     return x.label && x.url ? (
-                      <Link key={x.name} href={x.url} className="tile !border-accent-line !p-2.5">
+                      <Link key={x.name} href={x.url} className="min-w-0 underline-offset-4 hover:underline">
                         {body}
                       </Link>
                     ) : (
-                      <div key={x.name} className="tile border-dashed !p-2.5">
+                      <div key={x.name} className="min-w-0">
                         {body}
                       </div>
                     );

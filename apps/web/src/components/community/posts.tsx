@@ -8,7 +8,6 @@ import { useParam } from "@/hooks/useParam";
 import { useRecords } from "@/hooks/useRecords";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Attachments, Avatar, FileImage } from "../ui/files";
 import {
   Badge,
@@ -21,6 +20,7 @@ import {
   Loading,
   Note,
   PageHead,
+  Segments,
   TagsInput,
   useAction,
   useDates,
@@ -77,15 +77,15 @@ export function Who({ a, at }: { a: Author; at?: number }) {
   const badge = a.role && STAFF[a.role];
   const body = (
     <>
-      <Avatar name={a.displayName} file={a.avatar} size={38} />
+      <Avatar name={a.displayName} file={a.avatar} size={32} />
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-sm font-semibold">
           <span className="truncate">{a.displayName}</span>
-          {a.verified && <Icon name="check" size={13} className="text-accent" />}
-          {badge && <Badge tone="gold">{L(...badge)}</Badge>}
+          {a.verified && <Icon name="check" size={13} className="text-ink-2" />}
+          {badge && <Badge>{L(...badge)}</Badge>}
         </span>
-        <span className="block text-xs text-ink-3">
-          {a.username && `@${a.username}`} {at ? `· ${d.full(at)}` : ""}
+        <span className="flex flex-wrap gap-x-2 text-xs text-ink-2">
+          {a.username && <bdi dir="ltr">@{a.username}</bdi>} {at ? <bdi>{d.full(at)}</bdi> : null}
         </span>
       </span>
     </>
@@ -107,7 +107,6 @@ export function ReportDialog({ target, id, onClose }: { target: ReportTarget; id
   return (
     <Dialog
       title={L("إبلاغ", "Report")}
-      icon="flag"
       onClose={onClose}
       footer={
         <button
@@ -186,7 +185,6 @@ export function Composer({
     <Dialog
       wide
       title={L("منشور جديد", "New post")}
-      icon="edit"
       onClose={onClose}
       footer={
         <button className="btn" disabled={busy || !f.body.trim()} onClick={send}>
@@ -253,10 +251,78 @@ export function PostCard({ p, onOpen, onChange, full }: { p: Post; onOpen?: () =
   const { run } = useAction();
   const ch = CHANNELS.find((c) => c.id === p.channel);
   return (
-    <article className="card p-4">
-      <div className="flex items-start gap-2">
+    <article className={full ? "" : "border-b border-hair pb-6"}>
+      {p.title &&
+        (onOpen ? (
+          <h2>
+            <button className="text-start text-xl font-semibold leading-8 underline-offset-4 hover:underline" onClick={onOpen}>
+              {p.title}
+            </button>
+          </h2>
+        ) : (
+          <h1 className="text-2xl font-semibold leading-10">{p.title}</h1>
+        ))}
+      <p className={`mt-1 whitespace-pre-line break-words text-base leading-[1.85] ${full ? "" : "line-clamp-6"}`}>{p.body}</p>
+      {p.shared && (
+        <div className="mt-3 border-s-2 border-control ps-3 text-sm">
+          <b className="font-semibold">{p.shared.title ?? p.shared.caption ?? L("تحليل مرفق", "Attached analysis")}</b>{" "}
+          <bdi className="num text-ink-2">{[p.shared.symbol, p.shared.timeframe].filter(Boolean).join(" ")}</bdi>
+          {p.shared.summary && <p className="text-ink-2">{p.shared.summary}</p>}
+        </div>
+      )}
+      {p.files.length > 0 && (
+        <div className={`mt-4 grid gap-2 ${p.files.length > 1 ? "grid-cols-2" : ""}`}>
+          {p.files.map((x) => (
+            <FileImage
+              key={x}
+              id={x}
+              alt={p.title || L("صورة مرفقة", "Attached image")}
+              className="max-h-[420px] w-full rounded object-cover"
+            />
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
+        {ch && <span className="font-semibold text-ink">{ar ? ch.ar : ch.en}</span>}
+        {p.symbol && (
+          <Link className="underline underline-offset-4" href={`/chart?symbol=${p.symbol}`}>
+            <bdi>
+              {p.symbol} {p.timeframe}
+            </bdi>
+          </Link>
+        )}
+        {p.context && (
+          <span className={p.context === "live" ? "text-warn-ink" : ""}>
+            {p.context === "live" ? L("نظرة حالية", "Current view") : L("مثال تعليمي", "Example")}
+          </span>
+        )}
+        {p.edited && <span>{L("معدّل", "edited")}</span>}
+        {p.tags.map((t) => (
+          <bdi key={t}>#{t}</bdi>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
         <Who a={p.author} at={p.createdAt} />
         <span className="ms-auto flex items-center">
+          <button
+            className={`btn-ghost ${like.on ? "!text-ink" : ""}`}
+            disabled={!token}
+            aria-pressed={like.on}
+            onClick={() =>
+              void run(() => call<{ liked: boolean; likes: number }>("POST", `/posts/${p.id}/like`, {})).then(
+                (r) => r && setLike({ on: r.liked, n: r.likes }),
+              )
+            }
+          >
+            <Icon name="heart" size={15} className={like.on ? "fill-current" : ""} />
+            <span className="num">{like.n}</span>
+            <span className="sr-only">{L("إعجاب", "Like")}</span>
+          </button>
+          <button className="btn-ghost" onClick={onOpen}>
+            <Icon name="chat" size={15} />
+            <span className="num">{p.comments}</span>
+            <span className="sr-only">{L("تعليقات", "Comments")}</span>
+          </button>
           <BookmarkBtn type="post" target={p.id} title={p.title || p.body.slice(0, 80)} />
           {p.mine ? (
             <IconBtn
@@ -272,71 +338,6 @@ export function PostCard({ p, onOpen, onChange, full }: { p: Post; onOpen?: () =
             token && <IconBtn icon="flag" label={L("إبلاغ", "Report")} onClick={() => setReport(true)} />
           )}
         </span>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {ch && <Badge tone="gold">{ar ? ch.ar : ch.en}</Badge>}
-        {p.symbol && (
-          <Link className="chip" href={`/chart?symbol=${p.symbol}`}>
-            <AssetIcon symbol={p.symbol} size={14} />
-            {p.symbol} {p.timeframe}
-          </Link>
-        )}
-        {p.context && (
-          <Badge tone={p.context === "live" ? "warn" : undefined}>
-            {p.context === "live" ? L("نظرة حالية", "Current view") : L("مثال تعليمي", "Example")}
-          </Badge>
-        )}
-        {p.edited && <span className="text-xs text-ink-3">{L("معدّل", "edited")}</span>}
-      </div>
-      {p.title &&
-        (onOpen ? (
-          <button className="mt-2 block text-start text-lg font-semibold hover:text-accent-ink" onClick={onOpen}>
-            {p.title}
-          </button>
-        ) : (
-          <h1 className="mt-2 text-xl font-semibold">{p.title}</h1>
-        ))}
-      <p className={`mt-1 whitespace-pre-line break-words text-sm leading-7 ${full ? "" : "line-clamp-6"}`}>{p.body}</p>
-      {p.shared && (
-        <div className="matte mt-3 p-3 text-sm">
-          <b>{p.shared.title ?? p.shared.caption ?? L("تحليل مرفق", "Attached analysis")}</b>{" "}
-          <span className="num text-ink-3">{[p.shared.symbol, p.shared.timeframe].filter(Boolean).join(" ")}</span>
-          {p.shared.summary && <p className="text-ink-2">{p.shared.summary}</p>}
-        </div>
-      )}
-      {p.files.length > 0 && (
-        <div className={`mt-3 grid gap-2 ${p.files.length > 1 ? "grid-cols-2" : ""}`}>
-          {p.files.map((x) => (
-            <FileImage
-              key={x}
-              id={x}
-              alt={p.title || L("صورة مرفقة", "Attached image")}
-              className="max-h-[420px] w-full rounded border border-hair object-cover"
-            />
-          ))}
-        </div>
-      )}
-      {p.tags.length > 0 && <p className="mt-2 text-xs text-accent-ink">{p.tags.map((t) => `#${t}`).join("  ")}</p>}
-      <div className="mt-3 flex gap-1 border-t border-hair pt-2">
-        <button
-          className={`btn-ghost ${like.on ? "text-accent-ink" : ""}`}
-          disabled={!token}
-          aria-pressed={like.on}
-          onClick={() =>
-            void run(() => call<{ liked: boolean; likes: number }>("POST", `/posts/${p.id}/like`, {})).then(
-              (r) => r && setLike({ on: r.liked, n: r.likes }),
-            )
-          }
-        >
-          <Icon name="heart" size={15} />
-          <span className="num">{like.n}</span>
-          <span className="sr-only">{L("إعجاب", "Like")}</span>
-        </button>
-        <button className="btn-ghost" onClick={onOpen}>
-          <Icon name="chat" size={15} />
-          <span className="num">{p.comments}</span>
-          <span className="sr-only">{L("تعليقات", "Comments")}</span>
-        </button>
       </div>
       {report && <ReportDialog target="post" id={p.id} onClose={() => setReport(false)} />}
     </article>
@@ -374,13 +375,13 @@ export function PostPage({ id, onBack }: { id: string; onBack: () => void }) {
     </li>
   );
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-[680px]">
       <button className="btn-ghost mb-3" onClick={onBack}>
         <Icon name="back" size={15} />
         {L("رجوع", "Back")}
       </button>
       <PostCard full p={q.data.post} onChange={onBack} />
-      <Card className="mt-4" title={`${L("التعليقات", "Comments")} (${list.length})`} icon="chat">
+      <Card className="mt-8" title={`${L("التعليقات", "Comments")} (${list.length})`}>
         <ul className="space-y-4">
           {list
             .filter((c) => !c.replyTo || !list.some((x) => x.id === c.replyTo))
@@ -413,7 +414,7 @@ export function PostPage({ id, onBack }: { id: string; onBack: () => void }) {
               placeholder={L("اكتب تعليقًا", "Write a comment")}
               aria-label={L("تعليق", "Comment")}
             />
-            <button className="btn mt-2" disabled={busy || !text.trim()}>
+            <button className="btn-line mt-2" disabled={busy || !text.trim()}>
               {L("إرسال", "Send")}
             </button>
           </form>
@@ -452,9 +453,7 @@ export function CommunityView() {
   return (
     <>
       <PageHead
-        icon="community"
         title={L("المجتمع", "Community")}
-        sub={L("أسئلة وتحليلات ونقاشات. تشارك ما تختاره أنت فقط.", "Questions, analyses and discussion. Only what you choose is shared.")}
         actions={
           <>
             {user && can(user.role as Role, "community.moderate") && (
@@ -476,32 +475,36 @@ export function CommunityView() {
           </>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[230px_1fr]">
-        <aside className="space-y-4">
-          <nav className="card flex gap-1 overflow-x-auto p-2 lg:flex-col" aria-label={L("الأقسام", "Channels")}>
+      <div className="grid gap-x-12 gap-y-4 lg:grid-cols-[168px_minmax(0,680px)]">
+        <aside className="min-w-0">
+          <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:flex-col" aria-label={L("الأقسام", "Channels")}>
             {[{ id: undefined, ar: "كل الأقسام", en: "All channels" }, ...CHANNELS].map((c) => (
               <button
                 key={c.id ?? "all"}
-                className={`btn-ghost !justify-start whitespace-nowrap ${ch === c.id ? "sel" : ""}`}
+                aria-current={ch === c.id ? "true" : undefined}
+                className={`flex min-h-[36px] flex-none items-center whitespace-nowrap rounded px-2.5 text-sm hover:text-ink ${ch === c.id ? "bg-hover font-semibold text-ink" : "text-ink-2"}`}
                 onClick={() => setCh(c.id)}
               >
                 {ar ? c.ar : c.en}
               </button>
             ))}
-          </nav>
-          <div className="card hidden p-2 lg:grid">
-            <Link className="btn-ghost !justify-start" href="/community/rooms">
-              <Icon name="camera" size={15} />
+            <span className="my-2 hidden border-t border-hair lg:block" />
+            <Link
+              className="flex min-h-[36px] flex-none items-center whitespace-nowrap rounded px-2.5 text-sm text-ink-2 hover:text-ink"
+              href="/community/rooms"
+            >
               {L("الغرف والاجتماعات", "Rooms and meetings")}
             </Link>
-            <Link className="btn-ghost !justify-start" href="/community/teams">
-              <Icon name="user" size={15} />
+            <Link
+              className="flex min-h-[36px] flex-none items-center whitespace-nowrap rounded px-2.5 text-sm text-ink-2 hover:text-ink"
+              href="/community/teams"
+            >
               {L("الفرق", "Teams")}
             </Link>
-          </div>
+          </nav>
         </aside>
         <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap gap-2">
+          <div className="mb-6 flex flex-wrap items-center gap-2">
             <input
               className="input min-w-[160px] flex-1"
               value={text}
@@ -509,31 +512,34 @@ export function CommunityView() {
               placeholder={L("بحث في المنشورات", "Search posts")}
               aria-label={L("بحث", "Search")}
             />
-            {user &&
-              (["all", "mine", "saved"] as const).map((m) => (
-                <button key={m} className={`btn-ghost ${mine === m ? "sel" : ""}`} aria-pressed={mine === m} onClick={() => setMine(m)}>
-                  {m === "all" ? L("الكل", "All") : m === "mine" ? L("منشوراتي", "Mine") : L("المحفوظة", "Saved")}
-                </button>
-              ))}
+            {user && (
+              <Segments
+                label={L("ما يظهر", "Show")}
+                value={mine}
+                onChange={setMine}
+                items={[
+                  { id: "all", label: L("الكل", "All") },
+                  { id: "mine", label: L("منشوراتي", "Mine") },
+                  { id: "saved", label: L("المحفوظة", "Saved") },
+                ]}
+              />
+            )}
           </div>
           {q.error ? (
             <Failed error={q.error} retry={() => void q.reload()} />
           ) : !q.data ? (
             <Loading />
           ) : posts.length ? (
-            <div className="space-y-3">
+            <div className="space-y-6">
               {posts.map((x) => (
                 <PostCard key={x.id} p={x} onOpen={() => setPost(x.id)} onChange={() => void q.reload()} />
               ))}
             </div>
           ) : (
-            <Card>
-              <Empty
-                icon="community"
-                title={L("لا منشورات هنا بعد", "No posts here yet")}
-                text={user ? L("ابدأ بسؤال أو شارك تحليلًا تعليميًا.", "Start with a question or share an example analysis.") : undefined}
-              />
-            </Card>
+            <Empty
+              title={L("لا منشورات هنا بعد", "No posts here yet")}
+              text={user ? L("ابدأ بسؤال أو شارك تحليلًا تعليميًا.", "Start with a question or share an example analysis.") : undefined}
+            />
           )}
         </div>
       </div>
@@ -541,7 +547,6 @@ export function CommunityView() {
       {appeal && user && (
         <Dialog
           title={L("اعتراض على قرار إشراف", "Appeal a moderation decision")}
-          icon="scale"
           onClose={() => setAppeal(undefined)}
           footer={
             <button

@@ -6,7 +6,6 @@ import { useApi } from "@/hooks/useApi";
 import { useApp } from "@/store/useApp";
 import { Icon } from "./Icon";
 import { NotificationInbox } from "./NotificationInbox";
-import { AssetIcon } from "./ui/AssetIcon";
 import { Badge, Bar, Card, Empty, Field, Loading, NumInput, PageHead, Private, Segments, toast, useAction, useDates, useL } from "./ui/kit";
 import { SymbolSelect } from "./ui/form";
 import { IconBtn } from "./work/parts";
@@ -91,7 +90,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="bell"
         title={L("التنبيهات", "Alerts")}
         sub={L(
           "محرك واحد على الخادم لكل تنبيهاتك. كل حدث يُسجل ويصلك مرة واحدة، حتى والصفحة مغلقة.",
@@ -103,8 +101,8 @@ function Inner() {
           </Link>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <Card title={L("تنبيه جديد", "New alert")} icon="plus">
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <Card panel title={L("تنبيه جديد", "New alert")}>
           <AlertForm onDone={() => void q.reload()} />
           {q.data && (
             <div className="mt-4 border-t border-hair pt-3">
@@ -118,11 +116,10 @@ function Inner() {
             </div>
           )}
         </Card>
-        <div className="space-y-4">
+        <div className="space-y-8">
           <Card
             pad={false}
             title={L("تنبيهاتي", "My alerts")}
-            icon="bell"
             actions={
               <Segments
                 label={L("الحالة", "State")}
@@ -136,14 +133,13 @@ function Inner() {
             }
           >
             {!q.data ? (
-              <div className="p-4">
+              <div>
                 <Loading rows={2} />
               </div>
             ) : list.length ? (
               <ul className="divide-y divide-hair">
                 {list.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <AssetIcon symbol={a.symbol} size={30} />
+                  <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">
                         {a.symbol}{" "}
@@ -157,7 +153,7 @@ function Inner() {
                         <span className="num">{a.price ?? `${a.zoneBottom} – ${a.zoneTop}`}</span>
                       </span>
                       <span className="text-xs text-ink-3">
-                        {a.note && `${a.note} · `}
+                        {a.note && `${a.note}. `}
                         {a.triggeredAt
                           ? `${L("انطلق", "Fired")} ${d.full(a.triggeredAt)}`
                           : `${L("أُنشئ", "Created")} ${d.full(a.createdAt)}`}
@@ -183,7 +179,7 @@ function Inner() {
                 ))}
               </ul>
             ) : (
-              <Empty icon="bell" title={tab === "active" ? L("لا تنبيهات مفعّلة", "No active alerts") : L("لا شيء هنا", "Nothing here")} />
+              <Empty title={tab === "active" ? L("لا تنبيهات مفعّلة", "No active alerts") : L("لا شيء هنا", "Nothing here")} />
             )}
           </Card>
           <NotificationInbox refreshKey={all.length} />

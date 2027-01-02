@@ -24,7 +24,6 @@ export function ConflictHost() {
     <Dialog
       title={L("هذا العنصر عُدّل من جهاز آخر", "This item was changed on another device")}
       wide
-      icon="sync"
       onClose={() => end()}
       footer={
         <>

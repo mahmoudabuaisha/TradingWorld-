@@ -16,6 +16,7 @@ import {
   Card,
   Checks,
   confirm,
+  Delta,
   DemoMark,
   Dialog,
   Empty,
@@ -24,7 +25,6 @@ import {
   Loading,
   money,
   Note,
-  PlainCards,
   Segments,
   signClass,
   signed,
@@ -64,18 +64,6 @@ function Price({ value, digits, className = "" }: { value?: number; digits: numb
   return (
     <span key={hit?.n} data-dir={hit?.dir} className={`num flash ${className}`}>
       {value === undefined ? EMPTY : value.toFixed(digits)}
-    </span>
-  );
-}
-/** Up or down by arrow, sign and colour together. */
-function Delta({ diff, pct, digits, short, wait }: { diff?: number; pct?: number; digits: number; short?: boolean; wait?: boolean }) {
-  const { L } = useL();
-  if (wait) return <span className="text-ink-2">{EMPTY}</span>;
-  if (diff === undefined || pct === undefined) return <span className="text-ink-2">{L("التغير غير متاح", "Change unavailable")}</span>;
-  return (
-    <span className={`num whitespace-nowrap ${signClass(diff)}`}>
-      {diff > 0 ? "▲ " : diff < 0 ? "▼ " : ""}
-      {short ? `${signed(pct, 2)}%` : `${signed(diff, digits)} (${signed(pct, 2)}%)`}
     </span>
   );
 }
@@ -499,7 +487,6 @@ function Risk() {
     return (
       <Card title={L("المخاطر والديمو", "Risk and demo")}>
         <Empty
-          icon="monitor"
           title={L("لا حساب تجريبي بعد", "No demo account yet")}
           text={L("رصيد وهمي لاختبار خطتك، بلا أموال حقيقية.", "Virtual money to test your plan; nothing real.")}
           action={
@@ -716,7 +703,6 @@ function Routine() {
         </>
       ) : (
         <Empty
-          icon="calendar"
           title={L("لا مهام اليوم", "No tasks today")}
           action={
             <Link className="btn-line" href="/routine">
@@ -775,7 +761,6 @@ function Analyses() {
         </ul>
       ) : (
         <Empty
-          icon="analysis"
           title={L("لم تحفظ تحليلًا اليوم", "No analysis saved today")}
           action={
             <Link className="btn-line" href="/chart">
@@ -1033,7 +1018,7 @@ export function DailySheet() {
     </div>
   );
   return (
-    <PlainCards>
+    <>
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-xl font-semibold">{L("ورقة اليوم", "Daily sheet")}</h1>
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
@@ -1105,7 +1090,7 @@ export function DailySheet() {
         rest
       )}
       {can(user?.role, "content.publish") && <DraftsHint />}
-    </PlainCards>
+    </>
   );
 }
 /** the owner's reminder: nothing educational is public until approved */

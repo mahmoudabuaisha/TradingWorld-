@@ -80,7 +80,7 @@ h3 {
   .plain {
     @apply border-t border-hair pt-3;
   }
-  .plain > .plain-head {
+  .plain-head {
     @apply mb-2 flex min-h-[32px] flex-wrap items-center justify-between gap-2;
   }
   .tile {
@@ -195,7 +195,7 @@ h3 {
       right 15px center,
       right 10px center;
   }
-  [dir="rtl"] select.input {
+  [dir="rtl"] select.input:not([dir="ltr"]) {
     background-position:
       left 10px center,
       left 15px center;
@@ -287,6 +287,54 @@ h3 {
   }
   .table tbody tr:hover {
     background: color-mix(in srgb, var(--hover) 55%, transparent);
+  }
+  /* a table that is the page: full width, its head stays under the bar. On a narrow screen it scrolls inside itself
+     and the first column stays */
+  .ledger .table th {
+    position: sticky;
+    top: var(--bar-h);
+    z-index: 5;
+    background: var(--field);
+    box-shadow: inset 0 -1px 0 var(--rule);
+  }
+  .ledger .table td {
+    @apply py-1;
+  }
+  .ledger .table th:first-child,
+  .ledger .table td:first-child {
+    padding-inline-start: 0;
+  }
+  @media (max-width: 1023px) {
+    .ledger {
+      overflow-x: auto;
+    }
+    .ledger .table {
+      white-space: nowrap;
+    }
+    .ledger .table th {
+      top: 0;
+    }
+    .ledger .table th:first-child,
+    .ledger .table td:first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 6;
+      background: var(--field);
+    }
+  }
+  /* settings: the name of a setting stands beside its control, one under another */
+  .set-row {
+    @apply grid items-center gap-x-8 gap-y-2 border-t border-hair py-3 sm:grid-cols-[220px_minmax(0,1fr)];
+  }
+  .settings [role="switch"] {
+    @apply border-t border-hair py-3;
+  }
+  .heat {
+    outline-offset: -2px;
+    transition: filter var(--t-hover);
+  }
+  .heat:hover {
+    filter: brightness(1.18);
   }
   .num {
     font-variant-numeric: tabular-nums;
@@ -538,35 +586,4 @@ h3 {
   width: 2px;
   margin-left: -1px;
   background: var(--accent);
-}
-
-/* profile cover: the Earth at the edge of the card */
-.earth-cover {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: radial-gradient(ellipse at 85% 50%, #17130a, #0b0b0b 65%);
-}
-.earth-cover-globe {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 4%;
-  width: min(420px, 60%);
-  aspect-ratio: 1;
-  transform: translateY(-50%);
-  border-radius: 50%;
-  background: url("/earth/earth-strip.jpg") 30% 50% / auto 100%;
-  box-shadow:
-    inset -40px -20px 90px rgba(0, 0, 0, 0.9),
-    inset 14px 10px 40px rgba(230, 195, 108, 0.28),
-    0 0 60px rgba(212, 175, 55, 0.25);
-}
-/* on a phone the text sits under the picture: keep the globe beside the picture, clear of the text */
-@media (max-width: 639px) {
-  .earth-cover-globe {
-    top: 0;
-    inset-inline-end: -12%;
-    width: 56%;
-    transform: translateY(-22%);
-  }
 }

@@ -64,7 +64,7 @@ export function Dimension({
         <path d={`M${xEntry + 6} ${y - 4} L${xEntry} ${y} L${xEntry + 6} ${y + 4}`} />
         <path d={`M${xTarget - 6} ${y - 4} L${xTarget} ${y} L${xTarget - 6} ${y + 4}`} />
       </g>
-      <g fontFamily="var(--font-mono)" fontSize="10.5" fill="var(--ink)" textAnchor="middle">
+      <g fontFamily="var(--font-mono)" fontSize="12" fill="var(--ink)" textAnchor="middle">
         <text x={(xStop + xEntry) / 2} y={y - 6}>
           1.0R · {fmt(risk)}
         </text>
@@ -72,7 +72,7 @@ export function Dimension({
           {(reward / risk).toFixed(1)}R · {fmt(reward)}
         </text>
       </g>
-      <g fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--ink-3)" textAnchor="middle">
+      <g fontFamily="var(--font-mono)" fontSize="12" fill="var(--ink-2)" textAnchor="middle">
         <text x={xStop} y={y + 42}>
           {ar ? "الوقف" : "SL"} {fmt(stop)}
         </text>
@@ -90,7 +90,7 @@ export function Dimension({
             x={xNow}
             y={y - 20}
             fontFamily="var(--font-mono)"
-            fontSize="10.5"
+            fontSize="12"
             fontWeight="600"
             fill={rNow >= 0 ? "var(--up)" : "var(--down)"}
             textAnchor="middle"

@@ -6,9 +6,8 @@ import type { OverviewRow } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
-import { AssetIcon } from "../ui/AssetIcon";
 import { Spark } from "../ui/charts";
-import { Badge, Card, DemoMark, Failed, fmt, Loading, PageHead, Segments, signClass, useDates, useL, type Tone } from "../ui/kit";
+import { Badge, Delta, DemoMark, Failed, Loading, PageHead, Segments, Stale, useDates, useL, type Tone } from "../ui/kit";
 import type { Words } from "../ui/form";
 
 export const CLASS: Record<AssetClass, Words> = {
@@ -34,7 +33,7 @@ export function FeedBadge({ state, provider }: { state?: string; provider?: stri
   return (
     <span className="flex flex-wrap items-center gap-1">
       <Badge tone={f[2]}>{L(f[0], f[1])}</Badge>
-      {provider && <span className="text-[11px] text-ink-3">{provider}</span>}
+      {provider && <span className="text-xs text-ink-3">{provider}</span>}
     </span>
   );
 }
@@ -67,115 +66,121 @@ export function MarketsView() {
   const list = DEFAULT_INSTRUMENTS.filter((i) =>
     cls === "all" ? true : cls === "mine" ? watchlist.includes(i.symbol) : i.assetClass === cls,
   );
+  const feedOf = (r?: OverviewRow) => ({ state: r?.feed?.state ?? (r?.error ? "OFFLINE" : undefined), provider: r?.feed?.provider });
+  const key = (r?: OverviewRow) => Object.values(feedOf(r)).join();
+  // one source behind every row is said once, in the head; a row that differs brings the column back
+  const rows = q.data?.rows ?? [];
+  const same = rows.length > 0 && rows.every((r) => key(r) === key(rows[0]));
   return (
     <>
       <PageHead
-        icon="markets"
         title={L("نظرة الأسواق", "Market overview")}
-        sub={L(
-          "كل الأسواق في مراقبة واحدة، ومصدر كل سعر مكتوب بجانبه.",
-          "Every market in one watch, with the source of each price beside it.",
-        )}
-        actions={q.data && <span className="text-xs text-ink-3">{d.time(q.data.generatedAt * 1000)}</span>}
+        status={
+          q.data && (
+            <span className="flex items-center gap-3 text-xs text-ink-2">
+              {same && <FeedBadge {...feedOf(rows[0])} />}
+              <span>
+                {L("آخر تحديث", "Updated")} <bdi className="num">{d.time(q.data.generatedAt * 1000)}</bdi>
+              </span>
+            </span>
+          )
+        }
+        actions={
+          <Segments
+            label={L("الفئة", "Class")}
+            value={cls}
+            onChange={setCls}
+            items={[
+              { id: "all", label: L("الكل", "All") },
+              { id: "mine", label: L("قائمتي", "Watchlist") },
+              ...(Object.keys(CLASS) as AssetClass[])
+                .filter((c) => DEFAULT_INSTRUMENTS.some((i) => i.assetClass === c))
+                .map((c) => ({ id: c, label: L(...CLASS[c]) })),
+            ]}
+          />
+        }
       />
-      <div className="mb-4 overflow-x-auto">
-        <Segments
-          label={L("الفئة", "Class")}
-          value={cls}
-          onChange={setCls}
-          items={[
-            { id: "all", label: L("الكل", "All") },
-            { id: "mine", label: L("قائمتي", "Watchlist") },
-            ...(Object.keys(CLASS) as AssetClass[])
-              .filter((c) => DEFAULT_INSTRUMENTS.some((i) => i.assetClass === c))
-              .map((c) => ({ id: c, label: L(...CLASS[c]) })),
-          ]}
-        />
-      </div>
-      {!!q.error && <Failed error={q.error} retry={() => void q.reload()} />}
+      {!!q.error && (q.data ? <Stale retry={() => void q.reload()} /> : <Failed error={q.error} retry={() => void q.reload()} />)}
       {q.loading && !q.data ? (
-        <Loading />
+        <Loading rows={10} h={40} />
       ) : (
-        <Card pad={false}>
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  {[
-                    L("الأصل", "Instrument"),
-                    L("السعر", "Price"),
-                    L("التغير 24 ساعة", "24h change"),
-                    L("آخر 48 شمعة", "Last 48 bars"),
-                    L("حالة السوق", "State"),
-                    L("التقلب", "Volatility"),
-                    L("الانحياز", "Bias"),
-                    L("المصدر", "Source"),
-                    "",
-                  ].map((h, i) => (
-                    <th key={i}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((i) => {
-                  const r = q.data?.rows.find((x) => x.symbol === i.symbol);
-                  const on = watchlist.includes(i.symbol);
-                  return (
-                    <tr key={i.symbol}>
+        <div className="ledger">
+          <table className="table">
+            <thead>
+              <tr>
+                {[
+                  L("الأصل", "Instrument"),
+                  L("السعر", "Price"),
+                  L("التغير 24 ساعة", "24h change"),
+                  L("آخر 48 شمعة", "Last 48 bars"),
+                  L("حالة السوق", "State"),
+                  L("التقلب", "Volatility"),
+                  L("الانحياز", "Bias"),
+                  ...(same ? [] : [L("المصدر", "Source")]),
+                ].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+                <th>
+                  <span className="sr-only">{L("قائمتي", "Watchlist")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((i) => {
+                const r = rows.find((x) => x.symbol === i.symbol);
+                const on = watchlist.includes(i.symbol);
+                return (
+                  <tr key={i.symbol}>
+                    <td>
+                      <Link
+                        href="/chart"
+                        onClick={() => setSymbol(i.symbol)}
+                        className="inline-flex min-h-[32px] flex-wrap items-center gap-x-3 underline-offset-4 hover:underline"
+                      >
+                        <span className="w-[68px] font-semibold">{i.symbol}</span>
+                        <span className="text-ink-2">{ar ? i.nameAr : i.name}</span>
+                      </Link>
+                    </td>
+                    <td className="num text-base font-semibold">{r?.price?.toFixed(i.pricePrecision) ?? "—"}</td>
+                    <td>{r?.changePct === undefined ? "—" : <Delta diff={r.changePct} pct={r.changePct} digits={2} short />}</td>
+                    <td>{r?.spark?.length ? <Spark values={r.spark} w={120} h={26} /> : "—"}</td>
+                    <td>{regimeText(r?.regime, ar)}</td>
+                    <td>{regimeText(r?.volatility, ar)}</td>
+                    <td className={r?.htfBias === "bullish" ? "text-up-ink" : r?.htfBias === "bearish" ? "text-down-ink" : "text-ink-2"}>
+                      {r?.htfBias
+                        ? r.htfBias === "bullish"
+                          ? L("صاعد", "Bullish")
+                          : r.htfBias === "bearish"
+                            ? L("هابط", "Bearish")
+                            : L("محايد", "Neutral")
+                        : "—"}
+                    </td>
+                    {!same && (
                       <td>
-                        <Link href="/chart" onClick={() => setSymbol(i.symbol)} className="flex items-center gap-2.5">
-                          <AssetIcon symbol={i.symbol} size={34} />
-                          <span>
-                            <span className="block font-semibold">{i.symbol}</span>
-                            <span className="block text-xs text-ink-3">{ar ? i.nameAr : i.name}</span>
-                          </span>
-                        </Link>
+                        <FeedBadge {...feedOf(r)} />
                       </td>
-                      <td className="num font-semibold">{r?.price?.toFixed(i.pricePrecision) ?? "—"}</td>
-                      <td className={`num ${signClass(r?.changePct)}`}>
-                        {r?.changePct === undefined ? "—" : `${r.changePct > 0 ? "+" : ""}${fmt(r.changePct)}%`}
-                      </td>
-                      <td>{r?.spark?.length ? <Spark values={r.spark} /> : "—"}</td>
-                      <td className="text-sm">{regimeText(r?.regime, ar)}</td>
-                      <td className="text-sm">{regimeText(r?.volatility, ar)}</td>
-                      <td>
-                        {r?.htfBias ? (
-                          <Badge tone={r.htfBias === "bullish" ? "up" : r.htfBias === "bearish" ? "down" : undefined}>
-                            {r.htfBias === "bullish"
-                              ? L("صاعد", "Bullish")
-                              : r.htfBias === "bearish"
-                                ? L("هابط", "Bearish")
-                                : L("محايد", "Neutral")}
-                          </Badge>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td>
-                        <FeedBadge state={r?.feed?.state ?? (r?.error ? "OFFLINE" : undefined)} provider={r?.feed?.provider} />
-                      </td>
-                      <td>
-                        <button
-                          className={`btn-icon ${on ? "text-accent-ink" : ""}`}
-                          aria-pressed={on}
-                          aria-label={on ? L("إزالة من قائمتي", "Remove from watchlist") : L("أضف إلى قائمتي", "Add to watchlist")}
-                          onClick={() => setWatchlist(on ? watchlist.filter((s) => s !== i.symbol) : [...watchlist, i.symbol])}
-                        >
-                          <Icon name="star" size={16} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    )}
+                    <td className="w-12">
+                      <button
+                        className={`btn-icon ${on ? "!text-ink" : "!text-ink-3"}`}
+                        aria-pressed={on}
+                        aria-label={`${on ? L("إزالة من قائمتي", "Remove from watchlist") : L("أضف إلى قائمتي", "Add to watchlist")}: ${i.symbol}`}
+                        onClick={() => setWatchlist(on ? watchlist.filter((s) => s !== i.symbol) : [...watchlist, i.symbol])}
+                      >
+                        <Icon name="star" size={16} className={on ? "fill-current" : ""} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
           {!list.length && (
-            <p className="p-6 text-center text-sm text-ink-3">
+            <p className="py-6 text-sm text-ink-2">
               {L("قائمتك فارغة. اضغط النجمة بجانب أي أصل.", "Your watchlist is empty. Press the star beside an instrument.")}
             </p>
           )}
-        </Card>
+        </div>
       )}
     </>
   );

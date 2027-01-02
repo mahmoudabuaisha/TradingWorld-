@@ -52,7 +52,7 @@ function ConditionRow({ c, onChange, onRemove }: { c: Condition; onChange: (c: C
     </label>
   );
   return (
-    <li className="raised p-3">
+    <li className="border-b border-hair py-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm">{T(describeCondition(c))}</p>
         <button type="button" className="btn-icon !h-8 !w-8" onClick={onRemove} aria-label={L("إزالة الشرط", "Remove condition")}>
@@ -181,7 +181,7 @@ export function RuleBuilder({
         {block("none", 6)}
       </div>
       {exits && (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3">
           <Field label={L("الوقف", "Stop")}>
             <select
               className="input"

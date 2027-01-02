@@ -94,7 +94,7 @@ export function LiveChecks({ rules, symbol, timeframe }: { rules: StrategyRules;
         {L("على آخر شمعة مغلقة", "On the last closed candle")} {r.time ? d.full(r.time * 1000) : "—"} ·{" "}
         <span className="num">{r.price}</span> · {L("المصدر", "Source")}: {r.feed.provider} ({r.feed.state})
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
         {r.results.map((x) => (
           <div key={x.dir} className="matte p-3">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -145,7 +145,6 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
   return (
     <>
       <PageHead
-        icon="layers"
         title={x.name}
         sub={[x.school, `${L("الإصدار", "Version")} ${r.version}`, d.date(r.updatedAt)].filter(Boolean).join(" · ")}
         actions={
@@ -185,14 +184,14 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
         value={tab}
         onChange={setTab}
         items={[
-          { id: "sheet", label: L("بطاقة الاستراتيجية", "Strategy sheet"), icon: "sheet" },
-          { id: "check", label: L("الشروط الآن", "Conditions now"), icon: "check" },
-          { id: "trades", label: L("الصفقات المرتبطة", "Linked trades"), icon: "journal" },
+          { id: "sheet", label: L("بطاقة الاستراتيجية", "Strategy sheet") },
+          { id: "check", label: L("الشروط الآن", "Conditions now") },
+          { id: "trades", label: L("الصفقات المرتبطة", "Linked trades") },
         ]}
       />
       {tab === "sheet" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title={L("الفكرة والشروط", "Idea and conditions")} icon="sheet">
+        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
+          <Card title={L("الفكرة والشروط", "Idea and conditions")}>
             <Facts
               rows={[
                 [L("الفكرة", "Idea"), x.idea],
@@ -206,7 +205,7 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
               ]}
             />
           </Card>
-          <Card title={L("الإدارة والأمثلة", "Management and examples")} icon="scale">
+          <Card title={L("الإدارة والأمثلة", "Management and examples")}>
             <Facts
               rows={[
                 [L("وقف الخسارة", "Stop"), x.stop],
@@ -233,7 +232,6 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
       {tab === "check" && (
         <Card
           title={L("قائمة الشروط: المتحقق والناقص", "Checklist: met and missing")}
-          icon="check"
           actions={
             <>
               <div className="w-44">
@@ -249,14 +247,13 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
             <LiveChecks rules={x.rules} symbol={symbol} timeframe={tf} />
           ) : (
             <Empty
-              icon="check"
               title={L("لا قواعد قابلة للقياس", "No measurable rules")}
               text={L(
                 "أضف قواعد من زر التعديل ليفحصها النظام على السوق.",
                 "Add rules from Edit so the platform can check them on the market.",
               )}
               action={
-                <button className="btn" onClick={() => setEdit(true)}>
+                <button className="btn-line" onClick={() => setEdit(true)}>
                   {L("أضف القواعد", "Add rules")}
                 </button>
               }
@@ -265,7 +262,7 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
         </Card>
       )}
       {tab === "trades" && (
-        <Card title={L("صفقات نُفذت بهذه الاستراتيجية", "Trades made with this strategy")} icon="journal" pad={false}>
+        <Card title={L("صفقات نُفذت بهذه الاستراتيجية", "Trades made with this strategy")} pad={false}>
           {trades.data?.trades.length ? (
             <div className="overflow-x-auto">
               <table className="table">
@@ -283,7 +280,7 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
                     <tr key={t.id}>
                       <td>{d.date(t.openedAt * 1000)}</td>
                       <td>
-                        <Link className="text-accent-ink" href={`/journal?id=${t.id}`}>
+                        <Link className="text-ink" href={`/journal?id=${t.id}`}>
                           {t.symbol}
                         </Link>
                       </td>
@@ -300,7 +297,7 @@ function Detail({ r, q, back }: { r: Rec<"strategy">; q: ReturnType<typeof useRe
               <Loading rows={2} />
             </div>
           ) : (
-            <Empty icon="journal" title={L("لا صفقات مرتبطة بعد", "No linked trades yet")} />
+            <Empty title={L("لا صفقات مرتبطة بعد", "No linked trades yet")} />
           )}
         </Card>
       )}
@@ -336,7 +333,6 @@ function Inner() {
   return (
     <>
       <PageHead
-        icon="layers"
         title={L("الاستراتيجيات", "Strategies")}
         sub={L(
           "اكتب طريقتك بشروط واضحة. كل تعديل إصدار محفوظ، وكل صفقة تبقى مرتبطة بالإصدار الذي نُفذت به.",
@@ -349,16 +345,15 @@ function Inner() {
         find={(d) => `${d.name} ${d.school} ${d.markets.join(" ")}`}
         empty={
           <Empty
-            icon="layers"
             title={L("لا استراتيجيات بعد", "No strategies yet")}
             text={L("ابدأ باستراتيجية واحدة واكتب متى تدخل ومتى لا تدخل.", "Start with one and write when you enter and when you don't.")}
             action={make}
           />
         }
         render={(r) => (
-          <article className="card flex h-full flex-col p-4">
+          <article className="flex h-full flex-col border-t border-hair pb-2 pt-3">
             <div className="flex items-start justify-between gap-2">
-              <button className="min-w-0 text-start font-semibold hover:text-accent-ink" onClick={() => setId(r.id)}>
+              <button className="min-w-0 text-start font-semibold hover:underline" onClick={() => setId(r.id)}>
                 {r.data.name}
               </button>
               <IconBtn

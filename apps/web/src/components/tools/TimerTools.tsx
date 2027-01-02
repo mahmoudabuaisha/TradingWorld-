@@ -6,7 +6,7 @@ import { hms, timer, useTimer, watch, watchMs, type Activity, type Phase } from 
 import { useMounted } from "@/hooks/useApi";
 import { useNow } from "../shell/SheetBar";
 import { Icon } from "../Icon";
-import { Card, Field, Loading, NumInput, PageHead, Stat, useAction, useDates, useL } from "../ui/kit";
+import { Card, Field, Loading, NumInput, PageHead, Stat, Stats, useAction, useDates, useL } from "../ui/kit";
 import { IconBtn, useRemove } from "../work/parts";
 import { ACTIVITY } from "./TimerHost";
 
@@ -43,18 +43,18 @@ function Log() {
   const sum = (a?: Activity) =>
     week.filter((r) => (a ? r.data.activity === a : r.data.activity !== "break")).reduce((s, r) => s + r.data.seconds, 0);
   return (
-    <Card className="mt-4" title={L("سجل الوقت", "Time log")} icon="history">
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <Card className="mt-4" title={L("سجل الوقت", "Time log")}>
+      <Stats className="mb-4">
         <Stat label={L("عمل هذا الأسبوع", "Work this week")} value={<span className="num">{hms(sum())}</span>} />
         {(["analysis", "learning", "review"] as const).map((a) => (
           <Stat key={a} label={L(...ACTIVITY[a])} value={<span className="num">{hms(sum(a))}</span>} />
         ))}
-      </div>
+      </Stats>
       {q.items.length ? (
         <ul className="divide-y divide-hair">
           {q.items.slice(0, 40).map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-2 text-sm">
-              <Icon name={r.data.kind === "timer" ? "timer" : "clock"} size={16} className="text-accent" />
+              <Icon name={r.data.kind === "timer" ? "timer" : "clock"} size={16} className="text-ink-2" />
               <span className="min-w-0 flex-1 truncate">
                 {L(...ACTIVITY[r.data.activity])} {r.data.label && `· ${r.data.label}`}
                 {r.data.laps.length > 0 && (
@@ -113,14 +113,13 @@ export function Timer() {
   return (
     <>
       <PageHead
-        icon="timer"
         title={L("المؤقت", "Timer")}
         sub={L(
           "قوالب للدراسة والتحليل والراحة. يستمر ويُنبهك من أي صفحة في المنصة.",
           "Templates for study, analysis and breaks. It keeps running and tells you on any page.",
         )}
       />
-      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[1fr_340px]">
         <Card>
           <div className="grid place-items-center gap-4 py-4">
             <div className="relative grid place-items-center" role="timer" aria-label={hms(left)}>
@@ -131,7 +130,7 @@ export function Timer() {
                   cy={118}
                   r={104}
                   fill="none"
-                  stroke="var(--accent)"
+                  stroke="var(--ink)"
                   strokeWidth={8}
                   strokeLinecap="round"
                   strokeDasharray={C}
@@ -168,12 +167,12 @@ export function Timer() {
             </div>
           </div>
         </Card>
-        <Card title={L("القوالب", "Templates")} icon="grid">
-          <div className="grid gap-2">
+        <Card title={L("القوالب", "Templates")}>
+          <div className="divide-y divide-hair border-y border-hair">
             {TEMPLATES.map((t) => (
               <button
                 key={t.en}
-                className="tile flex items-center justify-between !py-2.5 text-sm"
+                className="flex w-full items-center justify-between px-1 py-2.5 text-start text-sm hover:bg-hover disabled:opacity-50"
                 disabled={started}
                 onClick={() => timer.set(t.phases, s.label)}
               >
@@ -232,11 +231,10 @@ export function Stopwatch() {
   return (
     <>
       <PageHead
-        icon="clock"
         title={L("ساعة الإيقاف", "Stopwatch")}
         sub={L("قِس كم يأخذ منك التحليل فعلًا، بجولات منفصلة.", "Measure how long your analysis really takes, lap by lap.")}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
         <Card>
           <div className="grid place-items-center gap-4 py-6">
             <p className="num text-5xl font-semibold" role="timer">
@@ -272,7 +270,7 @@ export function Stopwatch() {
             )}
           </div>
         </Card>
-        <Card title={L("الجولات", "Laps")} icon="flag">
+        <Card title={L("الجولات", "Laps")}>
           {laps.length ? (
             <table className="table">
               <thead>

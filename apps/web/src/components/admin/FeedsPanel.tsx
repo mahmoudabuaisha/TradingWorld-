@@ -86,7 +86,6 @@ export function FeedsPanel({ kind }: { kind: "event" | "news" }) {
   return (
     <Card
       title={ev ? L("التقويم الاقتصادي", "Economic calendar") : L("الأخبار", "News")}
-      icon={ev ? "calendar" : "news"}
       actions={
         <button className="btn" onClick={() => setEdit({ importance: "medium", title: { ar: "", en: "" } })}>
           <Icon name="plus" size={15} />
@@ -126,13 +125,12 @@ export function FeedsPanel({ kind }: { kind: "event" | "news" }) {
           ))}
         </ul>
       ) : (
-        <Empty icon={ev ? "calendar" : "news"} title={L("لا إدخالات", "No entries")} />
+        <Empty title={L("لا إدخالات", "No entries")} />
       )}
       {edit && (
         <Dialog
           wide
           title={ev ? L("حدث اقتصادي", "Economic event") : L("خبر", "News item")}
-          icon="edit"
           onClose={() => setEdit(undefined)}
           footer={
             <button className="btn" disabled={busy} onClick={save}>
