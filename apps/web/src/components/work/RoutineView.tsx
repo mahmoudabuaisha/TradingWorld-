@@ -135,7 +135,7 @@ export function TaskRow({ t, date, r, onEdit }: { t: Rec<"task">; date: string; 
         aria-checked={s === "done"}
         aria-label={t.data.title}
         onClick={() => void run(() => r.mark(t.id, date, s === "done" ? undefined : "done"))}
-        className={`grid h-6 w-6 flex-none place-items-center rounded-full border transition ${s === "done" ? "border-accent bg-accent text-on-accent" : "border-rule hover:border-accent"}`}
+        className={`grid h-6 w-6 flex-none place-items-center rounded-full border transition ${s === "done" ? "border-ink bg-ink text-field" : "border-control hover:border-ink"}`}
       >
         {s === "done" && <Icon name="check" size={14} />}
       </button>

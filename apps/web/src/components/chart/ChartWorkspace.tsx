@@ -300,7 +300,7 @@ export function ChartWorkspace() {
   const grid = panes.length === 0 ? "" : panes.length === 1 ? "lg:grid-cols-2" : "lg:grid-cols-2 lg:grid-rows-2";
 
   return (
-    <div ref={root} className="-mx-3 -my-4 flex flex-col bg-field md:-mx-6 md:-my-6 lg:h-[calc(100vh-var(--bar-h))]">
+    <div ref={root} className="-mx-3 -my-4 flex flex-col bg-field md:-mx-6 md:-my-6 lg:h-[calc(100vh-var(--bar-h)-var(--strip-h))]">
       <h1 className="sr-only">
         {L("مركز التحليل", "Analysis center")} {symbol}
       </h1>

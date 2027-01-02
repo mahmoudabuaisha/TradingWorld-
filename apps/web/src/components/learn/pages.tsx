@@ -40,7 +40,7 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
     return (
       <Card title={L("المدرب", "Coach")} icon="spark">
         <p className="text-sm text-ink-2">
-          <Link className="text-accent-ink underline" href="/login">
+          <Link className="text-ink underline underline-offset-4" href="/login">
             {L("سجّل الدخول", "Sign in")}
           </Link>{" "}
           {L("ليقترح لك المدرب خطوتك التالية حسب مستواك.", "and the coach suggests your next step for your level.")}
@@ -59,7 +59,7 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
       ) : (
         <div className="space-y-4">
           {c.next ? (
-            <Link href={`/academy?id=${c.next.id}`} className="tile block !border-accent-line">
+            <Link href={`/academy?id=${c.next.id}`} className={compact ? "block text-sm hover:underline" : "tile block"}>
               <span className="text-xs text-ink-3">{L("خطوتك التالية", "Your next step")}</span>
               <span className="block font-semibold">{T(c.next.title)}</span>
               {!compact && <span className="mt-1 block text-sm text-ink-2">{T(c.next.summary)}</span>}
@@ -106,7 +106,7 @@ export function CoachPanel({ compact }: { compact?: boolean }) {
               placeholder={L("اسأل عن مفهوم…", "Ask about a concept…")}
               aria-label={L("اسأل المدرب", "Ask the coach")}
             />
-            <button className="btn" disabled={busy || ask.trim().length < 2} aria-label={L("اسأل", "Ask")}>
+            <button className={compact ? "btn-line" : "btn"} disabled={busy || ask.trim().length < 2} aria-label={L("اسأل", "Ask")}>
               <Icon name="send" size={16} />
             </button>
           </form>

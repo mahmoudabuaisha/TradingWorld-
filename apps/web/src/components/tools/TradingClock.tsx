@@ -135,7 +135,7 @@ export function NextSession({ now }: { now: number }) {
           <span>
             {L("التالية", "Next")}: <b>{T(s.next.name)}</b>
           </span>
-          <span className="num font-semibold text-accent-ink">{hms(s.nextIn! / 1000)}</span>
+          <span className="num font-semibold">{hms(s.nextIn! / 1000)}</span>
         </p>
       )}
     </div>

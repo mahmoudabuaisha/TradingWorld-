@@ -6,13 +6,14 @@ import { DISCLAIMER } from "@tradingworld/shared";
 import { Rail } from "./Rail";
 import { SheetBar } from "./SheetBar";
 import { MobileBar } from "./MobileBar";
+import { SessionBar } from "./SessionBar";
 import { CommandBar } from "../CommandBar";
 import { ConfirmHost, Loading, Toasts } from "../ui/kit";
 import { ConflictHost } from "../ui/ConflictHost";
 import { TimerHost } from "../tools/TimerHost";
 import { usePrefsSync } from "@/hooks/usePrefsSync";
 
-/** The frame of every page: the menu on the start side, the bar on top, the page, the disclaimer under it. */
+/** The frame of every page: the trading day on top, the menu on the start side, the bar, the page, the disclaimer under it. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { locale, theme, palette } = useApp();
   const pathname = usePathname();
@@ -47,18 +48,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/login") return <Suspense>{children}</Suspense>;
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <a href="#main" className="skip">
         {locale === "ar" ? "تخطي إلى المحتوى" : "Skip to content"}
       </a>
-      <Rail />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <SheetBar onSearch={() => setCmdOpen(true)} />
-        <main id="main" key={pathname} className="page-in mx-auto w-full max-w-[1680px] flex-1 px-3 py-4 md:px-6 md:py-6">
-          <Suspense fallback={<Loading />}>{children}</Suspense>
-        </main>
-        <footer className="hidden border-t border-hair px-6 py-2.5 text-xs text-ink-3 md:block">{DISCLAIMER[locale]}</footer>
-        <MobileBar />
+      <SessionBar />
+      <div className="flex min-h-0 flex-1">
+        <Rail />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <SheetBar onSearch={() => setCmdOpen(true)} />
+          <main id="main" key={pathname} className="mx-auto w-full max-w-[1680px] flex-1 px-3 py-4 md:px-6 md:py-6">
+            <Suspense fallback={<Loading />}>{children}</Suspense>
+          </main>
+          <footer className="hidden border-t border-hair px-6 py-2.5 text-xs text-ink-3 md:block">{DISCLAIMER[locale]}</footer>
+          <MobileBar />
+        </div>
       </div>
       {cmdOpen && <CommandBar onClose={() => setCmdOpen(false)} />}
       <ConfirmHost />

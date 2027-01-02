@@ -57,7 +57,7 @@ export function Avatar({ name, file, own, size = 40 }: { name: string; file?: st
   const id = own ? mine : file;
   return (
     <span
-      className="grid flex-none place-items-center overflow-hidden rounded-full border border-accent-line bg-accent-wash font-semibold text-accent-ink"
+      className="grid flex-none place-items-center overflow-hidden rounded-full border border-control bg-hover font-semibold text-ink"
       style={{ width: size, height: size, fontSize: size * 0.4 }}
     >
       {id ? <FileImage id={id} alt={name} className="h-full w-full" /> : (name.trim()[0] ?? "?").toUpperCase()}

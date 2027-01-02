@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Design tokens (the gold skin over Kharita's roles). Every colour is a CSS custom property defined once in globals.css,
+ * Every colour, radius and duration is a CSS custom property defined once in src/app/tokens.css (rules in /DESIGN.md),
  * so night/day switching is a single attribute on <html>.
  */
 const config: Config = {
@@ -14,8 +14,10 @@ const config: Config = {
         sheet: "var(--sheet)",
         raised: "var(--raised)",
         hover: "var(--hover)",
+        float: "var(--float)",
         hair: "var(--hair)",
         rule: "var(--rule)",
+        control: "var(--line-control)",
         ink: { DEFAULT: "var(--ink)", 2: "var(--ink-2)", 3: "var(--ink-3)" },
         up: "var(--up)",
         down: "var(--down)",
@@ -37,9 +39,18 @@ const config: Config = {
         assist: "var(--assist)",
       },
       fontFamily: { sans: ["var(--font-ui)"], mono: ["var(--font-mono)"] },
-      borderRadius: { DEFAULT: "8px", sm: "5px", md: "8px", lg: "12px", xl: "14px", "2xl": "18px" },
-      boxShadow: { sheet: "0 12px 40px rgba(0,0,0,.35)" },
-      fontSize: { "2xs": ["10.5px", "14px"] },
+      borderRadius: {
+        DEFAULT: "var(--r)",
+        sm: "var(--r-sm)",
+        md: "var(--r)",
+        lg: "var(--r-lg)",
+        xl: "var(--r-lg)",
+        "2xl": "var(--r-lg)",
+      },
+      boxShadow: { sheet: "var(--shadow-float)" },
+      transitionDuration: { DEFAULT: "var(--t-hover)" },
+      // nothing under 12px, and Arabic needs the taller line
+      fontSize: { "2xs": ["12px", "1.5"], xs: ["12px", "1.6"], sm: ["14px", "1.6"] },
     },
   },
   plugins: [],

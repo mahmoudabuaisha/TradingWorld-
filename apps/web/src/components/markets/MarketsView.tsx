@@ -8,7 +8,7 @@ import { useApp } from "@/store/useApp";
 import { Icon } from "../Icon";
 import { AssetIcon } from "../ui/AssetIcon";
 import { Spark } from "../ui/charts";
-import { Badge, Card, Failed, fmt, Loading, PageHead, Segments, signClass, useDates, useL, type Tone } from "../ui/kit";
+import { Badge, Card, DemoMark, Failed, fmt, Loading, PageHead, Segments, signClass, useDates, useL, type Tone } from "../ui/kit";
 import type { Words } from "../ui/form";
 
 export const CLASS: Record<AssetClass, Words> = {
@@ -30,10 +30,11 @@ export function FeedBadge({ state, provider }: { state?: string; provider?: stri
   const { L } = useL();
   const f = FEED[state as FeedState] ?? [state ?? "…", state ?? "…", "down" as Tone];
   const demo = provider === "demo" || provider === "synthetic";
+  if (demo) return <DemoMark />;
   return (
     <span className="flex flex-wrap items-center gap-1">
-      <Badge tone={demo ? "warn" : f[2]}>{demo ? L("بيانات تجريبية", "Demo data") : L(f[0], f[1])}</Badge>
-      {provider && !demo && <span className="text-[11px] text-ink-3">{provider}</span>}
+      <Badge tone={f[2]}>{L(f[0], f[1])}</Badge>
+      {provider && <span className="text-[11px] text-ink-3">{provider}</span>}
     </span>
   );
 }

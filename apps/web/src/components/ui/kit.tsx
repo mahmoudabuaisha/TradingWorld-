@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { create } from "zustand";
@@ -46,7 +46,7 @@ export function Toasts() {
       aria-live="polite"
     >
       {list.map((t) => (
-        <div key={t.id} className="page-in pointer-events-auto max-w-md rounded-lg bg-sheet shadow-sheet">
+        <div key={t.id} className="page-in pointer-events-auto max-w-md rounded-lg bg-float shadow-sheet">
           <div className="note-box" data-tone={t.tone}>
             <Icon name={t.tone ? TONE_ICON[t.tone] : "info"} size={18} />
             <span>{t.text}</span>
@@ -97,6 +97,9 @@ export function PageHead({ icon, title, sub, actions }: { icon: IconName; title:
     </div>
   );
 }
+/** Inside it a card is a section of the page: a line above it, no surface, no icon. For a page that reads as one sheet. */
+const Plain = createContext(false);
+export const PlainCards = ({ children }: { children: ReactNode }) => <Plain.Provider value={true}>{children}</Plain.Provider>;
 export function Card({
   icon,
   title,
@@ -114,6 +117,17 @@ export function Card({
   pad?: boolean;
   id?: string;
 }) {
+  const plain = useContext(Plain);
+  if (plain)
+    return (
+      <section id={id} className={`plain min-w-0 ${className}`}>
+        <div className="plain-head">
+          <h2 className="text-[15px] font-semibold">{title}</h2>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+        {children}
+      </section>
+    );
   return (
     <section id={id} className={`card min-w-0 ${className}`}>
       {(title || actions) && (
@@ -130,15 +144,30 @@ export function Card({
   );
 }
 export function Empty({ icon = "box", title, text, action }: { icon?: IconName; title: string; text?: string; action?: ReactNode }) {
+  if (useContext(Plain))
+    return (
+      <div className="space-y-2 text-sm">
+        <p className="text-ink-2">{[title, text].filter(Boolean).join(". ")}</p>
+        {action}
+      </div>
+    );
   return (
     <div className="grid place-items-center gap-2 px-4 py-10 text-center">
-      <span className="grid h-14 w-14 place-items-center rounded-full border border-hair bg-raised text-accent">
-        <Icon name={icon} size={26} />
-      </span>
+      <Icon name={icon} size={26} className="mb-1 text-ink-2" />
       <p className="font-semibold">{title}</p>
       {text && <p className="max-w-[46ch] text-sm text-ink-2">{text}</p>}
       {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
+  );
+}
+/** Invented data says so, once, in the head of its block. */
+export function DemoMark() {
+  const { L } = useL();
+  return (
+    <span className="demo-mark">
+      <span dir="ltr">DEMO</span>
+      <span className="font-normal">{L("بيانات تجريبية", "Demo data")}</span>
+    </span>
   );
 }
 export function Note({ tone, icon, children, className = "" }: { tone?: Tone; icon?: IconName; children: ReactNode; className?: string }) {
@@ -264,7 +293,7 @@ export function Segments<K extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-1 rounded border border-hair bg-raised p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-0.5 rounded border border-hair p-0.5">
       {items.map((t) => (
         <button
           key={t.id}
@@ -337,7 +366,7 @@ export function Dialog({
   if (!mounted) return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-50 grid items-end justify-items-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 grid items-end justify-items-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
@@ -347,7 +376,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className={`card page-in flex max-h-[92dvh] w-full flex-col rounded-b-none outline-none sm:rounded-b-lg ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}
+        className={`float page-in flex max-h-[92dvh] w-full flex-col rounded-b-none outline-none sm:rounded-b-lg ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}
       >
         <div className="card-head flex-none">
           <h2 id={id} className="card-title">
@@ -525,11 +554,9 @@ export function Switch({
         {hint && <span className="block text-xs text-ink-3">{hint}</span>}
       </span>
       <span
-        className={`relative h-6 w-11 flex-none rounded-full border transition ${on ? "border-accent bg-accent" : "border-rule bg-hover"}`}
+        className={`relative h-6 w-11 flex-none rounded-full border transition ${on ? "border-ink bg-ink" : "border-control bg-field"}`}
       >
-        <span
-          className={`absolute top-[3px] h-4 w-4 rounded-full transition-all ${on ? "end-[3px] bg-on-accent" : "end-[23px] bg-ink-2"}`}
-        />
+        <span className={`absolute top-[3px] h-4 w-4 rounded-full transition-all ${on ? "end-[3px] bg-field" : "end-[23px] bg-ink-2"}`} />
       </span>
     </button>
   );
@@ -553,7 +580,7 @@ export function Checks<K extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== o.id) : [...value, o.id])}
-            className={`min-h-[32px] rounded border px-2.5 text-xs transition ${on ? "sel border-transparent" : "border-hair bg-raised text-ink-2 hover:text-ink"}`}
+            className={`min-h-[32px] rounded border px-2.5 text-xs transition ${on ? "sel border-transparent" : "border-control text-ink-2 hover:text-ink"}`}
           >
             {o.label}
           </button>
