@@ -179,7 +179,7 @@ export function RecordSelect<K extends RecordKind>({
   label?: string;
 }) {
   const { L } = useL();
-  const { items } = useRecords(kind);
+  const { items, error } = useRecords(kind);
   return (
     <select
       className="input"
@@ -192,7 +192,13 @@ export function RecordSelect<K extends RecordKind>({
         )
       }
     >
-      <option value="">{items.length ? "—" : L("لا يوجد عناصر محفوظة بعد", "Nothing saved yet")}</option>
+      <option value="">
+        {items.length
+          ? "—"
+          : error
+            ? L("تعذّر تحميل المحفوظ", "Could not load your saved items")
+            : L("لا يوجد عناصر محفوظة بعد", "Nothing saved yet")}
+      </option>
       {items.map((r) => (
         <option key={r.id} value={r.id}>
           {labelOf(kind, r.data) || r.id.slice(0, 8)} · v{r.version}

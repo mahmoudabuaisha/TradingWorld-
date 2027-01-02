@@ -100,7 +100,7 @@ function Rules() {
               <summary className="mb-3 cursor-pointer text-sm font-semibold">{L("الشروط", "Conditions")}</summary>
               <RuleBuilder value={rules} onChange={setRules} />
             </details>
-            <div className="sticky bottom-0 -mx-4 border-t border-hair bg-sheet px-4 py-3 md:-mx-5 md:px-5">
+            <div className="sticky bottom-[var(--tab-h)] z-10 -mx-4 border-t border-hair bg-sheet px-4 py-3 md:-mx-5 md:px-5">
               <button className="btn w-full" disabled={busy} onClick={go}>
                 <Icon name="play" size={16} />
                 {busy ? L("يعمل…", "Running…") : L("شغّل الاختبار", "Run test")}

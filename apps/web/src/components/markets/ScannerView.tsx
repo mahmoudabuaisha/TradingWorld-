@@ -120,7 +120,7 @@ export function ScannerView() {
               <Field label={L("اعرض ما تحقق منه على الأقل (عدد الشروط)", "Show rows with at least this many conditions")}>
                 <NumInput value={min} onChange={setMin} min={1} max={12} />
               </Field>
-              <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-hair bg-sheet px-4 py-3 md:-mx-5 md:px-5">
+              <div className="sticky bottom-[var(--tab-h)] z-10 -mx-4 flex gap-2 border-t border-hair bg-sheet px-4 py-3 md:-mx-5 md:px-5">
                 <button className="btn flex-1" disabled={busy} onClick={scan}>
                   <Icon name="search" size={16} />
                   {busy ? L("يفحص…", "Scanning…") : L("افحص الآن", "Scan now")}

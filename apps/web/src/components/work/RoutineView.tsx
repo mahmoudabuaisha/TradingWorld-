@@ -210,7 +210,7 @@ function Inner() {
         )}
         actions={make}
       />
-      {!!r.tasks.error && <Failed error={r.tasks.error} retry={() => void r.tasks.reload()} />}
+      {!!r.tasks.error && r.tasks.items.length > 0 && <Failed error={r.tasks.error} retry={() => void r.tasks.reload()} />}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segments
           label={L("العرض", "View")}
@@ -245,6 +245,7 @@ function Inner() {
       {!r.tasks.items.length ? (
         <Card>
           <Empty
+            q={r.tasks}
             title={L("لا روتين بعد", "No routine yet")}
             text={L(
               "ابدأ بأربع مهام أساسية وعدّلها كما يناسبك، أو أضف مهمتك الأولى.",

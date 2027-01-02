@@ -137,7 +137,10 @@ export function Card({
   );
 }
 /** Nothing here yet: what it is, and the way to start. */
-export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
+/** What a block was waiting for. Given one that failed, `Loading` and `Empty` say so instead of spinning or claiming "nothing". */
+type Asked = { error?: unknown; reload?: () => unknown };
+export function Empty({ title, text, action, q }: { title: string; text?: string; action?: ReactNode; q?: Asked }) {
+  if (q?.error) return <Failed error={q.error} retry={q.reload && (() => void q.reload!())} />;
   return (
     <div className="space-y-1.5 py-2">
       <p className="font-medium">{title}</p>
@@ -152,7 +155,7 @@ export function DemoMark() {
   return (
     <span className="demo-mark">
       <span dir="ltr">DEMO</span>
-      <span className="font-normal">{L("بيانات تجريبية", "Demo data")}</span>
+      <span className="font-normal">{L("بيانات تجريبية", "data")}</span>
     </span>
   );
 }
@@ -164,7 +167,8 @@ export function Note({ tone, icon, children, className = "" }: { tone?: Tone; ic
     </div>
   );
 }
-export function Loading({ rows = 3, h = 56 }: { rows?: number; h?: number }) {
+export function Loading({ rows = 3, h = 56, q }: { rows?: number; h?: number; q?: Asked }) {
+  if (q?.error) return <Failed error={q.error} retry={q.reload && (() => void q.reload!())} />;
   return (
     <div className="space-y-3" aria-busy="true">
       {Array.from({ length: rows }, (_, i) => (
@@ -744,9 +748,17 @@ export function Rows({ rows, className = "" }: { rows: [label: ReactNode, value:
   );
 }
 export function Bar({ value, label }: { value: number; label?: string }) {
+  const { L } = useL();
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className="bar" role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+    <div
+      className="bar"
+      role="progressbar"
+      aria-valuenow={Math.round(v)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label ?? L("التقدم", "Progress")}
+    >
       <i style={{ width: `${v}%` }} />
     </div>
   );

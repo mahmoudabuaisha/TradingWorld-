@@ -309,15 +309,22 @@ export function ChartWorkspace() {
         {L("مركز التحليل", "Analysis center")} {symbol}
       </h1>
       {/* what is on screen */}
-      <div className="relative z-20 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-hair px-3 py-1.5">
-        <div className="w-[148px]">
-          <SymbolSelect value={symbol} onChange={(s) => (setSymbol(s), setSavedId(undefined), setAt(undefined))} />
+      <div className="relative z-20 flex min-h-[169px] flex-wrap content-start items-center gap-x-2 gap-y-1.5 border-b border-hair px-3 py-1.5 sm:min-h-0">
+        <div className="w-[120px]">
+          <SymbolSelect
+            value={symbol}
+            label={L("الأصل", "Instrument")}
+            onChange={(s) => (setSymbol(s), setSavedId(undefined), setAt(undefined))}
+          />
         </div>
         <span className="flex items-baseline gap-2">
           <span className="num text-xl font-semibold">{price?.toFixed(p) ?? "—"}</span>
           {move !== undefined && (
-            <span className={`num text-sm ${signClass(move)}`} title={L("التغير خلال 24 ساعة", "Change over 24 hours")}>
-              {signed(move, p)} ({signed((move / prev!) * 100, 2)}%)
+            <span
+              className={`num text-sm ${signClass(move)}`}
+              title={`${L("التغير خلال 24 ساعة", "Change over 24 hours")} ${signed(move, p)}`}
+            >
+              <span className="lg:max-2xl:hidden">{signed(move, p)} </span>({signed((move / prev!) * 100, 2)}%)
             </span>
           )}
         </span>
@@ -337,7 +344,7 @@ export function ChartWorkspace() {
             type="button"
             aria-pressed={mode === "ai"}
             onClick={() => setMode(mode === "ai" ? "manual" : "ai")}
-            className={`btn-ghost ${mode === "ai" ? "sel" : ""}`}
+            className={`btn-ghost whitespace-nowrap ${mode === "ai" ? "sel" : ""}`}
           >
             {mode === "ai" ? L("تحليل آلي", "Auto analysis") : L("يدوي", "Manual")}
           </button>

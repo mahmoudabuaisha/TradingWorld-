@@ -51,7 +51,7 @@ export function CoachPanel({ compact, bare }: { compact?: boolean; bare?: boolea
   return (
     <Card title={L("المدرب الآلي", "AI coach")} actions={c?.level && <Badge>{L(...LEVEL[c.level as ItemBrief["level"]])}</Badge>}>
       {!c ? (
-        <Loading rows={1} />
+        <Loading rows={1} q={q} />
       ) : (
         <div className="space-y-4">
           {bare ? null : c.next ? (
@@ -329,7 +329,7 @@ export function AcademyView() {
           {q.error ? (
             <Failed error={q.error} retry={() => void q.reload()} />
           ) : !q.data ? (
-            <Loading />
+            <Loading rows={12} h={72} />
           ) : !items.length ? (
             <NoContent />
           ) : (

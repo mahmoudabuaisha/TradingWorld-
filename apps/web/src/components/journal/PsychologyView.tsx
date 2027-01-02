@@ -149,6 +149,7 @@ function Inner() {
             </ul>
           ) : (
             <Empty
+              q={q.error ? q : trades}
               title={L("لا نمط واضح بعد", "No clear pattern yet")}
               text={L(
                 `يظهر النمط بعد ${MIN} أيام مرتفعة و${MIN} منخفضة مرتبطة بصفقات مسجل فيها الالتزام.`,
@@ -186,7 +187,7 @@ function Inner() {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-ink-3">{L("لا تسجيلات بعد.", "Nothing recorded yet.")}</p>
+          <Empty q={q} title={L("لا تسجيلات بعد.", "Nothing recorded yet.")} />
         )}
       </Card>
     </>

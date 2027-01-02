@@ -292,7 +292,7 @@ function Shared() {
         )}
       />
       {!q.data ? (
-        <Loading rows={1} />
+        <Loading rows={1} q={q} />
       ) : q.data.items.length ? (
         <div className="space-y-3">
           {q.data.items.map((i) => (

@@ -357,6 +357,7 @@ function Inner() {
           <span className="block text-xs text-ink-2">{L("أنت تقرأ", "You are reading")}</span>
           <b className="text-lg font-semibold leading-7">{L(...KIND_OF_RECORD[mode])}</b>
         </p>
+        {!p && perf.loading && <div className="h-[149px] w-full sm:h-[62px] sm:w-auto" aria-hidden="true" />}
         {p && p.n > 0 && (
           <Stats>
             <Stat label={L("صفقات مغلقة", "Closed trades")} value={<span className="num">{p.n}</span>} />
@@ -410,7 +411,7 @@ function Inner() {
           aria-label={L("بحث", "Search")}
         />
       </div>
-      {!!q.error && <Failed error={q.error} retry={() => void q.reload()} />}
+      {!!q.error && !!q.data && <Failed error={q.error} retry={() => void q.reload()} />}
       <div className={beside ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" : ""}>
         <div className="min-w-0">
           {q.loading && !q.data ? (
@@ -471,6 +472,7 @@ function Inner() {
             </div>
           ) : (
             <Empty
+              q={q}
               title={
                 q.data?.trades.length
                   ? L("لا نتائج بهذه الفلاتر", "Nothing matches these filters")

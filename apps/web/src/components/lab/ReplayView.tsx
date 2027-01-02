@@ -362,6 +362,7 @@ function Inner() {
               </ul>
             ) : (
               <Empty
+                q={q}
                 title={L("لا جلسات بعد", "No sessions yet")}
                 text={L("ابدأ من نقطة عشوائية وتدرّب على القرار.", "Start from a random point and practise deciding.")}
               />

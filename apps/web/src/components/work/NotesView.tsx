@@ -141,7 +141,7 @@ function Inner() {
           </button>
         }
       />
-      {!!q.error && <Failed error={q.error} retry={() => void q.reload()} />}
+      {!!q.error && q.items.length > 0 && <Failed error={q.error} retry={() => void q.reload()} />}
       <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[320px_1fr]">
         <div className={open ? "hidden lg:block" : ""}>
           <input
@@ -189,6 +189,7 @@ function Inner() {
           ) : (
             <div className="border-t border-hair">
               <Empty
+                q={q}
                 title={q.items.length ? L("اختر ملاحظة", "Choose a note") : L("لا ملاحظات بعد", "No notes yet")}
                 text={L("كل حفظ إصدار تستطيع الرجوع إليه.", "Every save is a version you can return to.")}
               />

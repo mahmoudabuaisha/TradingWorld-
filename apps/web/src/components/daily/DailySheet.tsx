@@ -480,7 +480,7 @@ function Risk() {
   if (!acc.data)
     return (
       <Card title={L("المخاطر والديمو", "Risk and demo")}>
-        <Loading rows={1} />
+        <Loading rows={1} q={acc} />
       </Card>
     );
   if (!a)
@@ -611,7 +611,7 @@ function Events() {
       }
     >
       {!q.data ? (
-        <Loading rows={1} />
+        <Loading rows={1} q={q} />
       ) : (
         <ul className="divide-y divide-hair">
           {ev.map((e) => {
@@ -703,6 +703,7 @@ function Routine() {
         </>
       ) : (
         <Empty
+          q={r.tasks}
           title={L("لا مهام اليوم", "No tasks today")}
           action={
             <Link className="btn-line" href="/routine">
@@ -761,6 +762,7 @@ function Analyses() {
         </ul>
       ) : (
         <Empty
+          q={q}
           title={L("لم تحفظ تحليلًا اليوم", "No analysis saved today")}
           action={
             <Link className="btn-line" href="/chart">
@@ -804,7 +806,7 @@ function JournalCard() {
       }
     >
       {!p ? (
-        <Loading rows={1} />
+        <Loading rows={1} q={q} />
       ) : p.n || open ? (
         <div className="grid grid-cols-2 gap-3">
           {cell(L("مفتوحة", "Open"), open ?? EMPTY)}
@@ -848,7 +850,7 @@ function Markets() {
         ))}
       </div>
       {!q.data ? (
-        <Loading rows={1} />
+        <Loading rows={1} q={q} />
       ) : (
         <>
           <p className="flex justify-between text-xs text-ink-2">

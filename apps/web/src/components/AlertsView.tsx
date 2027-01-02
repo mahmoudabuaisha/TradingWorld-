@@ -134,7 +134,7 @@ function Inner() {
           >
             {!q.data ? (
               <div>
-                <Loading rows={2} />
+                <Loading rows={2} q={q} />
               </div>
             ) : list.length ? (
               <ul className="divide-y divide-hair">

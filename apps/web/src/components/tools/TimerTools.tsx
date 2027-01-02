@@ -6,7 +6,7 @@ import { hms, timer, useTimer, watch, watchMs, type Activity, type Phase } from 
 import { useMounted } from "@/hooks/useApi";
 import { useNow } from "../shell/SheetBar";
 import { Icon } from "../Icon";
-import { Card, Field, Loading, NumInput, PageHead, Stat, Stats, useAction, useDates, useL } from "../ui/kit";
+import { Card, Empty, Field, Loading, NumInput, PageHead, Stat, Stats, useAction, useDates, useL } from "../ui/kit";
 import { IconBtn, useRemove } from "../work/parts";
 import { ACTIVITY } from "./TimerHost";
 
@@ -71,7 +71,7 @@ function Log() {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-3">{L("لا جلسات مسجلة بعد.", "No timed sessions yet.")}</p>
+        <Empty q={q} title={L("لا جلسات مسجلة بعد.", "No timed sessions yet.")} />
       )}
     </Card>
   );

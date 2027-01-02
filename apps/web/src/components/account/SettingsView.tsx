@@ -156,7 +156,7 @@ export function AppearancePanel() {
         />
       </Group>
       <Group title={L("الوقت والافتراضيات", "Time and defaults")}>
-        <Row label={L("المنطقة الزمنية", "Time zone")} hint={L("لكل المنصة", "For the whole platform")}>
+        <Row wrap label={L("المنطقة الزمنية", "Time zone")} hint={L("لكل المنصة", "For the whole platform")}>
           <ZoneSelect value={s.tz || Intl.DateTimeFormat().resolvedOptions().timeZone} onChange={(tz) => s.setPrefs({ tz })} />
         </Row>
         <Switch on={s.clock24} onChange={(clock24) => s.setPrefs({ clock24 })} label={L("نظام 24 ساعة", "24-hour clock")} />

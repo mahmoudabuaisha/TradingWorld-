@@ -51,14 +51,16 @@ export function NotificationInbox({ refreshKey = 0 }: { refreshKey?: number }) {
   const d = useDates();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [error, setError] = useState<unknown>();
   const load = useCallback(async () => {
     if (!token) return;
     const r = await api.notifications(token, 50);
+    setError(undefined);
     setItems(r.notifications);
     setUnread(r.unread);
   }, [token]);
   useEffect(() => {
-    void load().catch(() => undefined);
+    void load().catch(setError);
   }, [load, refreshKey]);
   if (!token) return null;
   const markAll = async () => {
@@ -117,6 +119,7 @@ export function NotificationInbox({ refreshKey = 0 }: { refreshKey?: number }) {
         </ul>
       ) : (
         <Empty
+          q={{ error, reload: () => load().catch(setError) }}
           title={L("لا إشعارات بعد", "No notifications yet")}
           text={L("يظهر هنا كل تنبيه أو تذكير عند انطلاقه.", "Alerts and reminders show up here when they fire.")}
         />

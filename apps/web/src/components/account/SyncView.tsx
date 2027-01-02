@@ -60,7 +60,7 @@ export function SyncPanel() {
       </Card>
       <Card title={L("المحفوظ على حسابك", "Saved to your account")}>
         {!q.data ? (
-          <Loading rows={1} />
+          <Loading rows={1} q={q} />
         ) : kinds.length ? (
           <ul className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
             {kinds.map((k) => (

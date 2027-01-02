@@ -41,6 +41,12 @@
   --flag: #ffffff;
   --assist: #7cc4ff;
   /* the session strip: each session is one layer of this, so an overlap is brighter by itself */
+  /* one colour per city, on the sessions page only */
+  --ses-sydney: #8c7bd8;
+  --ses-tokyo: #d98f3d;
+  --ses-london: #5b8def;
+  --ses-newyork: #2fa39a;
+  --ses-newyork-pm: #217a73;
   --session: rgba(255, 255, 255, 0.07);
   --session-on: rgba(255, 255, 255, 0.17);
   --font-ui: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif;

@@ -75,6 +75,7 @@ function Inner() {
       {!trades.length ? (
         <Card>
           <Empty
+            q={q}
             title={L("لا صفقات لربطها", "No trades to link")}
             action={
               <Link className="btn" href="/journal">

@@ -187,6 +187,7 @@ h3 {
   }
   select.input {
     appearance: none;
+    text-overflow: ellipsis;
     padding-inline-end: 30px;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(-45deg, transparent 50%, var(--ink-2) 50%);
     background-repeat: no-repeat;
@@ -586,4 +587,31 @@ h3 {
   width: 2px;
   margin-left: -1px;
   background: var(--accent);
+}
+
+/* height of the phone's tab bar, so nothing that sticks to the bottom hides behind it */
+:root {
+  --tab-h: calc(58px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  :root {
+    --tab-h: 0px;
+  }
+}
+
+/* what the keyboard reaches is never left under a bar that sticks to an edge */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  scroll-margin-block: 120px calc(80px + var(--tab-h));
+}
+
+/* a name typed without a space breaks instead of pushing the page sideways; figures, symbols and buttons stay whole */
+:where(h1, h2, h3, p, li, dd, dt, label, article, .break-words) {
+  overflow-wrap: anywhere;
+}
+:where(.flex) > :where(bdi, .break-words) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(table, .num, .chip, .badge, .btn, .btn-line, .btn-ghost) {
+  overflow-wrap: normal;
 }

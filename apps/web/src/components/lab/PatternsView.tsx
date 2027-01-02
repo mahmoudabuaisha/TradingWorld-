@@ -117,7 +117,7 @@ function Inner() {
               {mode === "shape" ? (
                 <div className="matte p-3">
                   <p className="mb-1 text-xs text-ink-2">{L("الشكل المختار", "Chosen shape")}</p>
-                  {shape.length ? <Spark values={shape.map((c) => c.close)} w={330} h={90} /> : <Loading rows={1} />}
+                  {shape.length ? <Spark values={shape.map((c) => c.close)} w={330} h={90} /> : <Loading rows={1} q={bars} />}
                   <label className="mt-2 block text-xs text-ink-2">
                     {L("حرّك النافذة", "Move the window")}
                     <input

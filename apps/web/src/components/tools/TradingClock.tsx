@@ -20,7 +20,12 @@ import { useNow } from "../shell/SheetBar";
 import { Icon } from "../Icon";
 import { Badge, Bar, Card, Loading, Note, NumInput, PageHead, useAction, useDates, useL } from "../ui/kit";
 
-const COLORS: Record<string, string> = { sydney: "#8c7bd8", tokyo: "#d98f3d", london: "#5b8def", newyork: "#d4af37" };
+const COLORS: Record<string, string> = {
+  sydney: "var(--ses-sydney)",
+  tokyo: "var(--ses-tokyo)",
+  london: "var(--ses-london)",
+  newyork: "var(--ses-newyork)",
+};
 export const offsetText = (min: number) =>
   `UTC${min < 0 ? "−" : "+"}${String(Math.floor(Math.abs(min) / 60)).padStart(2, "0")}:${String(Math.abs(min) % 60).padStart(2, "0")}`;
 /** The day's sessions as bars on the user's own clock, with now marked. */
@@ -82,7 +87,7 @@ export function SessionStrip({ now, tz, split = 12 }: { now: number; tz: string;
         "ny_pm",
         T(NY_PERIODS[1].name),
         periods.filter((p) => p.id === "ny_pm"),
-        "#a8832a",
+        "var(--ses-newyork-pm)",
         true,
       )}
       <div className="grid grid-cols-[96px_1fr] gap-2 sm:grid-cols-[130px_1fr]">
@@ -277,7 +282,8 @@ export function SessionsView() {
         </Card>
       </div>
       <Card className="mt-4" title={L("مواعيد كل جلسة", "Session times")} pad={false}>
-        <div className="overflow-x-auto">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling box has to be reachable from the keyboard (WCAG 2.1.1) */}
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={L("مواعيد كل جلسة", "Session times")}>
           <table className="table">
             <thead>
               <tr>

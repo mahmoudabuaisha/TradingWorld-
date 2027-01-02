@@ -538,7 +538,7 @@ function Overview({ m, go }: { m: Mine; go: (t: string) => void }) {
             {L("التفاصيل", "Details")}
           </button>
         </div>
-        <Stats className="mb-4">
+        <Stats className="mb-4 min-h-[110px] content-start sm:min-h-0">
           <Stat
             label={L("صافي النتائج", "Net result")}
             value={
@@ -572,17 +572,22 @@ function Overview({ m, go }: { m: Mine; go: (t: string) => void }) {
             </p>
           </>
         ) : (
-          !perf.loading && (
-            <Empty
-              title={L("لا نتائج بعد", "No results yet")}
-              text={L("يبدأ الرسم بعد إغلاق صفقتين في الديمو.", "The chart starts after two closed demo trades.")}
-              action={
-                <button className="btn-line" onClick={() => go("demo")}>
-                  {L("إلى الديمو", "To the demo")}
-                </button>
-              }
-            />
-          )
+          <div className="min-h-[285px]">
+            {perf.loading ? (
+              <Loading rows={1} h={260} />
+            ) : (
+              <Empty
+                q={perf}
+                title={L("لا نتائج بعد", "No results yet")}
+                text={L("يبدأ الرسم بعد إغلاق صفقتين في الديمو.", "The chart starts after two closed demo trades.")}
+                action={
+                  <button className="btn-line" onClick={() => go("demo")}>
+                    {L("إلى الديمو", "To the demo")}
+                  </button>
+                }
+              />
+            )}
+          </div>
         )}
       </section>
       <WhoSees m={m} go={go} />
@@ -615,7 +620,7 @@ function Overview({ m, go }: { m: Mine; go: (t: string) => void }) {
               )}
             </>
           ) : (
-            <p className="text-sm text-ink-2">{L("لا دروس معتمدة بعد.", "No approved lessons yet.")}</p>
+            <Empty q={coach} title={L("لا دروس معتمدة بعد.", "No approved lessons yet.")} />
           )}
           <Rows
             className="mt-2 border-t border-hair"
@@ -655,7 +660,7 @@ function Overview({ m, go }: { m: Mine; go: (t: string) => void }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-ink-2">{L("احفظ أول تحليل من مركز التحليل.", "Save your first analysis from the chart.")}</p>
+            <Empty q={analyses} title={L("احفظ أول تحليل من مركز التحليل.", "Save your first analysis from the chart.")} />
           )}
         </Card>
         <Card
